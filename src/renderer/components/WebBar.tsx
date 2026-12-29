@@ -7,6 +7,7 @@ interface WebBarProps {
   onNav: (action: 'back' | 'forward' | 'reload') => void;
   onSwitchTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
+  onTogglePanel: () => void;
   onToggleFullscreen: () => void;
 }
 
@@ -17,6 +18,7 @@ export function WebBar({
   onNav,
   onSwitchTab,
   onCloseTab,
+  onTogglePanel,
   onToggleFullscreen,
 }: WebBarProps) {
   if (!webState.visible || !webState.barVisible || webState.isFullscreen) {
@@ -95,6 +97,14 @@ export function WebBar({
           HTTP
         </span>
       )}
+
+      <button
+        type="button"
+        className={`web-nav-btn ${webState.panelOpen ? 'option-active' : ''}`}
+        onClick={onTogglePanel}
+      >
+        {t('media.panelTitle')}
+      </button>
 
       <button type="button" className="web-nav-btn" onClick={onToggleFullscreen}>
         {t('web.fullscreen')}

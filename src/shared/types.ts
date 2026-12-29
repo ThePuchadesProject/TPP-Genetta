@@ -34,6 +34,46 @@ export type ThemeMode = 'dark' | 'light';
 
 export type VideoDecodeMode = 'hardware' | 'software';
 
+export interface ImageFilterProfile {
+  brightness: number;
+  contrast: number;
+  saturate: number;
+  sharpness: number;
+}
+
+export const DEFAULT_IMAGE_FILTER: ImageFilterProfile = {
+  brightness: 1,
+  contrast: 1,
+  saturate: 1,
+  sharpness: 0,
+};
+
+export type MediaControlAction =
+  | 'toggle-play'
+  | 'pause'
+  | 'seek-back'
+  | 'seek-forward'
+  | 'toggle-mute'
+  | 'set-volume'
+  | 'set-rate';
+
+export interface VideoStatsPayload {
+  hasVideo: boolean;
+  paused: boolean;
+  muted: boolean;
+  volume: number;
+  playbackRate: number;
+  width: number;
+  height: number;
+  fps: number | null;
+  suggestedHz: number | null;
+  totalFrames: number;
+  droppedFrames: number;
+  decodeMode: VideoDecodeMode;
+  currentTime: number;
+  duration: number;
+}
+
 export type GamepadUiAction =
   | 'up'
   | 'down'
@@ -149,6 +189,10 @@ export interface WebStatePayload {
   barVisible: boolean;
   isFullscreen: boolean;
   warning: 'http' | null;
+  panelOpen: boolean;
+  sleepTimerEndsAt: number | null;
+  activeDomain: string | null;
+  activeFilter: ImageFilterProfile;
 }
 
 export interface CreateProfileInput {

@@ -11,24 +11,29 @@ import {
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type {
-  AppSettings,
-  AppStatePayload,
-  CreateProfileInput,
-  LocaleCode,
-  ServiceShortcut,
-  ThemeMode,
-  WebStatePayload,
-  WebTabInfo,
-  WidevineStatusInfo,
+import {
+  DEFAULT_IMAGE_FILTER,
+  type AppSettings,
+  type AppStatePayload,
+  type CreateProfileInput,
+  type ImageFilterProfile,
+  type LocaleCode,
+  type MediaControlAction,
+  type ServiceShortcut,
+  type ThemeMode,
+  type WebStatePayload,
+  type WebTabInfo,
+  type WidevineStatusInfo,
 } from '../shared/types.js';
 import { extractDomain, isHostAllowedForKids, validateServiceUrl } from './security.js';
 import { GenettaStore, readVideoDecodeModeSync } from './store.js';
 import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
 import { addToSteam, isAddedToSteam, isSteamOS } from './steam.js';
 import { GenettaUpdater } from './updater.js';
+import { controlMedia, enqueueFilterUpdate, readVideoStats } from './media.js';
 
 const WEB_BAR_HEIGHT = 40;
+const MEDIA_PANEL_WIDTH = 310;
 const MAX_TABS = 4;
 
 interface ManagedTab {
@@ -60,6 +65,9 @@ let activeTabId: string | null = null;
 let activeProfileId: string | null = null;
 let webVisible = false;
 let webBarVisible = true;
+let mediaPanelOpen = false;
+let sleepTimerEndsAt: number | null = null;
+let sleepTimerHandle: NodeJS.Timeout | null = null;
 let honestUserAgent = '';
 let widevineStatus: WidevineStatusInfo = { state: 'unknown' };
 let gamepad: LinuxGamepad | null = null;
@@ -111,9 +119,11 @@ function applyAppTheme(theme: ThemeMode): void {
 function getActiveTabBounds(): { width: number; height: number } {
   if (!mainWindow || mainWindow.isDestroyed()) return { width: 1280, height: 800 };
   const [width, height] = mainWindow.getContentSize();
-  const topOffset = mainWindow.isFullScreen() || !webBarVisible ? 0 : WEB_BAR_HEIGHT;
+  const isFs = mainWindow.isFullScreen();
+  const topOffset = isFs || !webBarVisible ? 0 : WEB_BAR_HEIGHT;
+  const rightOffset = mediaPanelOpen && !isFs ? MEDIA_PANEL_WIDTH : 0;
   return {
-    width: Math.max(1, width),
+    width: Math.max(1, width - rightOffset),
     height: Math.max(1, height - topOffset),
   };
 }
@@ -188,6 +198,18 @@ function handleGamepadWebButton(btn: GamepadWebButton): void {
     wc.sendInputEvent({ type: 'keyDown', keyCode: 'Space' });
     wc.sendInputEvent({ type: 'char', keyCode: ' ' });
     wc.sendInputEvent({ type: 'keyUp', keyCode: 'Space' });
+    return;
+  }
+  if (btn === 'toggle-panel') {
+    if (mainWindow?.isFullScreen()) {
+      setFullscreenMode(false);
+    }
+    mediaPanelOpen = !mediaPanelOpen;
+    updateWebViewBounds();
+    emitWebState();
+    if (mediaPanelOpen) {
+      mainWindow?.webContents.focus();
+    }
     return;
   }
   if (btn === 'prev-tab') {
@@ -318,6 +340,55 @@ function getTabInfo(tab: ManagedTab): WebTabInfo {
   };
 }
 
+function getActiveDomain(): string | null {
+  const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
+  if (!activeTab || activeTab.view.webContents.isDestroyed()) return null;
+  return extractDomain(activeTab.view.webContents.getURL());
+}
+
+function getActiveFilter(): ImageFilterProfile {
+  const domain = getActiveDomain();
+  if (!activeProfileId || !domain) return { ...DEFAULT_IMAGE_FILTER };
+  return store.getServiceFilter(activeProfileId, domain);
+}
+
+function applySavedFilterToTab(tab: ManagedTab): void {
+  if (!activeProfileId || tab.view.webContents.isDestroyed()) return;
+  const domain = extractDomain(tab.view.webContents.getURL());
+  if (!domain) return;
+  const filter = store.getServiceFilter(activeProfileId, domain);
+  enqueueFilterUpdate(tab.view.webContents, filter);
+}
+
+function clearSleepTimer(): void {
+  if (sleepTimerHandle) {
+    clearTimeout(sleepTimerHandle);
+    sleepTimerHandle = null;
+  }
+  sleepTimerEndsAt = null;
+}
+
+function setSleepTimer(minutes: number | null): number | null {
+  clearSleepTimer();
+  if (typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0) {
+    const ms = Math.round(minutes) * 60_000;
+    sleepTimerEndsAt = Date.now() + ms;
+    sleepTimerHandle = setTimeout(() => {
+      sleepTimerHandle = null;
+      sleepTimerEndsAt = null;
+      for (const tab of tabs.values()) {
+        if (!tab.view.webContents.isDestroyed()) {
+          void controlMedia(tab.view.webContents, 'pause');
+        }
+      }
+      emitWebState();
+    }, ms);
+    sleepTimerHandle.unref();
+  }
+  emitWebState();
+  return sleepTimerEndsAt;
+}
+
 function getWebState(): WebStatePayload {
   const tabInfos: WebTabInfo[] = [];
   for (const id of tabOrder) {
@@ -329,6 +400,11 @@ function getWebState(): WebStatePayload {
     activeTab && !activeTab.view.webContents.isDestroyed()
       ? activeTab.view.webContents.getURL()
       : '';
+  const activeDomain = activeUrl ? extractDomain(activeUrl) : null;
+  const activeFilter =
+    activeProfileId && activeDomain
+      ? store.getServiceFilter(activeProfileId, activeDomain)
+      : { ...DEFAULT_IMAGE_FILTER };
   return {
     visible: webVisible && Boolean(activeTab),
     tabs: tabInfos,
@@ -337,6 +413,10 @@ function getWebState(): WebStatePayload {
     barVisible: webBarVisible,
     isFullscreen: mainWindow ? mainWindow.isFullScreen() : false,
     warning: activeUrl.startsWith('http://') ? 'http' : activeTab?.warning ?? null,
+    panelOpen: mediaPanelOpen,
+    sleepTimerEndsAt,
+    activeDomain,
+    activeFilter,
   };
 }
 
@@ -471,6 +551,7 @@ function updateWebViewBounds(): void {
   const [width, height] = mainWindow.getContentSize();
   const isFs = mainWindow.isFullScreen();
   const topOffset = isFs || !webBarVisible ? 0 : WEB_BAR_HEIGHT;
+  const rightOffset = mediaPanelOpen && !isFs ? MEDIA_PANEL_WIDTH : 0;
 
   for (const [id, tab] of tabs.entries()) {
     if (tab.view.webContents.isDestroyed()) continue;
@@ -478,7 +559,7 @@ function updateWebViewBounds(): void {
       tab.view.setBounds({
         x: 0,
         y: topOffset,
-        width: Math.max(0, width),
+        width: Math.max(0, width - rightOffset),
         height: Math.max(0, height - topOffset),
       });
     } else {
@@ -682,7 +763,10 @@ function createTabForProfile(
     return { action: 'deny' };
   });
 
-  wc.on('did-navigate', () => emitWebState());
+  wc.on('did-navigate', () => {
+    applySavedFilterToTab(tab);
+    emitWebState();
+  });
   wc.on('did-navigate-in-page', () => emitWebState());
   wc.on('did-start-loading', () => emitWebState());
   wc.on('did-stop-loading', () => emitWebState());
@@ -693,6 +777,7 @@ function createTabForProfile(
     }
   });
   wc.on('did-finish-load', () => {
+    applySavedFilterToTab(tab);
     if (!tab.shortcutId) return;
     const currentProfile = store.getRawProfile(profileId);
     const shortcut = currentProfile?.shortcuts.find((s) => s.id === tab.shortcutId);
@@ -978,10 +1063,86 @@ function registerIpcHandlers(): void {
     assertTrustedIpcSender(event);
     if (!updater) return null;
     return updater.installUpdate(() => {
+      clearSleepTimer();
       gamepad?.stop();
       gamepad = null;
       destroyAllTabs();
     });
+  });
+
+  ipcMain.handle('media:set-panel-open', (event, open: unknown) => {
+    assertTrustedIpcSender(event);
+    mediaPanelOpen = Boolean(open);
+    updateWebViewBounds();
+    emitWebState();
+    return mediaPanelOpen;
+  });
+
+  ipcMain.handle('media:set-filter', (event, rawFilter: unknown) => {
+    assertTrustedIpcSender(event);
+    const domain = getActiveDomain();
+    const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
+    if (!activeProfileId || !domain || !activeTab || activeTab.view.webContents.isDestroyed()) {
+      return getActiveFilter();
+    }
+    const patch = (rawFilter && typeof rawFilter === 'object' ? rawFilter : {}) as Partial<ImageFilterProfile>;
+    const saved = store.setServiceFilter(activeProfileId, domain, patch);
+    enqueueFilterUpdate(activeTab.view.webContents, saved);
+    emitWebState();
+    return saved;
+  });
+
+  ipcMain.handle('media:control', async (event, action: unknown, value?: unknown) => {
+    assertTrustedIpcSender(event);
+    const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
+    if (!activeTab || activeTab.view.webContents.isDestroyed()) return false;
+    const validActions = new Set<MediaControlAction>([
+      'toggle-play',
+      'pause',
+      'seek-back',
+      'seek-forward',
+      'toggle-mute',
+      'set-volume',
+      'set-rate',
+    ]);
+    if (typeof action !== 'string' || !validActions.has(action as MediaControlAction)) {
+      return false;
+    }
+    return controlMedia(
+      activeTab.view.webContents,
+      action as MediaControlAction,
+      typeof value === 'number' ? value : undefined,
+    );
+  });
+
+  ipcMain.handle('media:get-stats', async (event) => {
+    assertTrustedIpcSender(event);
+    const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
+    const mode = store.getSettings().videoDecodeMode;
+    if (!activeTab || activeTab.view.webContents.isDestroyed()) {
+      return {
+        hasVideo: false,
+        paused: true,
+        muted: false,
+        volume: 1,
+        playbackRate: 1,
+        width: 0,
+        height: 0,
+        fps: null,
+        suggestedHz: null,
+        totalFrames: 0,
+        droppedFrames: 0,
+        decodeMode: mode,
+        currentTime: 0,
+        duration: 0,
+      };
+    }
+    return readVideoStats(activeTab.view.webContents, mode);
+  });
+
+  ipcMain.handle('media:set-sleep-timer', (event, minutes: unknown) => {
+    assertTrustedIpcSender(event);
+    return setSleepTimer(typeof minutes === 'number' ? minutes : null);
   });
 }
 
@@ -1110,11 +1271,13 @@ app.whenReady().then(async () => {
 });
 
 app.on('will-quit', () => {
+  clearSleepTimer();
   gamepad?.stop();
   gamepad = null;
 });
 
 app.on('window-all-closed', () => {
+  clearSleepTimer();
   gamepad?.stop();
   gamepad = null;
   destroyAllTabs();

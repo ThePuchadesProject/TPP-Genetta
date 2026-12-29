@@ -4,10 +4,13 @@ import type {
   BlockedKidsPayload,
   CreateProfileInput,
   GamepadUiAction,
+  ImageFilterProfile,
   LocaleCode,
+  MediaControlAction,
   ProfileSummary,
   ServiceShortcut,
   UpdateStatePayload,
+  VideoStatsPayload,
   WebStatePayload,
 } from '../shared/types.js';
 
@@ -49,6 +52,11 @@ export interface GenettaApi {
     url?: string,
   ) => Promise<{ ok: boolean; isHttps?: boolean; error?: string }>;
   setWebBarVisible: (visible: boolean) => Promise<boolean>;
+  setMediaPanelOpen: (open: boolean) => Promise<boolean>;
+  setMediaFilter: (filter: Partial<ImageFilterProfile>) => Promise<ImageFilterProfile>;
+  controlMedia: (action: MediaControlAction, value?: number) => Promise<boolean>;
+  getMediaStats: () => Promise<VideoStatsPayload>;
+  setSleepTimer: (minutes: number | null) => Promise<number | null>;
   toggleFullscreen: () => Promise<boolean>;
   addToSteam: () => Promise<{
     ok: boolean;

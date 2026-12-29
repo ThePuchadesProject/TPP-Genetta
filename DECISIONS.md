@@ -115,3 +115,8 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** Quitar `steam://open/keyboard` y el botón `⌨` de `WebBar` para evitar comportamientos inconsistentes entre SteamOS y otros Linux/handhelds (en SteamOS/Bazzite se usa `Steam + X` nativo). Implementar `src/main/updater.ts` consultando únicamente `releases/latest` de GitHub (nunca commits), con aviso no bloqueante al iniciar, aviso destacado para actualizaciones de seguridad, cooldown de `60 s` en Ajustes, verificación obligatoria de `SHA-256` contra `SHA256SUMS.txt`, reemplazo atómico del AppImage y reinicio automático.
 - **Motivo:** Mantener la app usable offline y libre de *kill switch*, facilitar parches de seguridad en cualquier distro Linux `x86_64` y garantizar integridad antes de sustituir el ejecutable.
 - **Estado:** Aprobada (2026-12-29).
+
+### Fase 2A: panel rápido multimedia, filtros por servicio y estadísticas en vivo
+- **Decisión:** Añadir un panel lateral derecho acoplado de `310 px` (estilo «Sin cajas», sin tapar el vídeo) accesible desde `WebBar` o con `Y`/`△`/`X` en el mando. Incluye controles comunes (`-10s`, pausa/reproducir, `+10s`, volumen/silenciar, velocidad), temporizador de apagado (`15/30/60 min`), filtros CSS + nitidez SVG `<feConvolveMatrix>` en cola serializada guardados por dominio en cada perfil, y estadísticas reales (`resolución`, `fps` + sugerencia de Hz OLED, perdidos, VA-API/CPU).
+- **Motivo:** Consolidar los hallazgos validados en la Fase 0 en una herramienta práctica durante la reproducción.
+- **Estado:** Aprobada (2026-12-29).

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type {
-  AppSettings,
-  AppStatePayload,
-  CreateProfileInput,
-  LocaleCode,
-  ServiceShortcut,
-  TextSize,
-  UpdateStatePayload,
-  WebStatePayload,
+import {
+  DEFAULT_IMAGE_FILTER,
+  type AppSettings,
+  type AppStatePayload,
+  type CreateProfileInput,
+  type LocaleCode,
+  type ServiceShortcut,
+  type TextSize,
+  type UpdateStatePayload,
+  type WebStatePayload,
 } from '../shared/types.js';
 import { createTranslator } from './i18n';
 import { activateFocused, moveSpatialFocus } from './input/spatialNav';
@@ -16,6 +17,7 @@ import { ProfileSelector } from './components/ProfileSelector';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { HomeScreen } from './components/HomeScreen';
 import { WebBar } from './components/WebBar';
+import { MediaPanel } from './components/MediaPanel';
 import { SettingsModal } from './components/SettingsModal';
 
 const EMPTY_WEB_STATE: WebStatePayload = {
@@ -26,6 +28,10 @@ const EMPTY_WEB_STATE: WebStatePayload = {
   barVisible: true,
   isFullscreen: false,
   warning: null,
+  panelOpen: false,
+  sleepTimerEndsAt: null,
+  activeDomain: null,
+  activeFilter: { ...DEFAULT_IMAGE_FILTER },
 };
 
 export function App() {
@@ -342,10 +348,31 @@ export function App() {
           onCloseTab={(tabId) => {
             void window.genetta.closeTab(tabId);
           }}
+          onTogglePanel={() => {
+            void window.genetta.setMediaPanelOpen(!webState.panelOpen);
+          }}
           onToggleFullscreen={() => {
             void handleToggleFullscreen();
           }}
         />
+        {webState.panelOpen && !webState.isFullscreen && (
+          <MediaPanel
+            webState={webState}
+            t={t}
+            onControl={async (action, value) => {
+              await window.genetta.controlMedia(action, value);
+            }}
+            onFilterChange={(filter) => {
+              void window.genetta.setMediaFilter(filter);
+            }}
+            onSetSleepTimer={(mins) => {
+              void window.genetta.setSleepTimer(mins);
+            }}
+            onClose={() => {
+              void window.genetta.setMediaPanelOpen(false);
+            }}
+          />
+        )}
         {toast && <div className="toast">{toast}</div>}
       </>
     );

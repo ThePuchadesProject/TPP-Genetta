@@ -5,7 +5,9 @@ import type {
   BlockedKidsPayload,
   CreateProfileInput,
   GamepadUiAction,
+  ImageFilterProfile,
   LocaleCode,
+  MediaControlAction,
   ServiceShortcut,
   UpdateStatePayload,
   WebStatePayload,
@@ -40,6 +42,13 @@ contextBridge.exposeInMainWorld('genetta', {
   navWeb: (action: 'back' | 'forward' | 'reload' | 'go', url?: string) =>
     ipcRenderer.invoke('web:nav', action, url),
   setWebBarVisible: (visible: boolean) => ipcRenderer.invoke('web:set-bar-visible', visible),
+  setMediaPanelOpen: (open: boolean) => ipcRenderer.invoke('media:set-panel-open', open),
+  setMediaFilter: (filter: Partial<ImageFilterProfile>) =>
+    ipcRenderer.invoke('media:set-filter', filter),
+  controlMedia: (action: MediaControlAction, value?: number) =>
+    ipcRenderer.invoke('media:control', action, value),
+  getMediaStats: () => ipcRenderer.invoke('media:get-stats'),
+  setSleepTimer: (minutes: number | null) => ipcRenderer.invoke('media:set-sleep-timer', minutes),
   toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen'),
   addToSteam: () => ipcRenderer.invoke('system:add-to-steam'),
   getUpdateState: () => ipcRenderer.invoke('updater:get-state'),

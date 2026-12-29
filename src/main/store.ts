@@ -1,15 +1,17 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type {
-  AppSettings,
-  CreateProfileInput,
-  LocaleCode,
-  ProfileSummary,
-  ServiceShortcut,
-  TextSize,
-  ThemeMode,
-  VideoDecodeMode,
+import {
+  DEFAULT_IMAGE_FILTER,
+  type AppSettings,
+  type CreateProfileInput,
+  type ImageFilterProfile,
+  type LocaleCode,
+  type ProfileSummary,
+  type ServiceShortcut,
+  type TextSize,
+  type ThemeMode,
+  type VideoDecodeMode,
 } from '../shared/types.js';
 import {
   deriveAllowedDomainsFromUrls,
@@ -27,6 +29,30 @@ interface StoredProfile {
   pinHash: string | null;
   shortcuts: ServiceShortcut[];
   allowedDomains: string[];
+  serviceFilters?: Record<string, ImageFilterProfile>;
+}
+
+function clamp(val: number, min: number, max: number, fallback: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, val));
+}
+
+export function clampImageFilter(raw: Partial<ImageFilterProfile>): ImageFilterProfile {
+  return {
+    brightness: Number(clamp(raw.brightness ?? 1, 0.5, 1.5, 1).toFixed(2)),
+    contrast: Number(clamp(raw.contrast ?? 1, 0.5, 1.5, 1).toFixed(2)),
+    saturate: Number(clamp(raw.saturate ?? 1, 0, 2, 1).toFixed(2)),
+    sharpness: Number(clamp(raw.sharpness ?? 0, 0, 1, 0).toFixed(2)),
+  };
+}
+
+function isDefaultFilter(f: ImageFilterProfile): boolean {
+  return (
+    Math.abs(f.brightness - 1) < 0.005 &&
+    Math.abs(f.contrast - 1) < 0.005 &&
+    Math.abs(f.saturate - 1) < 0.005 &&
+    f.sharpness < 0.005
+  );
 }
 
 interface StoreFile {
@@ -308,5 +334,33 @@ export class GenettaStore {
     shortcut.iconDataUrl = iconDataUrl;
     this.save();
     return true;
+  }
+
+  getServiceFilter(profileId: string, domain: string): ImageFilterProfile {
+    const profile = this.getRawProfile(profileId);
+    const saved = profile?.serviceFilters?.[domain.toLowerCase()];
+    if (!saved) return { ...DEFAULT_IMAGE_FILTER };
+    return clampImageFilter(saved);
+  }
+
+  setServiceFilter(
+    profileId: string,
+    domain: string,
+    raw: Partial<ImageFilterProfile>,
+  ): ImageFilterProfile {
+    const profile = this.getRawProfile(profileId);
+    const next = clampImageFilter(raw);
+    if (!profile || !domain) return next;
+    const key = domain.toLowerCase();
+    if (!profile.serviceFilters) {
+      profile.serviceFilters = {};
+    }
+    if (isDefaultFilter(next)) {
+      delete profile.serviceFilters[key];
+    } else {
+      profile.serviceFilters[key] = next;
+    }
+    this.save();
+    return next;
   }
 }

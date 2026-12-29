@@ -39,6 +39,7 @@ When adding TPP Genetta as a non-Steam game, select:
 | `A` / `×` / `A` | Left click at virtual cursor position |
 | `B` / `○` / `B` | Exit fullscreen, or navigate back |
 | `X` / `□` / `Y` | Play / pause (`Space`) |
+| `Y` / `△` / `X` | Toggle Quick Media Panel |
 | `LB` / `RB` (`L1`/`R1`, `L`/`R`) | Previous / next open tab |
 | `View` / `Share` / `-` | Toggle fullscreen |
 | `Menu` / `Options` / `+` | Return to Home screen |
