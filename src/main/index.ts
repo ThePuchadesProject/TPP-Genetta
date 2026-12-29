@@ -26,7 +26,7 @@ import type {
 import { extractDomain, isHostAllowedForKids, validateServiceUrl } from './security.js';
 import { GenettaStore, readVideoDecodeModeSync } from './store.js';
 import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
-import { addToSteam, isSteamOS } from './steam.js';
+import { addToSteam, isAddedToSteam, isSteamOS } from './steam.js';
 
 const WEB_BAR_HEIGHT = 40;
 const MAX_TABS = 4;
@@ -293,6 +293,7 @@ function buildAppState(): AppStatePayload {
     widevineStatus,
     gpuFeatureStatus: app.getGPUFeatureStatus() as unknown as Record<string, string>,
     isSteamOS: isSteamOS(),
+    isAddedToSteam: isSteamOS() ? isAddedToSteam() : false,
   };
 }
 
@@ -969,7 +970,9 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('system:add-to-steam', async (event) => {
     assertTrustedIpcSender(event);
-    return addToSteam(app.getAppPath());
+    const res = await addToSteam(app.getAppPath());
+    emitAppState();
+    return res;
   });
 }
 

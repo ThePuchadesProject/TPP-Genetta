@@ -131,6 +131,7 @@
   "settings.decodeSoftware": "Software (CPU)",
   "settings.deleteProfile": "Elimina profilo attivo",
   "settings.addToSteam": "Aggiungi a Steam",
+  "settings.addedToSteam": "Già aggiunto a Steam",
   "settings.addToSteamHint": "Aggiunge TPP Genetta come gioco non di Steam con le copertine.",
   "settings.addToSteamSuccess": "Aggiunto a Steam con le copertine. Riavvia Steam o apri la modalità gioco.",
   "settings.addToSteamNeedAppImage": "Avvia l'AppImage per aggiungere TPP Genetta a Steam.",

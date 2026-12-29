@@ -105,6 +105,7 @@ export interface AppStatePayload {
   widevineStatus: WidevineStatusInfo;
   gpuFeatureStatus: Record<string, string>;
   isSteamOS: boolean;
+  isAddedToSteam: boolean;
 }
 
 export interface WebTabInfo {

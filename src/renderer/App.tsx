@@ -246,6 +246,10 @@ export function App() {
 
   const handleAddToSteam = async () => {
     const res = await window.genetta.addToSteam();
+    if (res.alreadyAdded) {
+      showToast(t('settings.addedToSteam'));
+      return;
+    }
     if (res.ok) {
       showToast(t('settings.addToSteamSuccess'));
       return;

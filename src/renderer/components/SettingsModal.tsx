@@ -36,6 +36,7 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [tab, setTab] = useState<'general' | 'about'>('general');
   const [decodeChanged, setDecodeChanged] = useState(false);
+  const [addingToSteam, setAddingToSteam] = useState(false);
   const [confirmingClearData, setConfirmingClearData] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -200,12 +201,16 @@ export function SettingsModal({
                   </div>
                   <button
                     type="button"
-                    className="primary"
+                    className={appState.isAddedToSteam ? '' : 'primary'}
+                    disabled={appState.isAddedToSteam || addingToSteam}
                     onClick={() => {
-                      void onAddToSteam();
+                      setAddingToSteam(true);
+                      void onAddToSteam().finally(() => setAddingToSteam(false));
                     }}
                   >
-                    {t('settings.addToSteam')}
+                    {appState.isAddedToSteam
+                      ? t('settings.addedToSteam')
+                      : t('settings.addToSteam')}
                   </button>
                 </div>
               </section>

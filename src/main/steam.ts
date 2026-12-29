@@ -190,11 +190,34 @@ async function applyArtworkAcrossSteamUsers(
   return fallbackAppId;
 }
 
+export function isAddedToSteam(): boolean {
+  const userdataDir = path.join(os.homedir(), '.local', 'share', 'Steam', 'userdata');
+  if (!fs.existsSync(userdataDir)) return false;
+  try {
+    const exeHint = process.env.APPIMAGE ?? 'TPP-Genetta';
+    const entries = fs.readdirSync(userdataDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !/^\d+$/.test(entry.name)) continue;
+      const vdfPath = path.join(userdataDir, entry.name, 'config', 'shortcuts.vdf');
+      if (findAppIdsInShortcutsVdf(vdfPath, 'TPP Genetta', exeHint).length > 0) {
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 export async function addToSteam(
   resourcesRoot: string,
-): Promise<{ ok: boolean; error?: string; appId?: number }> {
+): Promise<{ ok: boolean; error?: string; appId?: number; alreadyAdded?: boolean }> {
   if (!isSteamOS()) {
     return { ok: false, error: 'not-steamos' };
+  }
+
+  if (isAddedToSteam()) {
+    return { ok: true, alreadyAdded: true };
   }
 
   const appImagePath = process.env.APPIMAGE;

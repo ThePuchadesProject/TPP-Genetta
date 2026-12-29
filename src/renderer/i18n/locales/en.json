@@ -131,6 +131,7 @@
   "settings.decodeSoftware": "Software (CPU)",
   "settings.deleteProfile": "Delete active profile",
   "settings.addToSteam": "Add to Steam",
+  "settings.addedToSteam": "Already added to Steam",
   "settings.addToSteamHint": "Adds TPP Genetta as a non-Steam game with artwork.",
   "settings.addToSteamSuccess": "Added to Steam with artwork. Restart Steam or open Gaming Mode to see it.",
   "settings.addToSteamNeedAppImage": "Run the AppImage build to add TPP Genetta to Steam.",

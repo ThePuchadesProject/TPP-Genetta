@@ -131,6 +131,7 @@
   "settings.decodeSoftware": "ソフトウェア (CPU)",
   "settings.deleteProfile": "現在のプロフィールを削除",
   "settings.addToSteam": "Steam に追加",
+  "settings.addedToSteam": "Steam に追加済み",
   "settings.addToSteamHint": "アートワーク付きで非 Steam ゲームとして追加します。",
   "settings.addToSteamSuccess": "アートワーク付きで Steam に追加しました。Steam を再起動するかゲームモードで確認してください。",
   "settings.addToSteamNeedAppImage": "Steam に追加するには AppImage 版を起動してください。",
