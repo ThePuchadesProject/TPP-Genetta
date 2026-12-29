@@ -4,29 +4,52 @@ export const LOCALE_OPTIONS: ReadonlyArray<{ code: LocaleCode; nativeName: strin
   { code: 'es', nativeName: 'Español' },
   { code: 'ca-valencia', nativeName: 'Valencià' },
   { code: 'ca', nativeName: 'Català' },
-  { code: 'en-US', nativeName: 'English (US)' },
+  { code: 'eu', nativeName: 'Euskara' },
+  { code: 'gl', nativeName: 'Galego' },
   { code: 'en-GB', nativeName: 'English (UK)' },
+  { code: 'en-US', nativeName: 'English (US)' },
   { code: 'fr', nativeName: 'Français' },
   { code: 'de', nativeName: 'Deutsch' },
   { code: 'it', nativeName: 'Italiano' },
-  { code: 'pt', nativeName: 'Português' },
+  { code: 'pt', nativeName: 'Português (PT)' },
+  { code: 'pt-BR', nativeName: 'Português (BR)' },
+  { code: 'pl', nativeName: 'Polski' },
   { code: 'ja', nativeName: '日本語' },
+  { code: 'ko', nativeName: '한국어' },
+  { code: 'zh-CN', nativeName: '简体中文' },
+  { code: 'ar', nativeName: 'العربية' },
 ];
 
 export const REGION_CODES: ReadonlyArray<RegionCode> = [
   'global',
   'es',
-  'en-US',
   'en-GB',
+  'en-US',
   'fr',
   'de',
   'it',
   'pt',
+  'pt-BR',
+  'pl',
   'ja',
+  'ko',
+  'zh-CN',
+  'ar',
 ];
 
+export function isRtlLocale(locale: LocaleCode): boolean {
+  return locale === 'ar';
+}
+
 export function localeToDefaultRegion(locale: LocaleCode): RegionCode {
-  if (locale === 'ca-valencia' || locale === 'ca') return 'es';
+  if (
+    locale === 'ca-valencia' ||
+    locale === 'ca' ||
+    locale === 'eu' ||
+    locale === 'gl'
+  ) {
+    return 'es';
+  }
   return locale;
 }
 
@@ -234,7 +257,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://www.max.com',
     category: 'movies',
     accentColor: '#3B66FF',
-    regions: ['es', 'en-US', 'pt'],
+    regions: ['es', 'en-US', 'pt', 'pt-BR'],
   },
   {
     id: 'skyshowtime',
@@ -295,6 +318,24 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     highlightLocales: ['ca'],
   },
   {
+    id: 'primeran',
+    name: 'Primeran',
+    url: 'https://primeran.eus',
+    category: 'movies',
+    accentColor: '#1FB25A',
+    regions: ['es'],
+    highlightLocales: ['eu'],
+  },
+  {
+    id: 'agalega',
+    name: 'AGalega',
+    url: 'https://www.agalega.gal',
+    category: 'movies',
+    accentColor: '#009FE3',
+    regions: ['es'],
+    highlightLocales: ['gl'],
+  },
+  {
     id: 'dazn',
     name: 'DAZN',
     url: 'https://www.dazn.com',
@@ -324,7 +365,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://pluto.tv',
     category: 'live',
     accentColor: '#FFF200',
-    regions: ['es', 'en-US', 'en-GB'],
+    regions: ['es', 'en-US', 'en-GB', 'pt-BR'],
   },
 
   // US (en-US)
@@ -342,7 +383,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://www.paramountplus.com',
     category: 'movies',
     accentColor: '#0064FF',
-    regions: ['en-US', 'en-GB', 'pt'],
+    regions: ['en-US', 'en-GB', 'pt', 'pt-BR'],
   },
   {
     id: 'peacock',
@@ -513,7 +554,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     regions: ['it'],
   },
 
-  // PT (PT/BR)
+  // PT (Portugal)
   {
     id: 'rtp-play',
     name: 'RTP Play',
@@ -522,13 +563,41 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     accentColor: '#0073E6',
     regions: ['pt'],
   },
+
+  // PT-BR (Brazil)
   {
     id: 'globoplay',
     name: 'Globoplay',
     url: 'https://globoplay.globo.com',
     category: 'movies',
     accentColor: '#FF2D46',
-    regions: ['pt'],
+    regions: ['pt-BR'],
+  },
+
+  // PL (Poland)
+  {
+    id: 'tvp-vod',
+    name: 'TVP VOD',
+    url: 'https://vod.tvp.pl',
+    category: 'movies',
+    accentColor: '#0066CC',
+    regions: ['pl'],
+  },
+  {
+    id: 'player-pl',
+    name: 'Player',
+    url: 'https://player.pl',
+    category: 'movies',
+    accentColor: '#00C1DE',
+    regions: ['pl'],
+  },
+  {
+    id: 'polsat-box-go',
+    name: 'Polsat Box Go',
+    url: 'https://polsatboxgo.pl',
+    category: 'movies',
+    accentColor: '#FF7900',
+    regions: ['pl'],
   },
 
   // JA
@@ -563,5 +632,75 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     category: 'live',
     accentColor: '#D9D9D9',
     regions: ['ja'],
+  },
+
+  // KO (Korea)
+  {
+    id: 'wavve',
+    name: 'Wavve',
+    url: 'https://www.wavve.com',
+    category: 'movies',
+    accentColor: '#1351F9',
+    regions: ['ko'],
+  },
+  {
+    id: 'tving',
+    name: 'TVING',
+    url: 'https://www.tving.com',
+    category: 'movies',
+    accentColor: '#FF153C',
+    regions: ['ko'],
+  },
+  {
+    id: 'chzzk',
+    name: 'CHZZK',
+    url: 'https://chzzk.naver.com',
+    category: 'live',
+    accentColor: '#00FFA3',
+    regions: ['ko'],
+  },
+
+  // ZH-CN (China)
+  {
+    id: 'bilibili',
+    name: 'Bilibili',
+    url: 'https://www.bilibili.com',
+    category: 'live',
+    accentColor: '#FB7299',
+    regions: ['zh-CN'],
+  },
+  {
+    id: 'iqiyi',
+    name: 'iQIYI',
+    url: 'https://www.iqiyi.com',
+    category: 'movies',
+    accentColor: '#00BE06',
+    regions: ['zh-CN'],
+  },
+  {
+    id: 'youku',
+    name: 'Youku',
+    url: 'https://www.youku.com',
+    category: 'movies',
+    accentColor: '#00A0E9',
+    regions: ['zh-CN'],
+  },
+
+  // AR (Arabic)
+  {
+    id: 'shahid',
+    name: 'Shahid',
+    url: 'https://shahid.mbc.net',
+    category: 'movies',
+    accentColor: '#00C9A7',
+    regions: ['ar'],
+  },
+  {
+    id: 'osn-plus',
+    name: 'OSN+',
+    url: 'https://osnplus.com',
+    category: 'movies',
+    accentColor: '#E60039',
+    regions: ['ar'],
   },
 ];

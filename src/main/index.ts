@@ -127,6 +127,52 @@ function buildHonestUserAgent(defaultUA: string): string {
     .trim();
 }
 
+function localeToAcceptLanguage(locale: LocaleCode): string {
+  const map: Record<LocaleCode, string> = {
+    es: 'es-ES,es,en',
+    'ca-valencia': 'ca-ES-valencia,ca,es-ES,es,en',
+    ca: 'ca-ES,ca,es-ES,es,en',
+    eu: 'eu-ES,eu,es-ES,es,en',
+    gl: 'gl-ES,gl,es-ES,es,en',
+    'en-GB': 'en-GB,en',
+    'en-US': 'en-US,en',
+    fr: 'fr-FR,fr,en',
+    de: 'de-DE,de,en',
+    it: 'it-IT,it,en',
+    pt: 'pt-PT,pt,en',
+    'pt-BR': 'pt-BR,pt,en',
+    pl: 'pl-PL,pl,en',
+    ja: 'ja-JP,ja,en',
+    ko: 'ko-KR,ko,en',
+    'zh-CN': 'zh-CN,zh,en',
+    ar: 'ar,en',
+  };
+  return map[locale] ?? 'en-GB,en';
+}
+
+function getDirSizeBytes(dirPath: string): number {
+  let total = 0;
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dirPath, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  for (const entry of entries) {
+    const full = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      total += getDirSizeBytes(full);
+    } else if (entry.isFile()) {
+      try {
+        total += fs.statSync(full).size;
+      } catch {
+        // Ignore vanished files
+      }
+    }
+  }
+  return total;
+}
+
 function summarizeWidevine(
   raw: Record<string, { status?: string; version?: string }>,
 ): WidevineStatusInfo {
@@ -1260,7 +1306,11 @@ function createTabForProfile(
   const contentSession = session.fromPartition(partition);
   const ua = buildHonestUserAgent(contentSession.getUserAgent());
   honestUserAgent = ua;
-  contentSession.setUserAgent(ua);
+  const tabLocale: LocaleCode =
+    !isInc && profileId
+      ? (store.getRawProfile(profileId)?.locale ?? store.getSettings().locale)
+      : store.getSettings().locale;
+  contentSession.setUserAgent(ua, localeToAcceptLanguage(tabLocale));
   contentSession.setPermissionRequestHandler((_wc, permission, callback) => {
     if (permission === 'mediaKeySystem' || permission === 'fullscreen') {
       callback(true);
@@ -1634,7 +1684,88 @@ function registerIpcHandlers(): void {
     assertTrustedIpcSender(event);
     if (typeof profileId !== 'string' || typeof locale !== 'string') return null;
     if (profileId !== activeProfileId) return null;
-    return store.updateProfileLocale(profileId, locale as LocaleCode);
+    const updated = store.updateProfileLocale(profileId, locale as LocaleCode);
+    if (updated) {
+      const partSession = getProfileSession(profileId);
+      const ua = buildHonestUserAgent(partSession.getUserAgent());
+      partSession.setUserAgent(ua, localeToAcceptLanguage(updated.locale));
+    }
+    return updated;
+  });
+
+  ipcMain.handle('profile:get-storage-info', (event, profileId: unknown) => {
+    assertTrustedIpcSender(event);
+    if (typeof profileId !== 'string' || profileId !== activeProfileId) {
+      return {
+        shortcutsCount: 0,
+        filtersCount: 0,
+        continueWatchingCount: 0,
+        vpnConfigured: false,
+        vpnPinProtected: false,
+        partitionBytes: 0,
+      };
+    }
+    const counts = store.getProfileStorageCounts(profileId);
+    const partDir = /^[a-zA-Z0-9-]+$/.test(profileId)
+      ? path.join(app.getPath('userData'), 'Partitions', `profile-${profileId}`)
+      : '';
+    return {
+      ...counts,
+      partitionBytes: partDir ? getDirSizeBytes(partDir) : 0,
+    };
+  });
+
+  ipcMain.handle('settings:export-backup', async (event) => {
+    assertTrustedIpcSender(event);
+    const opts: Electron.SaveDialogOptions = {
+      defaultPath: 'tpp-genetta-backup.json',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    };
+    const result = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, opts)
+      : await dialog.showSaveDialog(opts);
+    if (result.canceled || !result.filePath) {
+      return { ok: false, canceled: true };
+    }
+    try {
+      const payload = store.exportSafeBackup();
+      fs.writeFileSync(result.filePath, JSON.stringify(payload, null, 2) + '\n', {
+        encoding: 'utf-8',
+        mode: 0o600,
+      });
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'write-failed' };
+    }
+  });
+
+  ipcMain.handle('settings:import-backup', async (event) => {
+    assertTrustedIpcSender(event);
+    const opts: Electron.OpenDialogOptions = {
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    };
+    const result = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, opts)
+      : await dialog.showOpenDialog(opts);
+    if (result.canceled || result.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    try {
+      const stat = fs.statSync(result.filePaths[0]);
+      if (stat.size > 5 * 1024 * 1024) {
+        return { ok: false, error: 'too-large' };
+      }
+      const parsed = JSON.parse(fs.readFileSync(result.filePaths[0], 'utf-8')) as unknown;
+      const { importedProfiles } = store.importSafeBackup(parsed);
+      const s = store.getSettings();
+      applyAppTheme(s.theme);
+      gamepad?.setSettings(s.gamepad);
+      emitAppState();
+      return { ok: true, importedProfiles, state: buildAppState() };
+    } catch {
+      return { ok: false, error: 'invalid-backup' };
+    }
   });
 
   ipcMain.handle('profile:update-shortcuts', (event, profileId: unknown, shortcuts: unknown) => {

@@ -197,13 +197,20 @@ const VALID_LOCALES = new Set<LocaleCode>([
   'es',
   'ca-valencia',
   'ca',
+  'eu',
+  'gl',
   'en-US',
   'en-GB',
   'fr',
   'de',
   'it',
   'pt',
+  'pt-BR',
   'ja',
+  'ko',
+  'zh-CN',
+  'pl',
+  'ar',
 ]);
 
 function normalizeLocale(raw: unknown, fallback: LocaleCode): LocaleCode {
@@ -625,5 +632,147 @@ export class GenettaStore {
     profile.vpnEnabled = Boolean(enabled && profile.vpnConfig);
     this.save();
     return true;
+  }
+
+  getProfileStorageCounts(profileId: string): {
+    shortcutsCount: number;
+    filtersCount: number;
+    continueWatchingCount: number;
+    vpnConfigured: boolean;
+    vpnPinProtected: boolean;
+  } {
+    const profile = this.getRawProfile(profileId);
+    if (!profile) {
+      return {
+        shortcutsCount: 0,
+        filtersCount: 0,
+        continueWatchingCount: 0,
+        vpnConfigured: false,
+        vpnPinProtected: false,
+      };
+    }
+    return {
+      shortcutsCount: profile.shortcuts.length,
+      filtersCount: profile.serviceFilters ? Object.keys(profile.serviceFilters).length : 0,
+      continueWatchingCount: Array.isArray(profile.continueWatching)
+        ? profile.continueWatching.length
+        : 0,
+      vpnConfigured: Boolean(profile.vpnConfig),
+      vpnPinProtected: Boolean(profile.vpnConfig?.pinProtected),
+    };
+  }
+
+  exportSafeBackup(): Record<string, unknown> {
+    return {
+      format: 'tpp-genetta-backup',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings: this.getSettings(),
+      profiles: this.data.profiles.map((p) => ({
+        name: p.name,
+        isKids: p.isKids,
+        locale: p.locale,
+        shortcuts: p.shortcuts,
+        serviceFilters: p.serviceFilters ?? {},
+      })),
+    };
+  }
+
+  importSafeBackup(raw: unknown): { importedProfiles: number } {
+    if (!raw || typeof raw !== 'object') {
+      throw new Error('invalid-backup');
+    }
+    const obj = raw as {
+      format?: unknown;
+      version?: unknown;
+      settings?: Partial<AppSettings>;
+      profiles?: unknown;
+    };
+    if (obj.format !== 'tpp-genetta-backup' || obj.version !== 1) {
+      throw new Error('invalid-backup');
+    }
+    if (obj.settings && typeof obj.settings === 'object') {
+      this.updateSettings(obj.settings);
+    }
+
+    let importedProfiles = 0;
+    if (Array.isArray(obj.profiles)) {
+      for (const entry of obj.profiles) {
+        if (!entry || typeof entry !== 'object') continue;
+        const p = entry as {
+          name?: unknown;
+          isKids?: unknown;
+          locale?: unknown;
+          shortcuts?: unknown;
+          serviceFilters?: unknown;
+        };
+        const cleanName = typeof p.name === 'string' ? p.name.trim().slice(0, 40) : '';
+        if (!cleanName) continue;
+
+        const cleanShortcuts: ServiceShortcut[] = [];
+        if (Array.isArray(p.shortcuts)) {
+          for (const s of p.shortcuts) {
+            if (!s || typeof s !== 'object') continue;
+            const sh = s as Partial<ServiceShortcut>;
+            if (typeof sh.url !== 'string' || typeof sh.name !== 'string') continue;
+            const checked = validateServiceUrl(sh.url);
+            if (!checked.ok || !checked.url) continue;
+            cleanShortcuts.push({
+              id: typeof sh.id === 'string' && sh.id ? sh.id : crypto.randomUUID(),
+              name: sh.name.trim().slice(0, 40),
+              url: checked.url,
+              category: sh.category ?? 'custom',
+              accentColor:
+                typeof sh.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(sh.accentColor)
+                  ? sh.accentColor
+                  : '#E14C79',
+              isCustom: Boolean(sh.isCustom),
+              ...(isValidIconDataUrl(sh.iconDataUrl) ? { iconDataUrl: sh.iconDataUrl } : {}),
+            });
+          }
+        }
+
+        const cleanFilters: Record<string, ImageFilterProfile> = {};
+        if (p.serviceFilters && typeof p.serviceFilters === 'object') {
+          for (const [domain, filt] of Object.entries(
+            p.serviceFilters as Record<string, Partial<ImageFilterProfile>>,
+          )) {
+            if (!domain || !filt || typeof filt !== 'object') continue;
+            const clamped = clampImageFilter(filt);
+            if (!isDefaultFilter(clamped)) {
+              cleanFilters[domain.toLowerCase()] = clamped;
+            }
+          }
+        }
+
+        const existing = this.data.profiles.find(
+          (x) => x.name.toLowerCase() === cleanName.toLowerCase(),
+        );
+        if (existing) {
+          existing.locale = normalizeLocale(p.locale, existing.locale);
+          existing.shortcuts = cleanShortcuts;
+          existing.allowedDomains = deriveAllowedDomainsFromUrls(
+            cleanShortcuts.map((s) => s.url),
+          );
+          existing.serviceFilters = cleanFilters;
+        } else {
+          this.data.profiles.push({
+            id: crypto.randomUUID(),
+            name: cleanName,
+            isKids: Boolean(p.isKids),
+            locale: normalizeLocale(p.locale, this.data.settings.locale),
+            pinSalt: null,
+            pinHash: null,
+            shortcuts: cleanShortcuts,
+            allowedDomains: deriveAllowedDomainsFromUrls(cleanShortcuts.map((s) => s.url)),
+            serviceFilters: cleanFilters,
+          });
+        }
+        importedProfiles += 1;
+      }
+      this.save();
+    }
+
+    return { importedProfiles };
   }
 }

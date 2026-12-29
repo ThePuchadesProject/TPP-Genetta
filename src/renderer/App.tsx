@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SERVICE_CATALOG } from '../shared/catalog.js';
+import { SERVICE_CATALOG, isRtlLocale } from '../shared/catalog.js';
 import {
   DEFAULT_IMAGE_FILTER,
   type AppSettings,
@@ -182,6 +182,11 @@ export function App() {
       : 'off';
   }, [appState]);
 
+  useEffect(() => {
+    document.documentElement.lang = activeLocale;
+    document.documentElement.dir = isRtlLocale(activeLocale) ? 'rtl' : 'ltr';
+  }, [activeLocale]);
+
   const incognitoProfile = useMemo<ProfileSummary>(
     () => ({
       id: 'incognito',
@@ -348,6 +353,25 @@ export function App() {
     if (res.ok) {
       showToast(t('vpn.removed'));
     }
+  };
+
+  const handleExportBackup = async () => {
+    const res = await window.genetta.exportBackup();
+    if (res.canceled) return;
+    showToast(res.ok ? t('backup.exported') : t('backup.error'));
+  };
+
+  const handleImportBackup = async () => {
+    const res = await window.genetta.importBackup();
+    if (res.canceled) return;
+    if (res.state) {
+      setAppState(res.state);
+    }
+    if (res.ok) {
+      showToast(t('backup.imported', { count: res.importedProfiles ?? 0 }));
+      return;
+    }
+    showToast(t('backup.error'));
   };
 
   const handleAddToSteam = async () => {
@@ -609,6 +633,8 @@ export function App() {
           onImportVpn={handleImportVpn}
           onSetVpnEnabled={handleSetVpnEnabled}
           onRemoveVpn={handleRemoveVpn}
+          onExportBackup={handleExportBackup}
+          onImportBackup={handleImportBackup}
           onAddToSteam={handleAddToSteam}
           onCheckUpdates={handleCheckUpdates}
           onInstallUpdate={handleInstallUpdate}

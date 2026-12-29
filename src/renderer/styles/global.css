@@ -240,7 +240,7 @@ input[type='search']::-webkit-search-cancel-button {
 
 .search-icon {
   position: absolute;
-  left: 12px;
+  inset-inline-start: 12px;
   color: var(--text-muted);
   pointer-events: none;
   display: inline-flex;
@@ -249,13 +249,13 @@ input[type='search']::-webkit-search-cancel-button {
 }
 
 .search-field input[type='search'] {
-  padding-left: 38px;
-  padding-right: 36px;
+  padding-inline-start: 38px;
+  padding-inline-end: 36px;
 }
 
 .search-clear {
   position: absolute;
-  right: 4px;
+  inset-inline-end: 4px;
   width: 28px;
   height: 28px;
   min-width: 28px;
@@ -444,7 +444,7 @@ input[type='checkbox'] {
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  text-align: left;
+  text-align: start;
   border-radius: var(--radius-control);
 }
 
@@ -627,7 +627,7 @@ input[type='checkbox'] {
 .lang-item {
   padding: var(--space-2) var(--space-3);
   min-height: 40px;
-  text-align: left;
+  text-align: start;
   font-weight: 400;
   border-radius: var(--radius-control);
 }
@@ -765,7 +765,7 @@ button.lang-item.selected:hover:not(:disabled) {
   min-height: 40px;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
-  text-align: left;
+  text-align: start;
 }
 
 .catalog-item.selected {
@@ -1078,12 +1078,12 @@ button.catalog-item.selected:hover:not(:disabled) {
 .update-banner {
   position: fixed;
   bottom: var(--space-6);
-  right: var(--space-6);
+  inset-inline-end: var(--space-6);
   max-width: min(520px, calc(100% - 48px));
   background: var(--surface);
   color: var(--text);
   border-radius: var(--radius-overlay);
-  border-left: 4px solid var(--accent);
+  border-inline-start: 4px solid var(--accent);
   padding: var(--space-3) var(--space-4);
   display: flex;
   align-items: center;
@@ -1094,7 +1094,7 @@ button.catalog-item.selected:hover:not(:disabled) {
 }
 
 .update-banner.security {
-  border-left-color: var(--danger-text);
+  border-inline-start-color: var(--danger-text);
 }
 
 .update-banner-text {
@@ -1330,7 +1330,7 @@ input[type='range'] {
   align-items: stretch;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  text-align: left;
+  text-align: start;
   border-radius: var(--radius-control);
 }
 

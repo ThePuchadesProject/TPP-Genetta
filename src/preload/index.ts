@@ -24,6 +24,10 @@ contextBridge.exposeInMainWorld('genetta', {
     return () => ipcRenderer.removeListener('app:state-changed', listener);
   },
   updateSettings: (patch: Partial<AppSettings>) => ipcRenderer.invoke('settings:update', patch),
+  exportBackup: () => ipcRenderer.invoke('settings:export-backup'),
+  importBackup: () => ipcRenderer.invoke('settings:import-backup'),
+  getProfileStorageInfo: (profileId: string) =>
+    ipcRenderer.invoke('profile:get-storage-info', profileId),
   createProfile: (input: CreateProfileInput) => ipcRenderer.invoke('profile:create', input),
   verifyPin: (profileId: string, pin: string) =>
     ipcRenderer.invoke('profile:verify-pin', profileId, pin),

@@ -10,6 +10,7 @@ import type {
   LogicalButton,
   MediaControlAction,
   ProfileSummary,
+  ProfileStorageInfo,
   ServiceShortcut,
   UpdateStatePayload,
   VideoStatsPayload,
@@ -21,6 +22,15 @@ export interface GenettaApi {
   setIncognito: (enabled: boolean) => Promise<AppStatePayload>;
   onAppStateChanged: (cb: (state: AppStatePayload) => void) => () => void;
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;
+  exportBackup: () => Promise<{ ok: boolean; canceled?: boolean; error?: string }>;
+  importBackup: () => Promise<{
+    ok: boolean;
+    canceled?: boolean;
+    importedProfiles?: number;
+    error?: string;
+    state?: AppStatePayload;
+  }>;
+  getProfileStorageInfo: (profileId: string) => Promise<ProfileStorageInfo>;
   createProfile: (input: CreateProfileInput) => Promise<{
     profile: ProfileSummary;
     state: AppStatePayload;

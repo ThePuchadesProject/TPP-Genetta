@@ -8,20 +8,27 @@
     <img src="https://img.shields.io/badge/Piattaforma-Linux%20x86__64-1B202B?style=flat-square" alt="Piattaforma: Linux x86_64" />
     <img src="https://img.shields.io/badge/DRM-Widevine%20CDM-1B202B?style=flat-square" alt="DRM: Widevine CDM" />
     <img src="https://img.shields.io/badge/Telemetria-Zero-872E48?style=flat-square" alt="Telemetria: Zero" />
-    <img src="https://img.shields.io/badge/Lingue-10-1B202B?style=flat-square" alt="Lingue: 10" />
+    <img src="https://img.shields.io/badge/Lingue-17-1B202B?style=flat-square" alt="Lingue: 17" />
   </p>
 
   <p>
-    <a href="../../README.md">English (US)</a> ·
-    <a href="./README.en-GB.md">English (UK)</a> ·
+    <a href="../../README.md">English (UK)</a> ·
+    <a href="./README.en-US.md">English (US)</a> ·
     <a href="./README.es.md">Español</a> ·
     <a href="./README.ca-valencia.md">Valencià</a> ·
     <a href="./README.ca.md">Català</a> ·
+    <a href="./README.eu.md">Euskara</a> ·
+    <a href="./README.gl.md">Galego</a> ·
     <a href="./README.fr.md">Français</a> ·
     <a href="./README.de.md">Deutsch</a> ·
     <strong>Italiano</strong> ·
-    <a href="./README.pt.md">Português</a> ·
-    <a href="./README.ja.md">日本語</a>
+    <a href="./README.pt.md">Português (PT)</a> ·
+    <a href="./README.pt-BR.md">Português (BR)</a> ·
+    <a href="./README.pl.md">Polski</a> ·
+    <a href="./README.ja.md">日本語</a> ·
+    <a href="./README.ko.md">한국어</a> ·
+    <a href="./README.zh-CN.md">简体中文</a> ·
+    <a href="./README.ar.md">العربية</a>
   </p>
 </div>
 

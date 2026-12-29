@@ -4,6 +4,16 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-29
+
+### Added
+- **17 languages** (added `pt-BR`, `ko`, `zh-CN`, `pl`, `eu`, `gl`, and `ar` with full RTL `dir="rtl"` interface support and CSS logical properties) plus new regional platforms (`Primeran`, `AGalega`, `Globoplay`, `TVP VOD`, `Player`, `Polsat Box Go`, `Wavve`, `TVING`, `CHZZK`, `Bilibili`, `iQIYI`, `Youku`, `Shahid`, `OSN+`).
+- **Per-profile `Accept-Language` sync** so websites receive each profile's chosen language independently.
+- **Safe local JSON backup & restore** in Settings → General (exports/imports profiles, shortcuts, filters, and controls without passwords, cookies, PINs, or VPN keys).
+- **Local data summary** in Settings → General showing shortcuts, saved filters, Continue watching items, VPN encryption mode, and profile cache size.
+- **In-app feedback actions** in Settings → About (**Report bug / suggestion** + **Copy system info**) and structured GitHub Issue templates (`.github/ISSUE_TEMPLATE/`).
+- **English (UK)** is now the primary root `README.md`, with 16 translated READMEs under `docs/readme/` (including `en-US` and RTL `ar`).
+
 ## [0.1.0] - 2026-12-29
 
 First public release of **TPP Genetta** — an open-source TV-style web media hub for Steam Deck and Linux (`x86_64`).

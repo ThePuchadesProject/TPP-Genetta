@@ -1,27 +1,34 @@
 <div align="center">
   <img src="../../assets/brand/genetta-2048.png" alt="TPP Genetta" width="96" />
   <h1>TPP Genetta</h1>
-  <p><strong>Your streaming, live TV, sport, anime, and podcasts in one TV-style hub built for Steam Deck and Linux.</strong></p>
+  <p><strong>Your streaming, live TV, sports, anime, and podcasts in one TV-style hub built for Steam Deck and Linux.</strong></p>
 
   <p>
     <a href="https://github.com/ThePuchadesProject/TPP-Genetta/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E14C79?style=flat-square" alt="License: GPL-3.0-or-later" /></a>
     <img src="https://img.shields.io/badge/Platform-Linux%20x86__64-1B202B?style=flat-square" alt="Platform: Linux x86_64" />
     <img src="https://img.shields.io/badge/DRM-Widevine%20CDM-1B202B?style=flat-square" alt="DRM: Widevine CDM" />
     <img src="https://img.shields.io/badge/Telemetry-Zero-872E48?style=flat-square" alt="Telemetry: Zero" />
-    <img src="https://img.shields.io/badge/Languages-10-1B202B?style=flat-square" alt="Languages: 10" />
+    <img src="https://img.shields.io/badge/Languages-17-1B202B?style=flat-square" alt="Languages: 17" />
   </p>
 
   <p>
-    <a href="../../README.md">English (US)</a> ·
-    <strong>English (UK)</strong> ·
+    <a href="../../README.md">English (UK)</a> ·
+    <strong>English (US)</strong> ·
     <a href="./README.es.md">Español</a> ·
     <a href="./README.ca-valencia.md">Valencià</a> ·
     <a href="./README.ca.md">Català</a> ·
+    <a href="./README.eu.md">Euskara</a> ·
+    <a href="./README.gl.md">Galego</a> ·
     <a href="./README.fr.md">Français</a> ·
     <a href="./README.de.md">Deutsch</a> ·
     <a href="./README.it.md">Italiano</a> ·
-    <a href="./README.pt.md">Português</a> ·
-    <a href="./README.ja.md">日本語</a>
+    <a href="./README.pt.md">Português (PT)</a> ·
+    <a href="./README.pt-BR.md">Português (BR)</a> ·
+    <a href="./README.pl.md">Polski</a> ·
+    <a href="./README.ja.md">日本語</a> ·
+    <a href="./README.ko.md">한국어</a> ·
+    <a href="./README.zh-CN.md">简体中文</a> ·
+    <a href="./README.ar.md">العربية</a>
   </p>
 </div>
 
@@ -43,16 +50,16 @@
 
 **TPP Genetta** is a free, open-source media hub for **Steam Deck** and **Linux PCs** (SteamOS, Bazzite, Ubuntu, Fedora, Arch, and other handheld PCs).
 
-Most streaming services do not offer native Linux or sofa-friendly TV apps. Instead of juggling browser tabs or maintaining dozens of separate Chrome shortcuts, TPP Genetta brings your favourite streaming platforms, live TV, sport, anime, podcasts, and home servers (**Plex**, **Jellyfin**, **Emby**) together in one clean, controller-first window.
+Most streaming services do not offer native Linux or couch-friendly TV apps. Instead of juggling browser tabs or maintaining dozens of separate Chrome shortcuts, TPP Genetta brings your favorite streaming platforms, live TV, sports, anime, podcasts, and home servers (**Plex**, **Jellyfin**, **Emby**) together in one clean, controller-first window.
 
 ## Why TPP Genetta instead of Chrome or loose shortcuts?
 
-- **Built for controllers & sofas** — Works with Steam Deck, Xbox, PlayStation, and Nintendo Switch controllers straight out of the box, with 2D navigation, a virtual cursor, live SVG button previews, and customisable keyboard/gamepad bindings.
-- **Truly isolated profiles** — Everyone gets their own separate logins, cookies, language, shortcuts, optional `scrypt`-hashed PIN, and kids mode with a strict domain allowlist.
+- **Built for controllers & couches** — Works with Steam Deck, Xbox, PlayStation, and Nintendo Switch controllers out of the box, with 2D navigation, a virtual cursor, live SVG button previews, and customizable keyboard/gamepad bindings.
+- **Truly isolated profiles** — Every person gets their own separate logins, cookies, language, shortcuts, optional `scrypt`-hashed PIN, and kids mode with a strict domain allowlist.
 - **Media controls that actually help** — A docked **Quick Media Panel** gives you brightness, contrast, saturation, and GPU sharpening (`<feConvolveMatrix>`) saved per website, playback speed, sleep timer, and real-time FPS/resolution stats with OLED refresh-rate tips.
 - **Desktop Picture-in-Picture (PiP)** — Keep a compact floating window on top while working or browsing (includes a `kwin_wayland` helper for SteamOS Desktop Mode).
 - **Audio & podcasts in the background** — Dedicated section for Spotify, Audible, Pocket Casts, TuneIn, and iVoox, with live `♪` tab indicators and Play/Pause/Mute controls right on Home.
-- **Local Continue watching** — Remembers where you left off on long videos (`>= 2 min`) on your own device, with zero cloud accounts.
+- **Local Continue watching** — Remembers where you left off on long videos (`>= 2 min`) right on your device, with zero cloud accounts.
 - **Private when you want it** — One-click **Incognito mode** runs 100% in RAM with WebRTC local-IP protection (verified working with Netflix DRM).
 - **Optional per-profile WireGuard VPN** — Bring your own `.conf` file (100% optional, no built-in servers). Configs are encrypted with `AES-256-GCM`, run via bundled `wireproxy v1.1.3` with remote SOCKS5 DNS, WebRTC protection, and a **real kill switch** (no `DIRECT` fallback).
 - **One-click Steam integration** — Add TPP Genetta as a non-Steam game with custom matte artwork directly from Settings (duplicate-safe).
@@ -61,7 +68,7 @@ Most streaming services do not offer native Linux or sofa-friendly TV apps. Inst
 
 - **Runtime:** Chromium via [castLabs Electron for Content Security](https://github.com/castlabs/electron-releases) (`v45.5.0+wvcus`) with official **Widevine CDM** (`4.10.3112.0`).
 - **Interface:** React `19.3.1`, TypeScript `5.9.3`, and Vite `8.4.6` following a clean boxless design with dark (default) and optional light themes.
-- **Optional VPN engine:** [wireproxy `v1.1.3`](https://github.com/windtf/wireproxy) (`ISC` licence), bundled and verified by `SHA-256`.
+- **Optional VPN engine:** [wireproxy `v1.1.3`](https://github.com/windtf/wireproxy) (`ISC` license), bundled and verified by `SHA-256`.
 - **Honest User-Agent:** Identifies as standard Chrome for Linux — it never spoofs Windows, macOS, or Smart TVs to bypass service rules.
 
 ## Installation
@@ -81,6 +88,8 @@ chmod +x TPP-Genetta-x86_64.AppImage
 ```
 
 ### Verify the download (`SHA-256`)
+
+Download `SHA256SUMS.txt` alongside your artifact and run:
 
 ```bash
 sha256sum -c --ignore-missing SHA256SUMS.txt
@@ -104,7 +113,7 @@ Measured on real hardware — see [COMPATIBILITY.md](../../COMPATIBILITY.md) for
 
 - **Zero telemetry:** no analytics, crash reporters, remote configs, or tracking.
 - **No TPP servers:** nothing is sent to ThePuchadesProject.
-- **Direct connections only:** traffic goes solely to websites you open, Google for Widevine CDM, and GitHub Releases for optional update checks (can be disabled in Settings).
+- **Direct connections only:** traffic goes solely to websites you open, Google for Widevine CDM, and GitHub Releases for optional update checks (disableable in Settings).
 - **No DRM/region bypasses:** respects each platform's own quality limits and terms on Linux.
 - **No built-in VPN servers, no ad blocker, no cloud sync, no browser extensions** in v1.
 - **No frame generation (MAKO / `lsfg-vk`):** tested on Steam Deck OLED and dropped because Chromium Vulkan presentation does not coexist reliably with GPU/VA-API decoding.
@@ -124,7 +133,7 @@ Build outputs are written to `release/` (`TPP-Genetta-x86_64.AppImage`, `TPP-Gen
 ## Feedback, bugs & suggestions
 
 Found a bug, want to suggest a platform/feature, or tested a streaming service?  
-Open a form in [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) (you can paste the anonymised summary from **Settings → About → Copy system info**).  
+Open a form in [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) (you can paste the anonymized summary from **Settings → About → Copy system info**).  
 For private security reports, use [GitHub Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories).
 
 ## Documentation

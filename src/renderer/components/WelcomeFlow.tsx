@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LOCALE_OPTIONS } from '../../shared/catalog.js';
+import { LOCALE_OPTIONS, isRtlLocale } from '../../shared/catalog.js';
 import type { LocaleCode, TextSize, ThemeMode } from '../../shared/types.js';
 import { createTranslator } from '../i18n';
 import { ThemeToggle } from './ThemeToggle';
@@ -38,6 +38,11 @@ export function WelcomeFlow({
   useEffect(() => {
     document.documentElement.dataset.textSize = selectedTextSize;
   }, [selectedTextSize]);
+
+  useEffect(() => {
+    document.documentElement.lang = selectedLocale;
+    document.documentElement.dir = isRtlLocale(selectedLocale) ? 'rtl' : 'ltr';
+  }, [selectedLocale]);
 
   return (
     <div className="centered-screen">

@@ -4,6 +4,7 @@ import type {
   AppSettings,
   AppStatePayload,
   LocaleCode,
+  ProfileStorageInfo,
   ProfileSummary,
   TextSize,
   ThemeMode,
@@ -24,6 +25,8 @@ interface SettingsModalProps {
   onImportVpn: () => Promise<void>;
   onSetVpnEnabled: (enabled: boolean) => Promise<void>;
   onRemoveVpn: () => Promise<void>;
+  onExportBackup: () => Promise<void>;
+  onImportBackup: () => Promise<void>;
   onAddToSteam: () => Promise<void>;
   onCheckUpdates: () => Promise<void>;
   onInstallUpdate: () => Promise<void>;
@@ -42,6 +45,8 @@ export function SettingsModal({
   onImportVpn,
   onSetVpnEnabled,
   onRemoveVpn,
+  onExportBackup,
+  onImportBackup,
   onAddToSteam,
   onCheckUpdates,
   onInstallUpdate,
@@ -54,10 +59,32 @@ export function SettingsModal({
   const [confirmingClearData, setConfirmingClearData] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [vpnBusy, setVpnBusy] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [storageInfo, setStorageInfo] = useState<ProfileStorageInfo | null>(null);
   const [diagnosticsCopied, setDiagnosticsCopied] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const { settings, versions, widevineStatus, vpn } = appState;
+
+  useEffect(() => {
+    if (!activeProfile || appState.isIncognito) {
+      setStorageInfo(null);
+      return;
+    }
+    let mounted = true;
+    void window.genetta.getProfileStorageInfo(activeProfile.id).then((info) => {
+      if (mounted) setStorageInfo(info);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [activeProfile, appState.isIncognito, appState.vpn.configured]);
+
+  const formatBytes = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
 
   const vpnStatusLabel = (() => {
     if (vpn.status === 'connected') return t('vpn.statusConnected');
@@ -437,6 +464,61 @@ export function SettingsModal({
                       : t('settings.addToSteam')}
                   </button>
                 </div>
+              </section>
+            )}
+
+            <section className="setting-section">
+              <div className="setting-row">
+                <div className="setting-row-label">
+                  <strong>{t('backup.title')}</strong>
+                  <span className="field-hint">{t('backup.hint')}</span>
+                </div>
+                <div className="row-inline">
+                  <button
+                    type="button"
+                    disabled={backupBusy}
+                    onClick={() => {
+                      setBackupBusy(true);
+                      void onExportBackup().finally(() => setBackupBusy(false));
+                    }}
+                  >
+                    {t('backup.export')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={backupBusy}
+                    onClick={() => {
+                      setBackupBusy(true);
+                      void onImportBackup().finally(() => setBackupBusy(false));
+                    }}
+                  >
+                    {t('backup.import')}
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {activeProfile && !appState.isIncognito && storageInfo && (
+              <section className="setting-section">
+                <strong style={{ fontSize: '0.95rem' }}>{t('storage.title')}</strong>
+                <dl className="stats-grid">
+                  <dt>{t('storage.shortcuts')}</dt>
+                  <dd>{storageInfo.shortcutsCount}</dd>
+                  <dt>{t('storage.filters')}</dt>
+                  <dd>{storageInfo.filtersCount}</dd>
+                  <dt>{t('storage.continue')}</dt>
+                  <dd>{storageInfo.continueWatchingCount}</dd>
+                  <dt>{t('storage.vpn')}</dt>
+                  <dd>
+                    {storageInfo.vpnConfigured
+                      ? storageInfo.vpnPinProtected
+                        ? t('storage.vpnPin')
+                        : t('storage.vpnLocal')
+                      : t('common.none')}
+                  </dd>
+                  <dt>{t('storage.partition')}</dt>
+                  <dd>{formatBytes(storageInfo.partitionBytes)}</dd>
+                </dl>
               </section>
             )}
 

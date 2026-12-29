@@ -2,13 +2,20 @@ export type LocaleCode =
   | 'es'
   | 'ca-valencia'
   | 'ca'
+  | 'eu'
+  | 'gl'
   | 'en-US'
   | 'en-GB'
   | 'fr'
   | 'de'
   | 'it'
   | 'pt'
-  | 'ja';
+  | 'pt-BR'
+  | 'ja'
+  | 'ko'
+  | 'zh-CN'
+  | 'pl'
+  | 'ar';
 
 export type RegionCode =
   | 'global'
@@ -19,7 +26,12 @@ export type RegionCode =
   | 'de'
   | 'it'
   | 'pt'
-  | 'ja';
+  | 'pt-BR'
+  | 'ja'
+  | 'ko'
+  | 'zh-CN'
+  | 'pl'
+  | 'ar';
 
 export type ServiceCategory =
   | 'movies'
@@ -265,6 +277,15 @@ export interface ProfileVpnInfo {
   error?: string;
   binaryAvailable: boolean;
   pinProtected: boolean;
+}
+
+export interface ProfileStorageInfo {
+  shortcutsCount: number;
+  filtersCount: number;
+  continueWatchingCount: number;
+  vpnConfigured: boolean;
+  vpnPinProtected: boolean;
+  partitionBytes: number;
 }
 
 export interface WidevineStatusInfo {
