@@ -85,7 +85,7 @@ button {
     box-shadow var(--anim-duration) ease;
 }
 
-button:hover:not(:disabled) {
+:where(button:hover:not(:disabled)) {
   background: var(--surface-hover);
   border-color: var(--border-strong);
 }
@@ -113,6 +113,9 @@ button.primary {
 }
 
 button.primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #F5769E 0%, #E14C79 100%);
+  color: var(--accent-text);
+  border-color: #F5769E;
   filter: brightness(1.07);
   transform: translateY(-1px);
   box-shadow: 0 10px 26px rgba(225, 76, 121, 0.36);
