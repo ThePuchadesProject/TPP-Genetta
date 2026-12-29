@@ -8,6 +8,8 @@ interface WebBarProps {
   onSwitchTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onTogglePanel: () => void;
+  onSetPip: (next: boolean) => void;
+  onPlayPause: () => void;
   onToggleFullscreen: () => void;
 }
 
@@ -19,13 +21,58 @@ export function WebBar({
   onSwitchTab,
   onCloseTab,
   onTogglePanel,
+  onSetPip,
+  onPlayPause,
   onToggleFullscreen,
 }: WebBarProps) {
-  if (!webState.visible || !webState.barVisible || webState.isFullscreen) {
+  if (!webState.visible || webState.isFullscreen) {
     return null;
   }
 
   const activeTab = webState.tabs.find((tab) => tab.id === webState.activeTabId);
+
+  if (webState.isPip) {
+    return (
+      <header className="pip-bar">
+        <span className="pip-title" title={activeTab?.url}>
+          {activeTab?.title ?? 'TPP Genetta'}
+        </span>
+        <div className="pip-actions">
+          <button
+            type="button"
+            className="icon-btn pip-btn"
+            title={t('controls.kbdPlayPause')}
+            aria-label={t('controls.kbdPlayPause')}
+            onClick={onPlayPause}
+          >
+            ⏯
+          </button>
+          <button
+            type="button"
+            className="icon-btn pip-btn"
+            title={t('web.pipExit')}
+            aria-label={t('web.pipExit')}
+            onClick={() => onSetPip(false)}
+          >
+            ⤢
+          </button>
+          <button
+            type="button"
+            className="icon-btn pip-btn"
+            title={t('web.fullscreen')}
+            aria-label={t('web.fullscreen')}
+            onClick={onToggleFullscreen}
+          >
+            ⛶
+          </button>
+        </div>
+      </header>
+    );
+  }
+
+  if (!webState.barVisible) {
+    return null;
+  }
 
   return (
     <header className="web-bar">
@@ -104,6 +151,10 @@ export function WebBar({
         onClick={onTogglePanel}
       >
         {t('media.panelTitle')}
+      </button>
+
+      <button type="button" className="web-nav-btn" onClick={() => onSetPip(true)}>
+        {t('web.pip')}
       </button>
 
       <button type="button" className="web-nav-btn" onClick={onToggleFullscreen}>

@@ -140,9 +140,13 @@ export function SettingsModal({
         {tab === 'controls' ? (
           <ControllerSettings
             gamepad={settings.gamepad}
+            shortcuts={settings.shortcuts}
             t={t}
             onUpdateGamepad={async (next) => {
               await onUpdateSettings({ gamepad: next });
+            }}
+            onUpdateShortcuts={async (next) => {
+              await onUpdateSettings({ shortcuts: next });
             }}
           />
         ) : tab === 'general' ? (

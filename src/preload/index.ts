@@ -52,6 +52,14 @@ contextBridge.exposeInMainWorld('genetta', {
   getMediaStats: () => ipcRenderer.invoke('media:get-stats'),
   setSleepTimer: (minutes: number | null) => ipcRenderer.invoke('media:set-sleep-timer', minutes),
   toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen'),
+  setPipMode: (enabled: boolean) => ipcRenderer.invoke('window:set-pip', enabled),
+  setKeyboardCapture: (enabled: boolean) =>
+    ipcRenderer.invoke('keyboard:set-capture', enabled),
+  onToggleSettings: (cb: () => void) => {
+    const listener = () => cb();
+    ipcRenderer.on('app:toggle-settings', listener);
+    return () => ipcRenderer.removeListener('app:toggle-settings', listener);
+  },
   addToSteam: () => ipcRenderer.invoke('system:add-to-steam'),
   getUpdateState: () => ipcRenderer.invoke('updater:get-state'),
   checkForUpdates: () => ipcRenderer.invoke('updater:check'),

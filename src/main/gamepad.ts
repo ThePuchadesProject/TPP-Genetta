@@ -17,6 +17,7 @@ export type GamepadWebButton =
   | 'next-tab'
   | 'home'
   | 'fullscreen'
+  | 'toggle-pip'
   | 'dpad-up'
   | 'dpad-down'
   | 'dpad-left'
@@ -377,6 +378,7 @@ export class LinuxGamepad {
       else if (btn === web.prevTab) this.callbacks.onWebButton('prev-tab');
       else if (btn === web.nextTab) this.callbacks.onWebButton('next-tab');
       else if (btn === web.fullscreen) this.callbacks.onWebButton('fullscreen');
+      else if (btn === web.togglePip) this.callbacks.onWebButton('toggle-pip');
       else if (btn === web.home) this.callbacks.onWebButton('home');
       return;
     }

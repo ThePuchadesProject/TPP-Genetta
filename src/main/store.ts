@@ -4,11 +4,13 @@ import path from 'path';
 import {
   DEFAULT_GAMEPAD_BINDINGS,
   DEFAULT_IMAGE_FILTER,
+  DEFAULT_KEYBOARD_SHORTCUTS,
   type AppSettings,
   type CreateProfileInput,
   type GamepadBindings,
   type GamepadSettings,
   type ImageFilterProfile,
+  type KeyboardShortcuts,
   type LocaleCode,
   type LogicalButton,
   type ProfileSummary,
@@ -120,9 +122,47 @@ function sanitizeGamepadSettings(raw: unknown): GamepadSettings {
         prevTab: sanitizeButton(webRaw.prevTab, def.bindings.web.prevTab),
         nextTab: sanitizeButton(webRaw.nextTab, def.bindings.web.nextTab),
         fullscreen: sanitizeButton(webRaw.fullscreen, def.bindings.web.fullscreen),
+        togglePip: sanitizeButton(webRaw.togglePip, def.bindings.web.togglePip),
         home: sanitizeButton(webRaw.home, def.bindings.web.home),
       },
     },
+  };
+}
+
+const PURE_MODIFIERS = new Set(['Control', 'Alt', 'Shift', 'Meta', 'AltGraph']);
+
+function sanitizeShortcut(val: unknown, fallback: string): string {
+  if (typeof val !== 'string') return fallback;
+  const trimmed = val.trim();
+  if (!trimmed || trimmed.length > 40) return fallback;
+  const parts = trimmed.split('+').filter(Boolean);
+  // Handle literal '+' key as the last token (e.g. "Control++")
+  const hasTrailingPlus = trimmed.endsWith('+') && !trimmed.endsWith('++') ? false : trimmed.endsWith('++');
+  const key = hasTrailingPlus ? '+' : parts[parts.length - 1];
+  if (!key || PURE_MODIFIERS.has(key) || key === 'Escape') return fallback;
+  const mods = hasTrailingPlus
+    ? trimmed.slice(0, -2).split('+').filter(Boolean)
+    : parts.slice(0, -1);
+  const allowedMods = new Set(['Control', 'Alt', 'Shift', 'Meta']);
+  for (const mod of mods) {
+    if (!allowedMods.has(mod)) return fallback;
+  }
+  return trimmed;
+}
+
+function sanitizeKeyboardShortcuts(raw: unknown): KeyboardShortcuts {
+  const def = { ...DEFAULT_KEYBOARD_SHORTCUTS };
+  if (!raw || typeof raw !== 'object') return def;
+  const obj = raw as Partial<KeyboardShortcuts>;
+  return {
+    fullscreen: sanitizeShortcut(obj.fullscreen, def.fullscreen),
+    togglePanel: sanitizeShortcut(obj.togglePanel, def.togglePanel),
+    togglePip: sanitizeShortcut(obj.togglePip, def.togglePip),
+    playPause: sanitizeShortcut(obj.playPause, def.playPause),
+    home: sanitizeShortcut(obj.home, def.home),
+    prevTab: sanitizeShortcut(obj.prevTab, def.prevTab),
+    nextTab: sanitizeShortcut(obj.nextTab, def.nextTab),
+    settings: sanitizeShortcut(obj.settings, def.settings),
   };
 }
 
@@ -135,6 +175,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   videoDecodeMode: 'hardware',
   autoCheckUpdates: true,
   gamepad: cloneDefaultGamepadSettings(),
+  shortcuts: { ...DEFAULT_KEYBOARD_SHORTCUTS },
 };
 
 const VALID_LOCALES = new Set<LocaleCode>([
@@ -240,6 +281,7 @@ export class GenettaStore {
             ? parsed.settings.autoCheckUpdates
             : DEFAULT_SETTINGS.autoCheckUpdates,
         gamepad: sanitizeGamepadSettings(parsed.settings?.gamepad),
+        shortcuts: sanitizeKeyboardShortcuts(parsed.settings?.shortcuts),
       };
       return { version: 1, settings, profiles };
     } catch {
@@ -286,6 +328,9 @@ export class GenettaStore {
     }
     if (patch.gamepad) {
       this.data.settings.gamepad = sanitizeGamepadSettings(patch.gamepad);
+    }
+    if (patch.shortcuts) {
+      this.data.settings.shortcuts = sanitizeKeyboardShortcuts(patch.shortcuts);
     }
     this.save();
     return this.getSettings();

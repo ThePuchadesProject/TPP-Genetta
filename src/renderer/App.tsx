@@ -27,6 +27,7 @@ const EMPTY_WEB_STATE: WebStatePayload = {
   maxTabs: 4,
   barVisible: true,
   isFullscreen: false,
+  isPip: false,
   warning: null,
   panelOpen: false,
   sleepTimerEndsAt: null,
@@ -78,6 +79,11 @@ export function App() {
     });
     const offWeb = window.genetta.onWebStateChanged((next) => {
       setWebState(next);
+    });
+    const offToggleSettings = window.genetta.onToggleSettings(() => {
+      if (!webVisibleRef.current) {
+        setSettingsOpen((prev) => !prev);
+      }
     });
     const offKids = window.genetta.onBlockedKids((payload) => {
       const tr = createTranslator(localeRef.current);
@@ -146,6 +152,7 @@ export function App() {
       offApp();
       offUpdate();
       offWeb();
+      offToggleSettings();
       offKids();
       offGamepad();
       window.removeEventListener('keydown', onKeyDown);
@@ -351,11 +358,17 @@ export function App() {
           onTogglePanel={() => {
             void window.genetta.setMediaPanelOpen(!webState.panelOpen);
           }}
+          onSetPip={(next) => {
+            void window.genetta.setPipMode(next);
+          }}
+          onPlayPause={() => {
+            void window.genetta.controlMedia('toggle-play');
+          }}
           onToggleFullscreen={() => {
             void handleToggleFullscreen();
           }}
         />
-        {webState.panelOpen && (
+        {webState.panelOpen && !webState.isPip && (
           <MediaPanel
             webState={webState}
             t={t}
@@ -367,6 +380,9 @@ export function App() {
             }}
             onSetSleepTimer={(mins) => {
               void window.genetta.setSleepTimer(mins);
+            }}
+            onEnterPip={() => {
+              void window.genetta.setPipMode(true);
             }}
             onClose={() => {
               void window.genetta.setMediaPanelOpen(false);

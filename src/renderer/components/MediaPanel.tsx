@@ -13,6 +13,7 @@ interface MediaPanelProps {
   onControl: (action: MediaControlAction, value?: number) => Promise<void>;
   onFilterChange: (filter: ImageFilterProfile) => void;
   onSetSleepTimer: (minutes: number | null) => void;
+  onEnterPip: () => void;
   onClose: () => void;
 }
 
@@ -32,6 +33,7 @@ export function MediaPanel({
   onControl,
   onFilterChange,
   onSetSleepTimer,
+  onEnterPip,
   onClose,
 }: MediaPanelProps) {
   const [stats, setStats] = useState<VideoStatsPayload | null>(null);
@@ -84,15 +86,24 @@ export function MediaPanel({
     >
       <div className="media-panel-header">
         <strong>{t('media.panelTitle')}</strong>
-        <button
-          type="button"
-          className="icon-btn"
-          title={t('common.close')}
-          aria-label={t('common.close')}
-          onClick={onClose}
-        >
-          ✕
-        </button>
+        <div className="row-inline">
+          <button
+            type="button"
+            className="web-nav-btn"
+            onClick={onEnterPip}
+          >
+            {t('web.pip')}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title={t('common.close')}
+            aria-label={t('common.close')}
+            onClick={onClose}
+          >
+            ✕
+          </button>
+        </div>
       </div>
 
       {/* Controls */}

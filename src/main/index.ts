@@ -33,6 +33,11 @@ import { GenettaUpdater } from './updater.js';
 import { controlMedia, enqueueFilterUpdate, readVideoStats } from './media.js';
 
 const WEB_BAR_HEIGHT = 40;
+const PIP_BAR_HEIGHT = 32;
+const PIP_DEFAULT_WIDTH = 480;
+const PIP_DEFAULT_HEIGHT = 270;
+const PIP_MIN_WIDTH = 320;
+const PIP_MIN_HEIGHT = 180;
 const MEDIA_PANEL_WIDTH = 310;
 const MAX_TABS = 4;
 
@@ -66,6 +71,9 @@ let activeProfileId: string | null = null;
 let webVisible = false;
 let webBarVisible = true;
 let mediaPanelOpen = false;
+let pipMode = false;
+let normalBoundsBeforePip: Electron.Rectangle | null = null;
+let keyboardCaptureMode = false;
 let sleepTimerEndsAt: number | null = null;
 let sleepTimerHandle: NodeJS.Timeout | null = null;
 let honestUserAgent = '';
@@ -120,8 +128,8 @@ function getActiveTabBounds(): { width: number; height: number } {
   if (!mainWindow || mainWindow.isDestroyed()) return { width: 1280, height: 800 };
   const [width, height] = mainWindow.getContentSize();
   const isFs = mainWindow.isFullScreen();
-  const topOffset = isFs || !webBarVisible ? 0 : WEB_BAR_HEIGHT;
-  const rightOffset = mediaPanelOpen ? MEDIA_PANEL_WIDTH : 0;
+  const topOffset = isFs ? 0 : pipMode ? PIP_BAR_HEIGHT : webBarVisible ? WEB_BAR_HEIGHT : 0;
+  const rightOffset = !pipMode && mediaPanelOpen ? MEDIA_PANEL_WIDTH : 0;
   return {
     width: Math.max(1, width - rightOffset),
     height: Math.max(1, height - topOffset),
@@ -195,12 +203,17 @@ function handleGamepadWebButton(btn: GamepadWebButton): void {
     return;
   }
   if (btn === 'play-pause') {
-    wc.sendInputEvent({ type: 'keyDown', keyCode: 'Space' });
-    wc.sendInputEvent({ type: 'char', keyCode: ' ' });
-    wc.sendInputEvent({ type: 'keyUp', keyCode: 'Space' });
+    void controlMedia(wc, 'toggle-play').then((handled) => {
+      if (!handled && !wc.isDestroyed()) {
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'Space' });
+        wc.sendInputEvent({ type: 'char', keyCode: ' ' });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: 'Space' });
+      }
+    });
     return;
   }
   if (btn === 'toggle-panel') {
+    if (pipMode) return;
     mediaPanelOpen = !mediaPanelOpen;
     updateWebViewBounds();
     emitWebState();
@@ -218,20 +231,17 @@ function handleGamepadWebButton(btn: GamepadWebButton): void {
     return;
   }
   if (btn === 'home') {
-    if (mainWindow?.isFullScreen()) {
-      mainWindow.setFullScreen(false);
-    }
-    webVisible = false;
-    webBarVisible = true;
-    updateWebViewBounds();
-    emitWebState();
-    mainWindow?.webContents.focus();
+    returnToHome();
     return;
   }
   if (btn === 'fullscreen') {
     if (mainWindow) {
       setFullscreenMode(!mainWindow.isFullScreen());
     }
+    return;
+  }
+  if (btn === 'toggle-pip') {
+    setPipMode(!pipMode);
     return;
   }
 
@@ -418,6 +428,7 @@ function getWebState(): WebStatePayload {
     maxTabs: MAX_TABS,
     barVisible: webBarVisible,
     isFullscreen: mainWindow ? mainWindow.isFullScreen() : false,
+    isPip: pipMode,
     warning: activeUrl.startsWith('http://') ? 'http' : activeTab?.warning ?? null,
     panelOpen: mediaPanelOpen,
     sleepTimerEndsAt,
@@ -556,8 +567,8 @@ function updateWebViewBounds(): void {
   if (!mainWindow) return;
   const [width, height] = mainWindow.getContentSize();
   const isFs = mainWindow.isFullScreen();
-  const topOffset = isFs || !webBarVisible ? 0 : WEB_BAR_HEIGHT;
-  const rightOffset = mediaPanelOpen ? MEDIA_PANEL_WIDTH : 0;
+  const topOffset = isFs ? 0 : pipMode ? PIP_BAR_HEIGHT : webBarVisible ? WEB_BAR_HEIGHT : 0;
+  const rightOffset = !pipMode && mediaPanelOpen ? MEDIA_PANEL_WIDTH : 0;
 
   for (const [id, tab] of tabs.entries()) {
     if (tab.view.webContents.isDestroyed()) continue;
@@ -594,12 +605,18 @@ function destroyTab(tabId: string): void {
     activeTabId = tabOrder.length > 0 ? tabOrder[tabOrder.length - 1] : null;
   }
   if (tabOrder.length === 0) {
+    if (pipMode) {
+      setPipMode(false);
+    }
     webVisible = false;
     webBarVisible = true;
   }
 }
 
 function destroyAllTabs(): void {
+  if (pipMode) {
+    setPipMode(false);
+  }
   for (const id of [...tabOrder]) {
     destroyTab(id);
   }
@@ -608,26 +625,97 @@ function destroyAllTabs(): void {
   webBarVisible = true;
 }
 
+function setPipMode(next: boolean): boolean {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  if (next === pipMode) return pipMode;
+
+  if (next) {
+    if (!webVisible || !activeTabId) return false;
+    if (mainWindow.isFullScreen()) {
+      mainWindow.setFullScreen(false);
+    }
+    normalBoundsBeforePip = mainWindow.getNormalBounds();
+    mediaPanelOpen = false;
+    pipMode = true;
+    webBarVisible = true;
+    mainWindow.setFullScreenable(false);
+    mainWindow.setMinimumSize(PIP_MIN_WIDTH, PIP_MIN_HEIGHT);
+    mainWindow.setSize(PIP_DEFAULT_WIDTH, PIP_DEFAULT_HEIGHT);
+    mainWindow.setAlwaysOnTop(true, 'floating');
+    mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    updateWebViewBounds();
+    emitWebState();
+    return true;
+  }
+
+  pipMode = false;
+  mainWindow.setAlwaysOnTop(false);
+  mainWindow.setVisibleOnAllWorkspaces(false);
+  mainWindow.setFullScreenable(true);
+  mainWindow.setMinimumSize(960, 600);
+  if (normalBoundsBeforePip) {
+    mainWindow.setBounds(normalBoundsBeforePip);
+    normalBoundsBeforePip = null;
+  }
+  webBarVisible = !mainWindow.isFullScreen();
+  updateWebViewBounds();
+  emitWebState();
+  return false;
+}
+
+function returnToHome(): void {
+  if (pipMode) {
+    setPipMode(false);
+  }
+  if (mainWindow?.isFullScreen()) {
+    mainWindow.setFullScreen(false);
+  }
+  mediaPanelOpen = false;
+  webVisible = false;
+  webBarVisible = true;
+  updateWebViewBounds();
+  emitWebState();
+  mainWindow?.webContents.focus();
+}
+
 function setFullscreenMode(next: boolean): void {
   if (!mainWindow) return;
+  if (next && pipMode) {
+    setPipMode(false);
+  }
   mainWindow.setFullScreen(next);
   webBarVisible = !next;
   updateWebViewBounds();
   emitWebState();
 }
 
+const PURE_MODIFIER_KEYS = new Set([
+  'Control',
+  'Alt',
+  'Shift',
+  'Meta',
+  'AltGraph',
+  'OS',
+]);
+
+function formatInputShortcut(input: Electron.Input): string | null {
+  if (!input.key || PURE_MODIFIER_KEYS.has(input.key)) return null;
+  const mods: string[] = [];
+  if (input.control) mods.push('Control');
+  if (input.alt) mods.push('Alt');
+  if (input.shift) mods.push('Shift');
+  if (input.meta) mods.push('Meta');
+  let key = input.key;
+  if (key === ' ') key = 'Space';
+  else if (key.length === 1 && key >= 'a' && key <= 'z') key = key.toUpperCase();
+  return [...mods, key].join('+');
+}
+
 function handleGlobalShortcutInput(
   event: Electron.Event,
   input: Electron.Input,
 ): void {
-  if (input.type !== 'keyDown') return;
-
-  if (input.key === 'F11') {
-    if (!mainWindow) return;
-    event.preventDefault();
-    setFullscreenMode(!mainWindow.isFullScreen());
-    return;
-  }
+  if (input.type !== 'keyDown' || keyboardCaptureMode) return;
 
   if (input.key === 'Escape') {
     if (webVisible && mediaPanelOpen) {
@@ -648,6 +736,78 @@ function handleGlobalShortcutInput(
       updateWebViewBounds();
       emitWebState();
     }
+    return;
+  }
+
+  const combo = formatInputShortcut(input);
+  if (!combo) return;
+
+  const shortcuts = store.getSettings().shortcuts;
+
+  if (combo === shortcuts.fullscreen) {
+    if (!mainWindow) return;
+    event.preventDefault();
+    setFullscreenMode(!mainWindow.isFullScreen());
+    return;
+  }
+
+  if (combo === shortcuts.settings && !webVisible) {
+    event.preventDefault();
+    mainWindow?.webContents.send('app:toggle-settings');
+    return;
+  }
+
+  if (!webVisible || !activeTabId) return;
+
+  if (combo === shortcuts.togglePip) {
+    event.preventDefault();
+    setPipMode(!pipMode);
+    return;
+  }
+
+  if (combo === shortcuts.togglePanel) {
+    if (pipMode) return;
+    event.preventDefault();
+    mediaPanelOpen = !mediaPanelOpen;
+    updateWebViewBounds();
+    emitWebState();
+    if (mediaPanelOpen) {
+      mainWindow?.webContents.focus();
+    }
+    return;
+  }
+
+  if (combo === shortcuts.playPause) {
+    event.preventDefault();
+    const tab = tabs.get(activeTabId);
+    if (tab && !tab.view.webContents.isDestroyed()) {
+      const wc = tab.view.webContents;
+      void controlMedia(wc, 'toggle-play').then((handled) => {
+        if (!handled && !wc.isDestroyed()) {
+          wc.sendInputEvent({ type: 'keyDown', keyCode: 'Space' });
+          wc.sendInputEvent({ type: 'char', keyCode: ' ' });
+          wc.sendInputEvent({ type: 'keyUp', keyCode: 'Space' });
+        }
+      });
+    }
+    return;
+  }
+
+  if (combo === shortcuts.home) {
+    event.preventDefault();
+    returnToHome();
+    return;
+  }
+
+  if (combo === shortcuts.prevTab) {
+    event.preventDefault();
+    cycleTab(-1);
+    return;
+  }
+
+  if (combo === shortcuts.nextTab) {
+    event.preventDefault();
+    cycleTab(1);
   }
 }
 
@@ -807,12 +967,12 @@ function createTabForProfile(
     }
   });
   wc.on('enter-html-full-screen', () => {
-    webBarVisible = false;
+    webBarVisible = pipMode ? true : false;
     updateWebViewBounds();
     emitWebState();
   });
   wc.on('leave-html-full-screen', () => {
-    webBarVisible = !mainWindow?.isFullScreen();
+    webBarVisible = pipMode ? true : !mainWindow?.isFullScreen();
     updateWebViewBounds();
     emitWebState();
   });
@@ -999,10 +1159,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('web:close', (event) => {
     assertTrustedIpcSender(event);
-    webVisible = false;
-    webBarVisible = true;
-    updateWebViewBounds();
-    emitWebState();
+    returnToHome();
     return { ok: true };
   });
 
@@ -1053,6 +1210,16 @@ function registerIpcHandlers(): void {
     const next = !mainWindow.isFullScreen();
     setFullscreenMode(next);
     return next;
+  });
+
+  ipcMain.handle('window:set-pip', (event, enabled: unknown) => {
+    assertTrustedIpcSender(event);
+    return setPipMode(Boolean(enabled));
+  });
+
+  ipcMain.handle('keyboard:set-capture', (event, enabled: unknown) => {
+    assertTrustedIpcSender(event);
+    keyboardCaptureMode = Boolean(enabled);
   });
 
   ipcMain.handle('system:add-to-steam', async (event) => {

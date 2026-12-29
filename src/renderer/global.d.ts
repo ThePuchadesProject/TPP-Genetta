@@ -60,6 +60,9 @@ export interface GenettaApi {
   getMediaStats: () => Promise<VideoStatsPayload>;
   setSleepTimer: (minutes: number | null) => Promise<number | null>;
   toggleFullscreen: () => Promise<boolean>;
+  setPipMode: (enabled: boolean) => Promise<boolean>;
+  setKeyboardCapture: (enabled: boolean) => Promise<void>;
+  onToggleSettings: (cb: () => void) => () => void;
   addToSteam: () => Promise<{
     ok: boolean;
     error?: string;

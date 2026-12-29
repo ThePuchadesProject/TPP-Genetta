@@ -1,17 +1,52 @@
 import { useEffect, useState } from 'react';
 import {
   DEFAULT_GAMEPAD_BINDINGS,
+  DEFAULT_KEYBOARD_SHORTCUTS,
   type ControllerStyle,
   type DetectedGamepadInfo,
   type GamepadBindings,
   type GamepadSettings,
+  type KeyboardShortcuts,
   type LogicalButton,
 } from '../../shared/types.js';
 
 interface ControllerSettingsProps {
   gamepad: GamepadSettings;
+  shortcuts: KeyboardShortcuts;
   t: (key: string, params?: Record<string, string | number>) => string;
   onUpdateGamepad: (next: GamepadSettings) => Promise<void>;
+  onUpdateShortcuts: (next: KeyboardShortcuts) => Promise<void>;
+}
+
+const PURE_MODIFIERS = new Set([
+  'Control',
+  'Alt',
+  'Shift',
+  'Meta',
+  'AltGraph',
+  'OS',
+]);
+
+function formatKeyboardEvent(e: KeyboardEvent): string | null {
+  if (!e.key || PURE_MODIFIERS.has(e.key)) return null;
+  const mods: string[] = [];
+  if (e.ctrlKey) mods.push('Control');
+  if (e.altKey) mods.push('Alt');
+  if (e.shiftKey) mods.push('Shift');
+  if (e.metaKey) mods.push('Meta');
+  let key = e.key;
+  if (key === ' ') key = 'Space';
+  else if (key.length === 1 && key >= 'a' && key <= 'z') key = key.toUpperCase();
+  return [...mods, key].join('+');
+}
+
+function formatShortcutLabel(combo: string): string {
+  return combo
+    .replace(/\bControl\b/g, 'Ctrl')
+    .replace(/\bArrowLeft\b/g, '←')
+    .replace(/\bArrowRight\b/g, '→')
+    .replace(/\bArrowUp\b/g, '↑')
+    .replace(/\bArrowDown\b/g, '↓');
 }
 
 const ALL_BUTTONS: LogicalButton[] = [
@@ -221,8 +256,10 @@ function ControllerSvg({
 
 export function ControllerSettings({
   gamepad,
+  shortcuts,
   t,
   onUpdateGamepad,
+  onUpdateShortcuts,
 }: ControllerSettingsProps) {
   const [detected, setDetected] = useState<DetectedGamepadInfo>({
     connected: false,
@@ -233,6 +270,7 @@ export function ControllerSettings({
   const [pressedBtn, setPressedBtn] = useState<LogicalButton | null>(null);
   const [hoveredBtn, setHoveredBtn] = useState<LogicalButton | null>(null);
   const [capturing, setCapturing] = useState<CaptureTarget | null>(null);
+  const [capturingKey, setCapturingKey] = useState<keyof KeyboardShortcuts | null>(null);
 
   const activeStyle: ControllerStyle =
     styleOverride === 'auto' ? detected.style : styleOverride;
@@ -283,6 +321,7 @@ export function ControllerSettings({
       mounted = false;
       off();
       void window.genetta.setGamepadCapture(false);
+      void window.genetta.setKeyboardCapture(false);
     };
   }, []);
 
@@ -297,6 +336,37 @@ export function ControllerSettings({
     });
     return () => off();
   }, [capturing, gamepad]);
+
+  useEffect(() => {
+    void window.genetta.setKeyboardCapture(Boolean(capturingKey));
+    if (!capturingKey) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        setCapturingKey(null);
+        return;
+      }
+      const combo = formatKeyboardEvent(e);
+      if (!combo) return;
+
+      const target = capturingKey;
+      const prevCombo = shortcuts[target];
+      const next: KeyboardShortcuts = { ...shortcuts };
+      for (const k of Object.keys(next) as Array<keyof KeyboardShortcuts>) {
+        if (k !== target && next[k] === combo) {
+          next[k] = prevCombo;
+        }
+      }
+      next[target] = combo;
+      setCapturingKey(null);
+      void onUpdateShortcuts(next);
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [capturingKey, shortcuts, onUpdateShortcuts]);
 
   const highlightBtn: LogicalButton | null = pressedBtn ?? hoveredBtn;
 
@@ -314,7 +384,19 @@ export function ControllerSettings({
     { action: 'prevTab', labelKey: 'controls.webPrevTab' },
     { action: 'nextTab', labelKey: 'controls.webNextTab' },
     { action: 'fullscreen', labelKey: 'controls.webFullscreen' },
+    { action: 'togglePip', labelKey: 'controls.webPip' },
     { action: 'home', labelKey: 'controls.webHome' },
+  ];
+
+  const keyboardRows: Array<{ action: keyof KeyboardShortcuts; labelKey: string }> = [
+    { action: 'fullscreen', labelKey: 'controls.kbdFullscreen' },
+    { action: 'togglePanel', labelKey: 'controls.kbdPanel' },
+    { action: 'togglePip', labelKey: 'controls.kbdPip' },
+    { action: 'playPause', labelKey: 'controls.kbdPlayPause' },
+    { action: 'home', labelKey: 'controls.kbdHome' },
+    { action: 'prevTab', labelKey: 'controls.kbdPrevTab' },
+    { action: 'nextTab', labelKey: 'controls.kbdNextTab' },
+    { action: 'settings', labelKey: 'controls.kbdSettings' },
   ];
 
   return (
@@ -462,11 +544,37 @@ export function ControllerSettings({
         })}
       </section>
 
+      <section className="setting-section" style={{ marginTop: 0 }}>
+        <span className="section-title">{t('controls.sectionKeyboard')}</span>
+        <span className="field-hint">{t('controls.kbdHint')}</span>
+        {keyboardRows.map(({ action, labelKey }) => {
+          const isCap = capturingKey === action;
+          return (
+            <div key={action} className="binding-row">
+              <span>{t(labelKey)}</span>
+              <button
+                type="button"
+                className={`binding-btn kbd-btn ${isCap ? 'primary' : ''}`}
+                onClick={() => {
+                  setCapturing(null);
+                  setCapturingKey(isCap ? null : action);
+                }}
+              >
+                {isCap
+                  ? t('controls.pressKeys')
+                  : formatShortcutLabel(shortcuts[action])}
+              </button>
+            </div>
+          );
+        })}
+      </section>
+
       <div className="actions-row" style={{ justifyContent: 'flex-start' }}>
         <button
           type="button"
           onClick={() => {
             setCapturing(null);
+            setCapturingKey(null);
             void onUpdateGamepad({
               cursorSpeed: 1,
               bindings: {
@@ -474,6 +582,7 @@ export function ControllerSettings({
                 web: { ...DEFAULT_GAMEPAD_BINDINGS.web },
               },
             });
+            void onUpdateShortcuts({ ...DEFAULT_KEYBOARD_SHORTCUTS });
           }}
         >
           {t('controls.reset')}

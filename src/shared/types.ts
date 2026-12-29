@@ -85,6 +85,7 @@ export interface GamepadBindings {
     prevTab: LogicalButton;
     nextTab: LogicalButton;
     fullscreen: LogicalButton;
+    togglePip: LogicalButton;
     home: LogicalButton;
   };
 }
@@ -103,8 +104,31 @@ export const DEFAULT_GAMEPAD_BINDINGS: GamepadBindings = {
     prevTab: 'lb',
     nextTab: 'rb',
     fullscreen: 'view',
+    togglePip: 'r3',
     home: 'menu',
   },
+};
+
+export interface KeyboardShortcuts {
+  fullscreen: string;
+  togglePanel: string;
+  togglePip: string;
+  playPause: string;
+  home: string;
+  prevTab: string;
+  nextTab: string;
+  settings: string;
+}
+
+export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcuts = {
+  fullscreen: 'F11',
+  togglePanel: 'Alt+P',
+  togglePip: 'Alt+I',
+  playPause: 'Alt+Space',
+  home: 'Alt+H',
+  prevTab: 'Alt+ArrowLeft',
+  nextTab: 'Alt+ArrowRight',
+  settings: 'Control+,',
 };
 
 export interface GamepadSettings {
@@ -209,6 +233,7 @@ export interface AppSettings {
   videoDecodeMode: VideoDecodeMode;
   autoCheckUpdates: boolean;
   gamepad: GamepadSettings;
+  shortcuts: KeyboardShortcuts;
 }
 
 export interface WidevineStatusInfo {
@@ -251,6 +276,7 @@ export interface WebStatePayload {
   maxTabs: number;
   barVisible: boolean;
   isFullscreen: boolean;
+  isPip: boolean;
   warning: 'http' | null;
   panelOpen: boolean;
   sleepTimerEndsAt: number | null;
