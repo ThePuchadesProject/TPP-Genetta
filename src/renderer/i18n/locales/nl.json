@@ -346,5 +346,6 @@
   "m3u.managePlaylists": "Lijsten ({count})",
   "m3u.tracksSection": "Kwaliteit, audio & ondertitels",
   "m3u.quality": "Kwaliteit",
-  "m3u.subtitleSync": "Ondertitelsynchronisatie"
+  "m3u.subtitleSync": "Ondertitelsynchronisatie",
+  "m3u.editPlaylist": "Lijst bewerken"
 }

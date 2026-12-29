@@ -346,5 +346,6 @@
   "m3u.managePlaylists": "القوائم ({count})",
   "m3u.tracksSection": "الجودة والصوت والترجمة",
   "m3u.quality": "الجودة",
-  "m3u.subtitleSync": "مزامنة الترجمة"
+  "m3u.subtitleSync": "مزامنة الترجمة",
+  "m3u.editPlaylist": "تعديل القائمة"
 }

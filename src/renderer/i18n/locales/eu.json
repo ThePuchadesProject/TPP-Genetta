@@ -346,5 +346,6 @@
   "m3u.managePlaylists": "Zerrendak ({count})",
   "m3u.tracksSection": "Kalitatea, audioa eta azpitituluak",
   "m3u.quality": "Kalitatea",
-  "m3u.subtitleSync": "Azpitituluen sinkronizazioa"
+  "m3u.subtitleSync": "Azpitituluen sinkronizazioa",
+  "m3u.editPlaylist": "Editatu zerrenda"
 }

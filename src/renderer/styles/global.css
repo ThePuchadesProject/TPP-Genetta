@@ -200,8 +200,7 @@ button.icon-btn {
 input[type='text'],
 input[type='password'],
 input[type='url'],
-input[type='search'],
-select {
+input[type='search'] {
   background: var(--surface);
   color: var(--text);
   border: none;
@@ -211,6 +210,102 @@ select {
   width: 100%;
   user-select: text;
   transition: background-color var(--anim-duration) ease;
+}
+
+select {
+  appearance: none;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  min-height: 40px;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  width: 100%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  user-select: none;
+  transition:
+    background-color var(--anim-duration) ease,
+    border-color var(--anim-duration) ease;
+}
+
+select:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline));
+}
+
+select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+select option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select::picker-icon {
+    color: var(--text-muted);
+    transition:
+      transform var(--anim-duration) ease,
+      color var(--anim-duration) ease;
+  }
+
+  select:open::picker-icon {
+    transform: rotate(180deg);
+    color: var(--accent-ink);
+  }
+
+  ::picker(select) {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-overlay);
+    padding: 4px;
+    margin-block-start: 4px;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+
+  select option {
+    padding: 8px 10px;
+    border-radius: calc(var(--radius-control) - 2px);
+    color: var(--text);
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  select option:hover,
+  select option:focus-visible {
+    background: var(--surface-hover);
+    outline: none;
+  }
+
+  select option:checked {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+
+  select option::checkmark {
+    color: var(--accent-ink);
+    margin-inline-start: auto;
+    order: 2;
+  }
 }
 
 input::placeholder {
@@ -1465,7 +1560,7 @@ input[type='range'] {
   width: auto;
   min-width: 150px;
   min-height: 36px;
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-3);
   font-size: 0.85rem;
 }
 
@@ -1704,13 +1799,32 @@ input[type='range'] {
 }
 
 .livetv-select {
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-control);
+  min-height: 36px;
   padding: 6px 10px;
   font-size: 0.9rem;
   width: 100%;
+}
+
+.subtitle-sync-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.subtitle-sync-value {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  min-height: 36px;
+}
+
+.subtitle-sync-value.active {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .livetv-search {

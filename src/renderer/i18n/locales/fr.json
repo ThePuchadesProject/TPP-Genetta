@@ -346,5 +346,6 @@
   "m3u.managePlaylists": "Listes ({count})",
   "m3u.tracksSection": "Qualité, audio et sous-titres",
   "m3u.quality": "Qualité",
-  "m3u.subtitleSync": "Synchro des sous-titres"
+  "m3u.subtitleSync": "Synchro des sous-titres",
+  "m3u.editPlaylist": "Modifier la liste"
 }

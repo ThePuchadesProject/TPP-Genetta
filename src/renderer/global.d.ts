@@ -148,6 +148,15 @@ export interface GenettaApi {
     ok: boolean;
     state: M3uStatePayload;
   }>;
+  updateM3uPlaylist: (
+    playlistId: string,
+    name: string,
+    sourceUrl?: string,
+  ) => Promise<{
+    ok: boolean;
+    state?: M3uStatePayload;
+    error?: string;
+  }>;
   toggleM3uFavorite: (channelUrl: string) => Promise<{
     ok: boolean;
     state: M3uStatePayload;

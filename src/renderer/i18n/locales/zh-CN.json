@@ -346,5 +346,6 @@
   "m3u.managePlaylists": "列表 ({count})",
   "m3u.tracksSection": "画质、音轨与字幕",
   "m3u.quality": "画质",
-  "m3u.subtitleSync": "字幕同步微调"
+  "m3u.subtitleSync": "字幕同步微调",
+  "m3u.editPlaylist": "编辑列表"
 }

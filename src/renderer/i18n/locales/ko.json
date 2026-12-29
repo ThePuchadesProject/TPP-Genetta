@@ -346,5 +346,6 @@
   "m3u.managePlaylists": "목록 ({count})",
   "m3u.tracksSection": "화질, 오디오 및 자막",
   "m3u.quality": "화질",
-  "m3u.subtitleSync": "자막 싱크 조절"
+  "m3u.subtitleSync": "자막 싱크 조절",
+  "m3u.editPlaylist": "목록 편집"
 }

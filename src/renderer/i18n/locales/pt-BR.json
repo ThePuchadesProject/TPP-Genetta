@@ -346,5 +346,6 @@
   "m3u.managePlaylists": "Listas ({count})",
   "m3u.tracksSection": "Qualidade, áudio e legendas",
   "m3u.quality": "Qualidade",
-  "m3u.subtitleSync": "Sincronia de legendas"
+  "m3u.subtitleSync": "Sincronia de legendas",
+  "m3u.editPlaylist": "Editar lista"
 }

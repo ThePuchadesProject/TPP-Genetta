@@ -103,6 +103,9 @@ export function LiveTvView({
   const [addUrlOpen, setAddUrlOpen] = useState(false);
   const [urlInput, setUrlInput] = useState('');
   const [nameInput, setNameInput] = useState('');
+  const [editingPlaylist, setEditingPlaylist] = useState(false);
+  const [editNameInput, setEditNameInput] = useState('');
+  const [editUrlInput, setEditUrlInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
 
@@ -338,6 +341,7 @@ export function LiveTvView({
     if (!activePlaylist) return;
     const res = await window.genetta.removeM3uPlaylist(activePlaylist.id);
     setM3uState(res.state);
+    setEditingPlaylist(false);
     const nextPlaylist = res.state.playlists[0] ?? null;
     setSelectedPlaylistId(nextPlaylist?.id ?? null);
     setGroupFilter('__all__');
@@ -346,6 +350,28 @@ export function LiveTvView({
       !res.state.playlists.some((p) => p.channels.some((c) => c.url === selectedChannel.url))
     ) {
       setSelectedChannel(null);
+    }
+  };
+
+  const handleSavePlaylistEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activePlaylist || !editNameInput.trim()) return;
+    setBusy(true);
+    setStatusError(null);
+    try {
+      const res = await window.genetta.updateM3uPlaylist(
+        activePlaylist.id,
+        editNameInput.trim(),
+        activePlaylist.sourceType === 'url' ? editUrlInput.trim() : undefined,
+      );
+      if (res.ok && res.state) {
+        setM3uState(res.state);
+        setEditingPlaylist(false);
+      } else {
+        setStatusError(formatImportError(res.error));
+      }
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -1097,6 +1123,7 @@ export function LiveTvView({
                     onChange={(e) => {
                       setSelectedPlaylistId(e.target.value);
                       setGroupFilter('__all__');
+                      setEditingPlaylist(false);
                     }}
                   >
                     {m3uState.playlists.map((pl) => (
@@ -1118,10 +1145,33 @@ export function LiveTvView({
                     <button
                       type="button"
                       className={`web-nav-btn ${addUrlOpen ? 'option-active' : ''}`}
-                      onClick={() => setAddUrlOpen((v) => !v)}
+                      onClick={() => {
+                        setEditingPlaylist(false);
+                        setAddUrlOpen((v) => !v);
+                      }}
                     >
                       + {t('m3u.importUrl')}
                     </button>
+                    {activePlaylist && (
+                      <button
+                        type="button"
+                        className={`icon-btn ${editingPlaylist ? 'option-active' : ''}`}
+                        disabled={busy}
+                        title={t('m3u.editPlaylist')}
+                        aria-label={t('m3u.editPlaylist')}
+                        onClick={() => {
+                          if (!editingPlaylist) {
+                            setEditNameInput(activePlaylist.name);
+                            setEditUrlInput(activePlaylist.sourceUrl ?? '');
+                            setAddUrlOpen(false);
+                            setStatusError(null);
+                          }
+                          setEditingPlaylist((v) => !v);
+                        }}
+                      >
+                        ✎
+                      </button>
+                    )}
                     {activePlaylist?.sourceType === 'url' && (
                       <button
                         type="button"
@@ -1145,6 +1195,50 @@ export function LiveTvView({
                       ✕
                     </button>
                   </div>
+
+                  {editingPlaylist && activePlaylist && (
+                    <form
+                      className="livetv-drawer-add-form"
+                      onSubmit={(e) => void handleSavePlaylistEdit(e)}
+                    >
+                      <input
+                        type="text"
+                        value={editNameInput}
+                        onChange={(e) => setEditNameInput(e.target.value)}
+                        placeholder={t('m3u.playlistNamePlaceholder')}
+                        aria-label={t('m3u.playlistNamePlaceholder')}
+                      />
+                      {activePlaylist.sourceType === 'url' && (
+                        <input
+                          type="url"
+                          value={editUrlInput}
+                          onChange={(e) => setEditUrlInput(e.target.value)}
+                          placeholder={t('m3u.playlistUrlPlaceholder')}
+                          aria-label={t('m3u.playlistUrlPlaceholder')}
+                        />
+                      )}
+                      <div className="row-inline">
+                        <button
+                          type="submit"
+                          className="primary"
+                          disabled={
+                            busy ||
+                            !editNameInput.trim() ||
+                            (activePlaylist.sourceType === 'url' && !editUrlInput.trim())
+                          }
+                        >
+                          {t('common.save')}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setEditingPlaylist(false)}
+                        >
+                          {t('common.cancel')}
+                        </button>
+                      </div>
+                    </form>
+                  )}
 
                   {addUrlOpen && (
                     <form
@@ -1438,7 +1532,7 @@ export function LiveTvView({
                 {selectedSubtitleTrack >= 0 && (
                   <div className="slider-field">
                     <span className="field-hint">{t('m3u.subtitleSync')}</span>
-                    <div className="option-row">
+                    <div className="subtitle-sync-row">
                       <button
                         type="button"
                         onClick={() => adjustSubtitleOffset(-0.5)}
@@ -1447,6 +1541,8 @@ export function LiveTvView({
                       </button>
                       <button
                         type="button"
+                        className={`subtitle-sync-value ${Math.abs(subtitleOffsetSec) > 0.01 ? 'active' : ''}`}
+                        title={t('media.reset')}
                         onClick={() => setSubtitleOffsetSec(0)}
                       >
                         {subtitleOffsetSec > 0 ? '+' : ''}

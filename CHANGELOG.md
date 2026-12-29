@@ -4,6 +4,15 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.2] - 2026-12-30
+
+### Improved
+- **Unified app-styled `<select>` dropdowns:** styled all `<select>` elements and popups across TPP Genetta using Chromium's native `appearance: base-select` and `::picker(select)` to match dark/light themes, hairline borders, accent tinting, rotating chevron, and clean fallback.
+- **Highlighted subtitle sync readout:** the active offset value (`0.0s` / `+1.5s` / `-1.0s`) now sits in a distinct pill between `-0.5s` and `+0.5s` with an accent highlight whenever non-zero (click to reset).
+
+### Added
+- **Edit existing M3U playlists:** added an Edit (`✎`) button inside **Channels → Playlists** to rename any playlist or update (and re-fetch) the URL of URL-based playlists (`m3u:update-playlist` IPC + `m3u.editPlaylist` across all 18 locales).
+
 ## [0.2.1] - 2026-12-30
 
 ### Improved

@@ -2585,6 +2585,77 @@ function registerIpcHandlers(): void {
     return { ok: true, state: next };
   });
 
+  ipcMain.handle(
+    'm3u:update-playlist',
+    async (event, playlistId: unknown, newName: unknown, newUrl?: unknown) => {
+      assertTrustedIpcSender(event);
+      if (isActiveProfileKids()) {
+        return { ok: false, error: 'kids-blocked' };
+      }
+      if (typeof playlistId !== 'string') {
+        return { ok: false, error: 'invalid' };
+      }
+      const state = getActiveM3uState();
+      const target = state.playlists.find((p) => p.id === playlistId);
+      if (!target) {
+        return { ok: false, error: 'not-found' };
+      }
+      const cleanName =
+        typeof newName === 'string'
+          ? newName.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)
+          : '';
+      if (!cleanName) {
+        return { ok: false, error: 'invalid-name' };
+      }
+
+      const trimmedUrl = typeof newUrl === 'string' ? newUrl.trim() : '';
+      if (target.sourceType === 'url' && trimmedUrl && trimmedUrl !== target.sourceUrl) {
+        const checked = validateServiceUrl(trimmedUrl);
+        if (!checked.ok || !checked.url) {
+          return { ok: false, error: 'invalid-url' };
+        }
+        const fetched = await fetchViaActiveSession(checked.url, MAX_M3U_BYTES, 15_000);
+        if (!fetched.ok || !fetched.bytes) {
+          return { ok: false, error: fetched.error || 'fetch-failed' };
+        }
+        try {
+          const rawText = Buffer.from(fetched.bytes).toString('utf-8');
+          const channels = parseM3uContent(rawText, cleanName, fetched.url);
+          if (channels.length === 0) {
+            return { ok: false, error: 'empty' };
+          }
+          const next: M3uStatePayload = {
+            playlists: state.playlists.map((p) =>
+              p.id === playlistId
+                ? {
+                    ...p,
+                    name: cleanName,
+                    sourceUrl: checked.url,
+                    channels,
+                    updatedAt: Date.now(),
+                  }
+                : p,
+            ),
+            favoriteUrls: state.favoriteUrls,
+          };
+          saveActiveM3uState(next);
+          return { ok: true, state: next };
+        } catch {
+          return { ok: false, error: 'import-failed' };
+        }
+      }
+
+      const next: M3uStatePayload = {
+        playlists: state.playlists.map((p) =>
+          p.id === playlistId ? { ...p, name: cleanName, updatedAt: Date.now() } : p,
+        ),
+        favoriteUrls: state.favoriteUrls,
+      };
+      saveActiveM3uState(next);
+      return { ok: true, state: next };
+    },
+  );
+
   ipcMain.handle('m3u:toggle-favorite', (event, channelUrl: unknown) => {
     assertTrustedIpcSender(event);
     if (isActiveProfileKids()) {

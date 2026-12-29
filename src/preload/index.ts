@@ -115,6 +115,8 @@ contextBridge.exposeInMainWorld('genetta', {
   importM3uUrl: (url: string, name?: string) => ipcRenderer.invoke('m3u:import-url', url, name),
   refreshM3uPlaylist: (playlistId: string) => ipcRenderer.invoke('m3u:refresh-playlist', playlistId),
   removeM3uPlaylist: (playlistId: string) => ipcRenderer.invoke('m3u:remove-playlist', playlistId),
+  updateM3uPlaylist: (playlistId: string, name: string, sourceUrl?: string) =>
+    ipcRenderer.invoke('m3u:update-playlist', playlistId, name, sourceUrl),
   toggleM3uFavorite: (channelUrl: string) => ipcRenderer.invoke('m3u:toggle-favorite', channelUrl),
   fetchM3uResource: (url: string, responseType: 'text' | 'arraybuffer') =>
     ipcRenderer.invoke('m3u:fetch', url, responseType),
