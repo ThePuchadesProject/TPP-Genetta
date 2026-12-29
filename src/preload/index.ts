@@ -119,4 +119,12 @@ contextBridge.exposeInMainWorld('genetta', {
   fetchM3uResource: (url: string, responseType: 'text' | 'arraybuffer') =>
     ipcRenderer.invoke('m3u:fetch', url, responseType),
   setM3uPlaying: (playing: boolean) => ipcRenderer.invoke('m3u:set-playing', playing),
+  getM3uFilter: () => ipcRenderer.invoke('m3u:get-filter'),
+  setM3uFilter: (filter: Partial<ImageFilterProfile>) =>
+    ipcRenderer.invoke('m3u:set-filter', filter),
+  onSleepTimerFired: (cb: () => void) => {
+    const listener = () => cb();
+    ipcRenderer.on('media:sleep-fired', listener);
+    return () => ipcRenderer.removeListener('media:sleep-fired', listener);
+  },
 });

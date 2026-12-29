@@ -341,5 +341,10 @@
   "m3u.subtitles": "الترجمة",
   "m3u.subtitlesOff": "إيقاف",
   "m3u.favoriteToggle": "تبديل المفضلة",
-  "m3u.liveBadge": "مباشر"
+  "m3u.liveBadge": "مباشر",
+  "m3u.backHome": "العودة إلى الرئيسية",
+  "m3u.managePlaylists": "القوائم ({count})",
+  "m3u.tracksSection": "الجودة والصوت والترجمة",
+  "m3u.quality": "الجودة",
+  "m3u.subtitleSync": "مزامنة الترجمة"
 }

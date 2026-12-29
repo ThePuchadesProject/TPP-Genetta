@@ -10,6 +10,8 @@ function getScope(): ParentNode {
   }
   const tourCard = document.querySelector('.tour-card');
   if (tourCard) return tourCard;
+  const liveTvMenu = document.querySelector('.livetv-drawer, .livetv-panel');
+  if (liveTvMenu) return liveTvMenu;
   return document.body;
 }
 

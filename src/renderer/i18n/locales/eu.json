@@ -341,5 +341,10 @@
   "m3u.subtitles": "Azpitituluak",
   "m3u.subtitlesOff": "Itzalita",
   "m3u.favoriteToggle": "Aldatu gogokoa",
-  "m3u.liveBadge": "ZUZENEAN"
+  "m3u.liveBadge": "ZUZENEAN",
+  "m3u.backHome": "Itzuli Hasierara",
+  "m3u.managePlaylists": "Zerrendak ({count})",
+  "m3u.tracksSection": "Kalitatea, audioa eta azpitituluak",
+  "m3u.quality": "Kalitatea",
+  "m3u.subtitleSync": "Azpitituluen sinkronizazioa"
 }

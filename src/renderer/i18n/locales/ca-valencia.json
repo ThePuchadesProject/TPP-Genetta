@@ -341,5 +341,10 @@
   "m3u.subtitles": "Subtítols",
   "m3u.subtitlesOff": "Desactivats",
   "m3u.favoriteToggle": "Marcar favorit",
-  "m3u.liveBadge": "EN DIRECTE"
+  "m3u.liveBadge": "EN DIRECTE",
+  "m3u.backHome": "Tornar a Inici",
+  "m3u.managePlaylists": "Llistes ({count})",
+  "m3u.tracksSection": "Qualitat, àudio i subtítols",
+  "m3u.quality": "Qualitat",
+  "m3u.subtitleSync": "Ajust de subtítols"
 }

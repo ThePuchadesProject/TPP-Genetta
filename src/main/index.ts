@@ -40,7 +40,7 @@ import {
   isTrackerUrl,
   validateServiceUrl,
 } from './security.js';
-import { GenettaStore, readVideoDecodeModeSync } from './store.js';
+import { GenettaStore, clampImageFilter, readVideoDecodeModeSync } from './store.js';
 import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
 import { addToSteam, isAddedToSteam, isSteamOS } from './steam.js';
 import { GenettaUpdater } from './updater.js';
@@ -858,6 +858,9 @@ function setSleepTimer(minutes: number | null): number | null {
         if (!tab.view.webContents.isDestroyed()) {
           void controlMedia(tab.view.webContents, 'pause');
         }
+      }
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('media:sleep-fired');
       }
       emitWebState();
     }, ms);
@@ -2650,6 +2653,30 @@ function registerIpcHandlers(): void {
     m3uPlaying = Boolean(playing);
     updatePowerSaveBlocker();
   });
+
+  ipcMain.handle('m3u:get-filter', (event) => {
+    assertTrustedIpcSender(event);
+    if (incognitoActive) {
+      return incognitoFilters.get('__genetta_m3u__') ?? { ...DEFAULT_IMAGE_FILTER };
+    }
+    if (!activeProfileId) return { ...DEFAULT_IMAGE_FILTER };
+    return store.getServiceFilter(activeProfileId, '__genetta_m3u__');
+  });
+
+  ipcMain.handle(
+    'm3u:set-filter',
+    (event, patch: unknown): ImageFilterProfile => {
+      assertTrustedIpcSender(event);
+      const raw = (patch && typeof patch === 'object' ? patch : {}) as Partial<ImageFilterProfile>;
+      if (incognitoActive) {
+        const clamped = clampImageFilter(raw);
+        incognitoFilters.set('__genetta_m3u__', clamped);
+        return clamped;
+      }
+      if (!activeProfileId) return clampImageFilter(raw);
+      return store.setServiceFilter(activeProfileId, '__genetta_m3u__', raw);
+    },
+  );
 }
 
 async function createMainWindow(): Promise<void> {

@@ -341,5 +341,10 @@
   "m3u.subtitles": "字幕",
   "m3u.subtitlesOff": "关闭",
   "m3u.favoriteToggle": "切换收藏",
-  "m3u.liveBadge": "直播"
+  "m3u.liveBadge": "直播",
+  "m3u.backHome": "返回首页",
+  "m3u.managePlaylists": "列表 ({count})",
+  "m3u.tracksSection": "画质、音轨与字幕",
+  "m3u.quality": "画质",
+  "m3u.subtitleSync": "字幕同步微调"
 }

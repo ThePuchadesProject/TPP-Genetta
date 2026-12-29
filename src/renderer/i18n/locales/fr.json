@@ -341,5 +341,10 @@
   "m3u.subtitles": "Sous-titres",
   "m3u.subtitlesOff": "Désactivés",
   "m3u.favoriteToggle": "Basculer en favori",
-  "m3u.liveBadge": "EN DIRECT"
+  "m3u.liveBadge": "EN DIRECT",
+  "m3u.backHome": "Retour à l'accueil",
+  "m3u.managePlaylists": "Listes ({count})",
+  "m3u.tracksSection": "Qualité, audio et sous-titres",
+  "m3u.quality": "Qualité",
+  "m3u.subtitleSync": "Synchro des sous-titres"
 }

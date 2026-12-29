@@ -341,5 +341,10 @@
   "m3u.subtitles": "Ondertitels",
   "m3u.subtitlesOff": "Uit",
   "m3u.favoriteToggle": "Favoriet wisselen",
-  "m3u.liveBadge": "LIVE"
+  "m3u.liveBadge": "LIVE",
+  "m3u.backHome": "Terug naar Start",
+  "m3u.managePlaylists": "Lijsten ({count})",
+  "m3u.tracksSection": "Kwaliteit, audio & ondertitels",
+  "m3u.quality": "Kwaliteit",
+  "m3u.subtitleSync": "Ondertitelsynchronisatie"
 }

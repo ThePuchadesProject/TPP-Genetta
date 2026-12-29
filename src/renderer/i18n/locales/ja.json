@@ -341,5 +341,10 @@
   "m3u.subtitles": "字幕",
   "m3u.subtitlesOff": "オフ",
   "m3u.favoriteToggle": "お気に入りを切り替え",
-  "m3u.liveBadge": "ライブ"
+  "m3u.liveBadge": "ライブ",
+  "m3u.backHome": "ホームに戻る",
+  "m3u.managePlaylists": "リスト ({count})",
+  "m3u.tracksSection": "画質・音声・字幕",
+  "m3u.quality": "画質",
+  "m3u.subtitleSync": "字幕の同期調整"
 }

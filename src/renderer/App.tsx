@@ -137,14 +137,32 @@ export function App() {
           return;
         }
         if (liveTvOpenRef.current) {
-          setLiveTvOpen(false);
+          window.dispatchEvent(
+            new CustomEvent('genetta:livetv-gamepad', { detail: 'back' }),
+          );
         }
         return;
       }
       if (action === 'menu') {
-        if (!homeTourOpenRef.current && !liveTvOpenRef.current) {
-          setSettingsOpen((prev) => !prev);
+        if (homeTourOpenRef.current) return;
+        if (liveTvOpenRef.current) {
+          window.dispatchEvent(
+            new CustomEvent('genetta:livetv-gamepad', { detail: 'menu' }),
+          );
+          return;
         }
+        setSettingsOpen((prev) => !prev);
+        return;
+      }
+      if (
+        (action === 'prev-tab' || action === 'next-tab') &&
+        liveTvOpenRef.current &&
+        !settingsOpenRef.current &&
+        document.querySelectorAll('.modal-backdrop').length === 0
+      ) {
+        window.dispatchEvent(
+          new CustomEvent('genetta:livetv-gamepad', { detail: action }),
+        );
       }
     });
 
@@ -674,6 +692,7 @@ export function App() {
           isFullscreen={webState.isFullscreen}
           isIncognito={appState.isIncognito}
           vpnStatus={appState.vpn.status}
+          sleepTimerEndsAt={webState.sleepTimerEndsAt}
           onClose={() => {
             if (webState.isFullscreen) {
               void handleToggleFullscreen();

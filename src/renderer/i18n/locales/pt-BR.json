@@ -341,5 +341,10 @@
   "m3u.subtitles": "Legendas",
   "m3u.subtitlesOff": "Desativadas",
   "m3u.favoriteToggle": "Alternar favorito",
-  "m3u.liveBadge": "AO VIVO"
+  "m3u.liveBadge": "AO VIVO",
+  "m3u.backHome": "Voltar ao Início",
+  "m3u.managePlaylists": "Listas ({count})",
+  "m3u.tracksSection": "Qualidade, áudio e legendas",
+  "m3u.quality": "Qualidade",
+  "m3u.subtitleSync": "Sincronia de legendas"
 }

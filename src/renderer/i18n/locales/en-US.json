@@ -341,5 +341,10 @@
   "m3u.subtitles": "Subtitles",
   "m3u.subtitlesOff": "Off",
   "m3u.favoriteToggle": "Toggle favorite",
-  "m3u.liveBadge": "LIVE"
+  "m3u.liveBadge": "LIVE",
+  "m3u.backHome": "Back to Home",
+  "m3u.managePlaylists": "Playlists ({count})",
+  "m3u.tracksSection": "Quality, audio & subtitles",
+  "m3u.quality": "Quality",
+  "m3u.subtitleSync": "Subtitle sync"
 }

@@ -341,5 +341,10 @@
   "m3u.subtitles": "자막",
   "m3u.subtitlesOff": "끄기",
   "m3u.favoriteToggle": "즐겨찾기 전환",
-  "m3u.liveBadge": "라이브"
+  "m3u.liveBadge": "라이브",
+  "m3u.backHome": "홈으로 돌아가기",
+  "m3u.managePlaylists": "목록 ({count})",
+  "m3u.tracksSection": "화질, 오디오 및 자막",
+  "m3u.quality": "화질",
+  "m3u.subtitleSync": "자막 싱크 조절"
 }

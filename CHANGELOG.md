@@ -4,6 +4,17 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-30
+
+### Improved
+- **Redesigned menu-driven Live TV (M3U / HLS) UI:** minimal top bar with a prominent **`← Back to Home`** button, compact auto-hiding bottom playback OSD (`⏮`, Play/Pause, `⏭`, Mute), slide-over **Channels** drawer (with collapsible **Playlists** management), and a docked `310 px` **TV Panel** matching `MediaPanel`.
+- **Controller-first navigation inside Live TV:** `B` unwinds cleanly (close drawer/panel → exit fullscreen → return to Home), `Menu`/`Start` toggles the TV Panel, `LB`/`RB` zaps previous/next channel, and D-pad/stick focus stays trapped inside open menus with automatic initial focus.
+
+### Added
+- **Synced custom TV subtitles + manual sync offset:** disables `lowLatencyMode` (`liveSyncDurationCount: 3`), suppresses native Chromium cues to prevent overlap, renders clean sanitized VTT cues above the OSD, and adds `-0.5s` / `+0.5s` offset controls (`-10s` to `+10s`, click to reset).
+- **Image filters & sleep timer in Live TV Panel:** GPU brightness, contrast, saturation, and `<feConvolveMatrix>` sharpness persisted per profile (RAM-only in Incognito), plus Sleep Timer integration that pauses Live TV automatically.
+- **18-locale parity:** added 5 new `m3u.*` keys across all 18 locales (`348` keys each).
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
