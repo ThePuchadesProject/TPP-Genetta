@@ -318,13 +318,31 @@ export function OnboardingWizard({
             </div>
           </div>
 
-          <input
-            type="search"
-            value={catalogQuery}
-            onChange={(e) => setCatalogQuery(e.target.value)}
-            placeholder={t('catalog.searchPlaceholder')}
-            aria-label={t('catalog.searchPlaceholder')}
-          />
+          <div className="search-field">
+            <span className="search-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="7" />
+                <line x1="20" y1="20" x2="16.2" y2="16.2" />
+              </svg>
+            </span>
+            <input
+              type="search"
+              value={catalogQuery}
+              onChange={(e) => setCatalogQuery(e.target.value)}
+              placeholder={t('catalog.searchPlaceholder')}
+              aria-label={t('catalog.searchPlaceholder')}
+            />
+            {catalogQuery && (
+              <button
+                type="button"
+                className="search-clear"
+                aria-label={t('common.close')}
+                onClick={() => setCatalogQuery('')}
+              >
+                ✕
+              </button>
+            )}
+          </div>
 
           {normalizedQuery ? (
             <div className="field">

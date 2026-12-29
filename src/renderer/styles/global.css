@@ -200,15 +200,72 @@ button.icon-btn {
 input[type='text'],
 input[type='password'],
 input[type='url'],
+input[type='search'],
 select {
   background: var(--surface);
   color: var(--text);
   border: none;
   border-radius: var(--radius-control);
-  min-height: 36px;
+  min-height: 40px;
   padding: var(--space-2) var(--space-3);
   width: 100%;
   user-select: text;
+  transition: background-color var(--anim-duration) ease;
+}
+
+input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.85;
+}
+
+input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.modal-panel input[type='text'],
+.modal-panel input[type='password'],
+.modal-panel input[type='url'],
+.modal-panel input[type='search'],
+.modal-panel select {
+  background: var(--bg);
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.search-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.search-field input[type='search'] {
+  padding-left: 38px;
+  padding-right: 36px;
+}
+
+.search-clear {
+  position: absolute;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
 }
 
 input[type='checkbox'] {
