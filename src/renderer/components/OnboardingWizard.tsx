@@ -181,7 +181,7 @@ export function OnboardingWizard({
       {step === 1 ? (
         <form
           className="page-column"
-          style={{ margin: '16px 0' }}
+          style={{ margin: '16px auto' }}
           onSubmit={handleStep1Next}
         >
           <div className="field">
