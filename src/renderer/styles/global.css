@@ -605,6 +605,14 @@ input[type='checkbox'] {
   box-shadow: 0 6px 18px rgba(225, 76, 121, 0.25);
 }
 
+button.catalog-chip.selected:hover:not(:disabled) {
+  background: linear-gradient(135deg, #F4729B 0%, #E14C79 100%);
+  border-color: #F4729B;
+  color: var(--accent-text);
+  box-shadow: 0 8px 22px rgba(225, 76, 121, 0.38);
+  transform: translateY(-1px);
+}
+
 .catalog-chip.selected .service-category {
   color: #2b0f18;
   font-weight: 700;
@@ -692,6 +700,14 @@ input[type='checkbox'] {
   border-color: transparent;
   color: var(--accent-text);
   box-shadow: 0 6px 18px rgba(225, 76, 121, 0.28);
+}
+
+button.lang-tile.selected:hover:not(:disabled) {
+  background: linear-gradient(135deg, #F4729B 0%, #E14C79 100%);
+  border-color: #F4729B;
+  color: var(--accent-text);
+  box-shadow: 0 8px 22px rgba(225, 76, 121, 0.38);
+  transform: translateY(-1px);
 }
 
 .terms-list {
