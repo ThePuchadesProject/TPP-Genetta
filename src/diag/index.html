@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>TPP Genetta — Phase 0 Diagnostics</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="bar-row">
+      <button id="btn-back" type="button" title="Atrás">◀</button>
+      <button id="btn-fwd" type="button" title="Adelante">▶</button>
+      <button id="btn-reload" type="button" title="Recargar">↻</button>
+      <input id="url-input" type="text" placeholder="https://..." spellcheck="false" />
+      <button id="btn-go" type="button" class="primary">Ir</button>
+      <button id="btn-drawer" type="button">Panel</button>
+    </div>
+    <div class="bar-row quick-links">
+      <button type="button" data-quick="local">Test Local</button>
+      <button type="button" data-url="chrome://gpu">chrome://gpu</button>
+      <button type="button" data-url="chrome://media-internals">chrome://media-internals</button>
+      <button type="button" data-url="https://www.netflix.com">Netflix</button>
+      <button type="button" data-url="https://www.primevideo.com">Prime Video</button>
+      <button type="button" data-url="https://www.max.com">HBO Max</button>
+      <button type="button" data-url="https://www.disneyplus.com">Disney+</button>
+      <button type="button" data-url="https://www.dazn.com">DAZN</button>
+      <button type="button" data-url="https://ver.movistarplus.es">Movistar+</button>
+      <button type="button" data-url="https://open.spotify.com">Spotify</button>
+      <button type="button" data-url="https://www.youtube.com">YouTube</button>
+    </div>
+  </header>
+
+  <aside id="drawer" class="drawer">
+    <section class="card">
+      <h2>Entorno &amp; DRM</h2>
+      <dl class="kv">
+        <dt>Renderer</dt><dd id="env-renderer">—</dd>
+        <dt>Electron / Chrome</dt><dd id="env-versions">—</dd>
+        <dt>Widevine CDM</dt><dd id="env-widevine">—</dd>
+        <dt>video_decode</dt><dd id="gpu-decode">—</dd>
+        <dt>vulkan</dt><dd id="gpu-vulkan">—</dd>
+        <dt>webgl</dt><dd id="gpu-webgl">—</dd>
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>Vídeo en tiempo real</h2>
+      <dl class="kv">
+        <dt>Resolución</dt><dd id="stat-res">—</dd>
+        <dt>FPS est.</dt><dd id="stat-fps">—</dd>
+        <dt>Frames (tot/drop/corr)</dt><dd id="stat-frames">—</dd>
+        <dt>Estado</dt><dd id="stat-state">—</dd>
+        <dt>Widevine EME</dt><dd id="stat-eme">—</dd>
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>Filtros CSS (Exp. D)</h2>
+      <label class="slider-row">
+        <span>Brillo</span>
+        <input id="f-brightness" type="range" min="0.2" max="2.0" step="0.05" value="1" />
+        <span id="v-brightness">1.00</span>
+      </label>
+      <label class="slider-row">
+        <span>Contraste</span>
+        <input id="f-contrast" type="range" min="0.2" max="2.0" step="0.05" value="1" />
+        <span id="v-contrast">1.00</span>
+      </label>
+      <label class="slider-row">
+        <span>Saturación</span>
+        <input id="f-saturation" type="range" min="0.2" max="2.0" step="0.05" value="1" />
+        <span id="v-saturation">1.00</span>
+      </label>
+      <button id="btn-reset-filters" type="button">Restablecer</button>
+    </section>
+
+    <section class="card">
+      <button id="btn-export" type="button" class="primary full">Exportar JSON</button>
+      <div id="msg-area" class="msg"></div>
+    </section>
+  </aside>
+
+  <script src="./renderer.js"></script>
+</body>
+</html>
