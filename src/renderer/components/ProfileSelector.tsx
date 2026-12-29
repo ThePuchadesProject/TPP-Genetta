@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
-import type { ProfileSummary } from '../../shared/types.js';
+import type { ProfileSummary, ThemeMode } from '../../shared/types.js';
+import { ThemeToggle } from './ThemeToggle';
 import genettaLogo from '../../../assets/brand/genetta-2048.png';
 
 interface ProfileSelectorProps {
   profiles: ProfileSummary[];
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   t: (key: string, params?: Record<string, string | number>) => string;
   onSelect: (profileId: string, pin?: string) => Promise<{ ok: boolean; error?: string }>;
   onDelete: (profileId: string, pin?: string) => Promise<{ ok: boolean; error?: string }>;
@@ -13,6 +16,8 @@ interface ProfileSelectorProps {
 
 export function ProfileSelector({
   profiles,
+  theme,
+  onToggleTheme,
   t,
   onSelect,
   onDelete,
@@ -135,6 +140,11 @@ export function ProfileSelector({
         <button type="button" onClick={onOpenSettings}>
           {t('home.settings')}
         </button>
+        <ThemeToggle
+          theme={theme}
+          label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeLight' : 'settings.themeDark')}`}
+          onToggle={onToggleTheme}
+        />
       </div>
 
       {pinProfile && (

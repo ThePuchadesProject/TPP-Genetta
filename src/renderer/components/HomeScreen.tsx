@@ -8,14 +8,18 @@ import type {
   ProfileSummary,
   RegionCode,
   ServiceShortcut,
+  ThemeMode,
   WebStatePayload,
 } from '../../shared/types.js';
+import { ThemeToggle } from './ThemeToggle';
 import genettaLogo from '../../../assets/brand/genetta-2048.png';
 
 interface HomeScreenProps {
   profile: ProfileSummary;
   hasMultipleProfiles: boolean;
   webState: WebStatePayload;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   t: (key: string, params?: Record<string, string | number>) => string;
   onOpenService: (shortcut: ServiceShortcut) => void;
   onSwitchTab: (tabId: string) => void;
@@ -36,6 +40,8 @@ export function HomeScreen({
   profile,
   hasMultipleProfiles,
   webState,
+  theme,
+  onToggleTheme,
   t,
   onOpenService,
   onSwitchTab,
@@ -159,6 +165,11 @@ export function HomeScreen({
           <button type="button" onClick={onOpenSettings}>
             {t('home.settings')}
           </button>
+          <ThemeToggle
+            theme={theme}
+            label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeLight' : 'settings.themeDark')}`}
+            onToggle={onToggleTheme}
+          />
         </div>
       </header>
 

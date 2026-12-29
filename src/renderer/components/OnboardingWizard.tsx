@@ -11,11 +11,15 @@ import type {
   LocaleCode,
   RegionCode,
   ServiceShortcut,
+  ThemeMode,
 } from '../../shared/types.js';
 import { createTranslator } from '../i18n';
+import { ThemeToggle } from './ThemeToggle';
 
 interface OnboardingWizardProps {
   initialLocale: LocaleCode;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   canCancel: boolean;
   onCancel: () => void;
   onComplete: (input: CreateProfileInput) => Promise<void>;
@@ -34,6 +38,8 @@ function makeCustomShortcut(name: string, url: string): ServiceShortcut {
 
 export function OnboardingWizard({
   initialLocale,
+  theme,
+  onToggleTheme,
   canCancel,
   onCancel,
   onComplete,
@@ -171,11 +177,18 @@ export function OnboardingWizard({
             {step === 1 ? t('onboarding.step1') : t('onboarding.step2')}
           </div>
         </div>
-        {canCancel && (
-          <button type="button" onClick={onCancel}>
-            {t('common.cancel')}
-          </button>
-        )}
+        <div className="row-inline">
+          <ThemeToggle
+            theme={theme}
+            label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeLight' : 'settings.themeDark')}`}
+            onToggle={onToggleTheme}
+          />
+          {canCancel && (
+            <button type="button" onClick={onCancel}>
+              {t('common.cancel')}
+            </button>
+          )}
+        </div>
       </div>
 
       {step === 1 ? (

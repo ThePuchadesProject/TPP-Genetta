@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LOCALE_OPTIONS } from '../../shared/catalog.js';
-import type { LocaleCode, TextSize } from '../../shared/types.js';
+import type { LocaleCode, TextSize, ThemeMode } from '../../shared/types.js';
 import { createTranslator } from '../i18n';
+import { ThemeToggle } from './ThemeToggle';
 import genettaLogo from '../../../assets/brand/genetta-2048.png';
 import logotpp from '../../../assets/brand/logotpp.png';
 
@@ -15,12 +16,16 @@ const TEXT_SIZE_OPTIONS: Array<{ value: TextSize; key: string }> = [
 interface WelcomeFlowProps {
   initialLocale: LocaleCode;
   initialTextSize: TextSize;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   onComplete: (locale: LocaleCode, textSize: TextSize) => Promise<void>;
 }
 
 export function WelcomeFlow({
   initialLocale,
   initialTextSize,
+  theme,
+  onToggleTheme,
   onComplete,
 }: WelcomeFlowProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -37,13 +42,26 @@ export function WelcomeFlow({
   return (
     <div className="centered-screen">
       <div className="page-column">
-        <div className="step-dots" aria-label={`${step} / 3`}>
-          {[1, 2, 3].map((n) => (
-            <span
-              key={n}
-              className={`step-dot ${n === step ? 'active' : n < step ? 'done' : ''}`}
-            />
-          ))}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <div className="step-dots" aria-label={`${step} / 3`}>
+            {[1, 2, 3].map((n) => (
+              <span
+                key={n}
+                className={`step-dot ${n === step ? 'active' : n < step ? 'done' : ''}`}
+              />
+            ))}
+          </div>
+          <ThemeToggle
+            theme={theme}
+            label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeLight' : 'settings.themeDark')}`}
+            onToggle={onToggleTheme}
+          />
         </div>
 
         {step === 1 && (

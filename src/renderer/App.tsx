@@ -112,6 +112,12 @@ export function App() {
     setAppState((prev) => (prev ? { ...prev, settings: updated } : prev));
   };
 
+  const handleToggleTheme = () => {
+    void handleUpdateSettings({
+      theme: appState.settings.theme === 'dark' ? 'light' : 'dark',
+    });
+  };
+
   const handleUpdateProfileLocale = async (profileId: string, locale: LocaleCode) => {
     const updated = await window.genetta.updateProfileLocale(profileId, locale);
     if (!updated) return;
@@ -237,6 +243,8 @@ export function App() {
       <WelcomeFlow
         initialLocale={appState.settings.locale}
         initialTextSize={appState.settings.textSize}
+        theme={appState.settings.theme}
+        onToggleTheme={handleToggleTheme}
         onComplete={handleCompleteWelcome}
       />
     );
@@ -247,6 +255,8 @@ export function App() {
       {creatingProfile ? (
         <OnboardingWizard
           initialLocale={appState.settings.locale}
+          theme={appState.settings.theme}
+          onToggleTheme={handleToggleTheme}
           canCancel={appState.profiles.length > 0}
           onCancel={() => setCreatingProfile(false)}
           onComplete={handleCreateProfile}
@@ -256,6 +266,8 @@ export function App() {
           profile={activeProfile}
           hasMultipleProfiles={appState.profiles.length > 1}
           webState={webState}
+          theme={appState.settings.theme}
+          onToggleTheme={handleToggleTheme}
           t={t}
           onOpenService={(s) => {
             void handleOpenService(s);
@@ -275,6 +287,8 @@ export function App() {
       ) : (
         <ProfileSelector
           profiles={appState.profiles}
+          theme={appState.settings.theme}
+          onToggleTheme={handleToggleTheme}
           t={t}
           onSelect={handleSelectProfile}
           onDelete={handleDeleteProfile}
