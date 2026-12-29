@@ -1,0 +1,16 @@
+node_modules/
+dist/
+out/
+release/
+*.AppImage
+*.flatpak
+.flatpak-builder/
+build-dir/
+logs/
+*.log
+.env*
+coverage/
+.DS_Store
+
+# Contexto local para asistentes IA (no se publica)
+CONTEXTO-IA.md
