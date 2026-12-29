@@ -80,3 +80,8 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** Incluir el filtro de nitidez SVG (`<feConvolveMatrix>`) junto con brillo, contraste y saturación (actualización serializada). Quitar `AcceleratedVideoDecodeLinuxZeroCopyGL` de los flags por defecto (manteniendo `AcceleratedVideoDecodeLinuxGL` y `VaapiIgnoreDriverChecks`), y ofrecer un selector Hardware/Software en Ajustes.
 - **Motivo:** En las pruebas de fase 0, la nitidez SVG funcionó correctamente tanto en vídeo sin DRM (YouTube 1080p) como con DRM (Movistar+ 1080p/576p) con 0 frames perdidos. Desactivar `ZeroCopyGL` evita el glitch conocido de frames desordenados/parpadeantes y fallos GBM en AMD Van Gogh (Steam Deck) conservando `VaapiVideoDecoder`.
 - **Estado:** Aprobada (2026-12-29).
+
+### Internacionalización (9 idiomas) y catálogo regional
+- **Decisión:** Soportar 9 idiomas desde el inicio en archivos JSON separados (`es`, `ca-valencia`, `ca`, `en`, `fr`, `de`, `it`, `pt`, `ja`), con **Valencià (`ca-valencia`, AVL)** y **Català (`ca`, IEC)** diferenciados. El catálogo del asistente de perfil muestra plataformas globales (incluyendo **Twitch** y servidores propios Plex/Jellyfin/Emby) más las recomendadas para el idioma/región (incluyendo **À Punt** y **3Cat**), permitiendo explorar otras regiones o añadir cualquier URL.
+- **Motivo:** Evitar confusiones entre variedades lingüísticas, cubrir a la mayor parte de la comunidad Linux/Steam Deck y dejar traducciones fáciles de ampliar por colaboradores.
+- **Estado:** Aprobada (2026-12-29).

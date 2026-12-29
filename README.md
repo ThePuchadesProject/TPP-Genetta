@@ -23,24 +23,24 @@ TPP Genetta is a controller-first web media hub designed for watching video and 
 - Isolated `WebContentsView` per website, minimal collapsible navigation bar (back, forward, reload, URL), and real fullscreen scaling for `1280x800` and TV displays.
 - DRM playback via castLabs Electron with Widevine, strictly respecting the quality limits each service enforces on Linux (without VMP).
 - Video color filters (brightness, contrast, saturation) and GPU sharpening via SVG `<feConvolveMatrix>`, saved per service, plus real playback statistics (with OLED refresh-rate recommendations), sleep timer, MPRIS/media keys, picture-in-picture on desktop, and background audio.
-- Hardware/software video decoding toggle, optional per-profile WireGuard VPN via local proxy (planned after core UI and media features, user-supplied config, no built-in servers), zero telemetry, and UI localization in Spanish, English, and Valencian.
+- Hardware/software video decoding toggle, optional per-profile WireGuard VPN via local proxy (planned after core UI and media features, user-supplied config, no built-in servers), zero telemetry, and UI localization in 9 languages (`es`, `ca-valencia`, `ca`, `en`, `fr`, `de`, `it`, `pt`, `ja`).
 
 ### What it does right now
 
 - Repository configured under `GPL-3.0-or-later` (with GPLv3 §7 additional permission for runtime-loaded Widevine CDM), app icons and brand assets organized, and legal review documented in [LEGAL.md](LEGAL.md).
-- Phase 0 validation completed on Steam Deck OLED (castLabs ECS `v45.5.0+wvcus`, Chromium `156.0.8078.109`, Widevine `4.10.3112.0`):
-  - **Working playback:** Netflix (`1080p`), DAZN (`1080p`), Movistar Plus+ (`576p–1080p` ABR), YouTube web (`1080p`), Prime Video (`960×400` SD), Disney+ (`480p` clip), and Spotify (audio).
-  - **Hardware decode & filters:** VA-API AV1 decoding confirmed (`VaapiVideoDecoder`); serialized CSS color filters and SVG `<feConvolveMatrix>` sharpening verified on non-DRM and DRM video.
-  - **Dropped:** MAKO frame generation (4 Vulkan/Zink paths failed GPU/VA-API requirements; see [COMPATIBILITY.md](COMPATIBILITY.md) and [DECISIONS.md](DECISIONS.md)).
-- `AcceleratedVideoDecodeLinuxZeroCopyGL` disabled by default to avoid transient frame glitches on AMD Van Gogh.
-- There is **no** final TV-style UI, controller navigation, or installable AppImage yet.
+- React 19 + TypeScript + Vite 8 TV-style interface running on castLabs ECS `v45.5.0+wvcus` (Chromium `156.0.8078.109`, Widevine `4.10.3112.0`):
+  - Profile selector and creation wizard with optional `scrypt`-hashed PIN, kids profile domain allowlist, and region-aware platform catalog (global incl. Twitch/Plex/Jellyfin/Emby + regional picks incl. À Punt and 3Cat) plus custom URLs.
+  - TV-style home screen with large text/monogram cards (no official third-party logos), card reordering and deletion, and isolated `WebContentsView` per profile with a collapsible navigation bar and HTTP warning.
+  - 9 separate i18n locale files (including distinct Valencian and Catalan), UI scale (`1280×800` / `TV 1080p` / `TV 4K`), animation toggle, hardware/software decode setting, and About screen.
+- Playback validated on Steam Deck OLED: Netflix (`1080p`), DAZN (`1080p`), Movistar Plus+ (`576p–1080p` ABR), YouTube web (`1080p`), Prime Video (`960×400` SD), Disney+ (`480p` clip), and Spotify (audio); VA-API AV1 (`VaapiVideoDecoder`) and SVG sharpening confirmed; MAKO frame generation **dropped** (see [COMPATIBILITY.md](COMPATIBILITY.md) and [DECISIONS.md](DECISIONS.md)).
+- There is **no** full gamepad navigation, virtual cursor, Steam artwork/"Add to Steam" button, multimedia quick panel, or installable AppImage yet.
 
 ### Tech Stack
 
-*(Planned stack — versions pinned as they are adopted.)*
+*(Active & planned stack — versions pinned.)*
 
 * **Runtime:** castLabs Electron for Content Security `v45.5.0+wvcus` (Widevine)
-* **Language & UI:** TypeScript, React
+* **Language & UI:** TypeScript `5.9.3`, React `19.3.1`, Vite `8.4.6`
 * **Packaging:** AppImage (v1); optional self-hosted Flatpak repo later
 * **Dev Environment:** Distrobox (Arch Linux) on SteamOS
 * **Optional Integrations:** wireproxy `v1.1.3` (`ISC`, per-profile WireGuard proxy)
@@ -82,24 +82,24 @@ TPP Genetta es un centro multimedia web pensado para mando, portátil y TV en St
 - Aislamiento de cada web en su propia `WebContentsView`, barra de navegación mínima ocultable (atrás, adelante, recargar, URL) y pantalla completa real adaptada a `1280x800` y TV.
 - Reproducción con DRM mediante castLabs Electron con Widevine, respetando estrictamente los límites de calidad que impone cada servicio en Linux (sin VMP).
 - Filtros de color (brillo, contraste, saturación) y nitidez por GPU mediante SVG `<feConvolveMatrix>` guardados por servicio, estadísticas reales (con recomendación de Hz en OLED), temporizador de apagado, MPRIS y teclas multimedia, picture-in-picture en escritorio y audio en segundo plano.
-- Selector de decodificación hardware/software, VPN WireGuard opcional por perfil mediante proxy local (prevista tras consolidar la interfaz y multimedia; configuración aportada por el usuario, sin servidores propios), cero telemetría e interfaz en español, inglés y valenciano.
+- Selector de decodificación hardware/software, VPN WireGuard opcional por perfil mediante proxy local (prevista tras consolidar la interfaz y multimedia; configuración aportada por el usuario, sin servidores propios), cero telemetría e interfaz en 9 idiomas (`es`, `ca-valencia`, `ca`, `en`, `fr`, `de`, `it`, `pt`, `ja`).
 
 ### Qué hace ahora mismo
 
 - Repositorio configurado bajo licencia `GPL-3.0-or-later` (con excepción adicional GPLv3 §7 para el CDM Widevine cargado en tiempo de ejecución), iconos de la app y recursos de marca organizados, y análisis legal documentado en [LEGAL.md](LEGAL.md).
-- Validación inicial completada en Steam Deck OLED (castLabs ECS `v45.5.0+wvcus`, Chromium `156.0.8078.109`, Widevine `4.10.3112.0`):
-  - **Reproducción probada:** Netflix (`1080p`), DAZN (`1080p`), Movistar Plus+ (`576p–1080p` ABR), YouTube web (`1080p`), Prime Video (`960×400` SD), Disney+ (`480p` en clip) y Spotify (audio).
-  - **Decodificación GPU y filtros:** AV1 por hardware confirmado (`VaapiVideoDecoder`); filtros CSS serializados y nitidez SVG `<feConvolveMatrix>` verificados sobre vídeo sin DRM y con DRM.
-  - **Descartado:** frame generation con MAKO (las 4 vías Vulkan/Zink fallaron GPU/VA-API; ver [COMPATIBILITY.md](COMPATIBILITY.md) y [DECISIONS.md](DECISIONS.md)).
-- `AcceleratedVideoDecodeLinuxZeroCopyGL` desactivado por defecto para evitar glitches puntuales de frames en AMD Van Gogh.
-- **Todavía no hay** interfaz final tipo TV, control con mando ni AppImage instalable.
+- Interfaz tipo TV en React 19 + TypeScript + Vite 8 sobre castLabs ECS `v45.5.0+wvcus` (Chromium `156.0.8078.109`, Widevine `4.10.3112.0`):
+  - Selector y asistente de perfiles con PIN opcional (`scrypt`), perfil infantil con lista blanca de dominios y catálogo regional de plataformas (globales incl. Twitch/Plex/Jellyfin/Emby + recomendadas por idioma incl. À Punt y 3Cat) más URLs personalizadas.
+  - Pantalla de inicio con tarjetas grandes en texto/monograma (sin logotipos oficiales), reordenar/eliminar y `WebContentsView` aislada por perfil con barra superior ocultable y aviso HTTP.
+  - 9 idiomas separados (con valenciano y catalán diferenciados), escala (`1280×800` / `TV 1080p` / `TV 4K`), animaciones desactivables, ajuste hardware/software y pantalla «Acerca de».
+- Reproducción validada en Steam Deck OLED: Netflix (`1080p`), DAZN (`1080p`), Movistar Plus+ (`576p–1080p` ABR), YouTube web (`1080p`), Prime Video (`960×400` SD), Disney+ (`480p` en clip) y Spotify (audio); AV1 VA-API (`VaapiVideoDecoder`) y nitidez SVG confirmados; frame generation con MAKO **descartado** (ver [COMPATIBILITY.md](COMPATIBILITY.md) y [DECISIONS.md](DECISIONS.md)).
+- **Todavía no hay** navegación completa con mando, cursor virtual, carátulas/botón «Añadir a Steam», panel rápido multimedia ni AppImage instalable.
 
 ### Tech Stack
 
-*(Base prevista — las versiones se fijan a medida que se incorporan.)*
+*(Base activa y prevista — versiones fijadas.)*
 
 * **Runtime:** castLabs Electron for Content Security `v45.5.0+wvcus` (Widevine)
-* **Lenguaje e interfaz:** TypeScript, React
+* **Lenguaje e interfaz:** TypeScript `5.9.3`, React `19.3.1`, Vite `8.4.6`
 * **Empaquetado:** AppImage (v1); repositorio Flatpak propio opcional más adelante
 * **Entorno de desarrollo:** Distrobox (Arch Linux) sobre SteamOS
 * **Integraciones opcionales:** wireproxy `v1.1.3` (`ISC`, proxy WireGuard por perfil)
