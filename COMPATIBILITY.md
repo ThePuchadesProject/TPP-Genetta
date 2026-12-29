@@ -7,12 +7,12 @@ Resultados reales de pruebas en **TPP Genetta**. No se da nada por supuesto: cad
 | Servicio | Modo (escritorio/juego) | Pantalla (Deck/TV/monitor) | Reproduce | Resolución real | Método de medida | Fecha | Notas |
 |---|---|---|---|---|---|---|---|
 | Netflix | escritorio | Deck OLED | Sí | 1920×1080 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-29-55-592Z.json`) | 2026-12-29 | castLabs ECS 45.5.0 / Chrome 156 / Widevine 4.10.3112.0 (EME ok); ~24 fps (1472 frames en 61,2 s), 0 perdidos, 0 corruptos |
-| Prime Video | — | — | sin probar | — | — | — | — |
+| Prime Video | escritorio | Deck OLED | Sí | 960×400 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T14-00-38-872Z.json`) | 2026-12-29 | Widevine EME ok, 2 perdidos de 923, 0 corruptos (película 2 h 47 min, relación 2.40:1 en SD sin VMP) |
 | HBO Max | — | — | no probado (sin cuenta) | — | — | 2026-12-29 | El usuario no dispone de cuenta |
 | Disney+ | escritorio | Deck OLED | Sí | 854×480 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-43-01-897Z.json`) | 2026-12-29 | Widevine EME ok, 0 perdidos (clip de 44 s; confirmar si el episodio principal sube a 720p) |
 | DAZN | escritorio | Deck OLED | Sí | 1920×1080 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-53-19-825Z.json`) | 2026-12-29 | Widevine EME ok, 0 perdidos, 0 corruptos (emisión de 2 h 20 min) |
 | Movistar Plus+ | escritorio | Deck OLED | Sí | 1024×576 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-51-03-282Z.json`) | 2026-12-29 | Widevine EME ok, 0 perdidos, 0 corruptos (película DRM 1 h 50 min; el anuncio pre-roll previo iba a 1080p) |
-| Spotify | escritorio | Deck OLED | EME ok (confirmar audio) | N/A (audio) | `diag-2026-12-29T13-54-05-980Z.json` | 2026-12-29 | Widevine EME ok, sin elemento `<video>` |
+| Spotify | escritorio | Deck OLED | Sí (audio) | N/A (audio) | `diag-2026-12-29T13-54-05-980Z.json` | 2026-12-29 | Widevine EME ok, sin elemento `<video>`; audio confirmado por el usuario |
 | YouTube (web) | escritorio | Deck OLED | Sí | 1280×720 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-45-56-864Z.json`) | 2026-12-29 | 0 perdidos (clip de 15 s); modo `/tv` descartado |
 
 ## Decodificación por hardware (VA-API)
