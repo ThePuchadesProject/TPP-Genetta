@@ -407,7 +407,7 @@ function ensureProgressTimer(): void {
 function scheduleResumeSeek(tab: ManagedTab): void {
   if (!tab.pendingResumePos || tab.pendingResumePos < 5) return;
   const targetSec = tab.pendingResumePos;
-  for (const delay of [1500, 3500, 6000]) {
+  for (const delay of [1000, 2500, 4500, 7500, 11000]) {
     const timer = setTimeout(() => {
       if (tab.view.webContents.isDestroyed()) return;
       if (tab.pendingResumePos !== targetSec) return;
@@ -419,6 +419,23 @@ function scheduleResumeSeek(tab: ManagedTab): void {
     }, delay);
     timer.unref();
   }
+}
+
+function buildResumeUrl(rawUrl: string, resumeSec?: number): string {
+  if (!resumeSec || resumeSec < 5) return rawUrl;
+  try {
+    const u = new URL(rawUrl);
+    const isYtWatch =
+      (/(^|\.)youtube\.com$/i.test(u.hostname) && u.pathname === '/watch') ||
+      /(^|\.)youtu\.be$/i.test(u.hostname);
+    if (isYtWatch) {
+      u.searchParams.set('t', `${Math.floor(resumeSec)}s`);
+      return u.toString();
+    }
+  } catch {
+    // Fall through to rawUrl
+  }
+  return rawUrl;
 }
 
 function stopPowerSaveBlocker(): void {
@@ -1001,7 +1018,7 @@ function handleGlobalShortcutInput(
 function normalizeUrlForMatch(rawUrl: string): string {
   try {
     const u = new URL(rawUrl);
-    return `${u.origin}${u.pathname}`.replace(/\/+$/, '');
+    return `${u.origin}${u.pathname.replace(/\/+$/, '')}${u.search}`;
   } catch {
     return rawUrl;
   }
@@ -1328,9 +1345,10 @@ function registerIpcHandlers(): void {
         typeof resumeAtSec === 'number' && Number.isFinite(resumeAtSec) && resumeAtSec >= 5
           ? resumeAtSec
           : undefined;
+      const launchUrl = buildResumeUrl(checked.url, resumePos);
       const normTarget = normalizeUrlForMatch(checked.url);
 
-      // Reuse existing tab if matching shortcutId or origin+path.
+      // Reuse existing tab if matching shortcutId or origin+path+query.
       for (const id of tabOrder) {
         const tab = tabs.get(id);
         if (!tab || tab.view.webContents.isDestroyed()) continue;
@@ -1355,7 +1373,7 @@ function registerIpcHandlers(): void {
         return { ok: false, error: 'max-tabs' };
       }
 
-      const tab = createTabForProfile(activeProfileId, checked.url, Boolean(checked.isHttps), sId);
+      const tab = createTabForProfile(activeProfileId, launchUrl, Boolean(checked.isHttps), sId);
       if (resumePos) {
         tab.pendingResumePos = resumePos;
       }
@@ -1363,7 +1381,7 @@ function registerIpcHandlers(): void {
       webVisible = true;
       webBarVisible = true;
       updateWebViewBounds();
-      tab.view.webContents.loadURL(checked.url).catch(() => {});
+      tab.view.webContents.loadURL(launchUrl).catch(() => {});
       emitWebState();
       return { ok: true, isHttps: checked.isHttps };
     },

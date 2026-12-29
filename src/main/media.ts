@@ -469,9 +469,10 @@ export async function seekVideoIfNearStart(
       candidates.sort(
         (a, b) => b.videoWidth * b.videoHeight - a.videoWidth * a.videoHeight,
       )[0];
-    if (v.currentTime >= 5) return true;
+    if (v.currentTime >= 10) return true;
     if (target < v.duration - 10) {
       v.currentTime = target;
+      return Math.abs(v.currentTime - target) < 5;
     }
     return true;
   })();`;

@@ -505,6 +505,9 @@ export class GenettaStore {
     try {
       const u = new URL(rawUrl);
       u.hash = '';
+      if (/(^|\.)(youtube\.com|youtu\.be)$/i.test(u.hostname)) {
+        u.searchParams.delete('t');
+      }
       return u.toString();
     } catch {
       return rawUrl.split('#')[0];
