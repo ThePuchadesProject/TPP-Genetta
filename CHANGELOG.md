@@ -4,6 +4,18 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-12-29
+
+### Fixed
+- **AppImage auto-relaunch crash (`SIGTRAP`)** after downloading and replacing an update: clear inherited AppImage environment variables (`APPDIR`, `APPIMAGE`, `ARGV0`, `OWD`, `APPIMAGE_EXTRACT_AND_RUN`), delay relaunch by `1.2s`, and call `app.quit()` with a `700ms` exit fallback so Chromium releases `SingletonLock` and FUSE unmounts cleanly.
+
+### Added
+- **4-step welcome intro with looping demo video:** Step 1 now introduces what TPP Genetta is, what it is based on, and its key benefits alongside a lightweight, language-agnostic `VP9` WebM loop (`intro-demo.webm`, respects `prefers-reduced-motion`, Play/Pause toggle) and a quick language selector before language/text-size setup.
+- **Import JSON backup before creating a profile:** Step 1 of **Create profile** now lets returning users restore a `.json` backup directly without creating a temporary profile first.
+
+### Changed
+- Default application language switched to **English (UK)** (`en-GB`), with legacy `'en'` migrated to `'en-GB'`.
+
 ## [0.1.1] - 2026-12-29
 
 ### Added
