@@ -4,6 +4,19 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-30
+
+### Added
+- **Multi-View / Split-Screen (2 to 4 tabs simultaneously):** watch up to 4 real DRM-capable `WebContentsView` streams side-by-side at once (e.g. F1 on DAZN + football on Movistar+ + live streams/YouTube):
+  - **6 layouts:** `Single`, `2 side by side (50/50)`, `2 centred 16:9`, `2 stacked (top/bottom)`, `Focus + side` (68% main + stacked column for 2–4 tabs), and `2×2 grid` (4 tabs).
+  - **Custom background & spacing:** 6 preset colour swatches (including OLED `#000000`), native colour picker for any custom hex, and `0 / 6 / 12 px` gap options (persisted in settings).
+  - **Audio & slot controls:** one-click **Solo audio** (unmutes active tab, mutes all others), **Unmute all**, per-slot mute toggle, dropdown slot assignment, and zero-reload **Swap with main** (`⇄`).
+  - **Focused border & empty slots:** active pane displays an accent border when `gap > 0`; empty slots inside `2×2` show a clickable `+ New tab of this site` button. Clicking HTML5 fullscreen inside any stream expands it temporarily and restores the grid cleanly on exit.
+  - **Full 18-language parity:** added 20 `multiview.*` keys across all 18 locales (`370` keys each).
+
+### Docs
+- Updated `DECISIONS.md` and `README.md`.
+
 ## [0.2.4] - 2026-12-30
 
 ### Added

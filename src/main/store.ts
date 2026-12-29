@@ -198,9 +198,20 @@ const DEFAULT_SETTINGS: AppSettings = {
   blockTrackers: false,
   videoDecodeMode: 'hardware',
   autoCheckUpdates: true,
+  multiViewBgColor: '#000000',
+  multiViewGap: 6,
   gamepad: cloneDefaultGamepadSettings(),
   shortcuts: { ...DEFAULT_KEYBOARD_SHORTCUTS },
 };
+
+function sanitizeHexColor(raw: unknown, fallback: string): string {
+  return typeof raw === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw) ? raw.toUpperCase() : fallback;
+}
+
+function sanitizeGap(raw: unknown, fallback: number): number {
+  if (raw === 0 || raw === 6 || raw === 12) return raw;
+  return fallback;
+}
 
 const VALID_LOCALES = new Set<LocaleCode>([
   'es',
@@ -338,6 +349,14 @@ export class GenettaStore {
           typeof parsed.settings?.autoCheckUpdates === 'boolean'
             ? parsed.settings.autoCheckUpdates
             : DEFAULT_SETTINGS.autoCheckUpdates,
+        multiViewBgColor: sanitizeHexColor(
+          parsed.settings?.multiViewBgColor,
+          DEFAULT_SETTINGS.multiViewBgColor,
+        ),
+        multiViewGap: sanitizeGap(
+          parsed.settings?.multiViewGap,
+          DEFAULT_SETTINGS.multiViewGap,
+        ),
         gamepad: sanitizeGamepadSettings(parsed.settings?.gamepad),
         shortcuts: sanitizeKeyboardShortcuts(parsed.settings?.shortcuts),
       };
@@ -420,6 +439,18 @@ export class GenettaStore {
     }
     if (typeof patch.autoCheckUpdates === 'boolean') {
       this.data.settings.autoCheckUpdates = patch.autoCheckUpdates;
+    }
+    if (patch.multiViewBgColor !== undefined) {
+      this.data.settings.multiViewBgColor = sanitizeHexColor(
+        patch.multiViewBgColor,
+        this.data.settings.multiViewBgColor,
+      );
+    }
+    if (patch.multiViewGap !== undefined) {
+      this.data.settings.multiViewGap = sanitizeGap(
+        patch.multiViewGap,
+        this.data.settings.multiViewGap,
+      );
     }
     if (patch.gamepad) {
       this.data.settings.gamepad = sanitizeGamepadSettings(patch.gamepad);

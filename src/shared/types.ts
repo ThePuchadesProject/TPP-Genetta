@@ -261,6 +261,8 @@ export interface AppSettings {
   blockTrackers: boolean;
   videoDecodeMode: VideoDecodeMode;
   autoCheckUpdates: boolean;
+  multiViewBgColor: string;
+  multiViewGap: number;
   gamepad: GamepadSettings;
   shortcuts: KeyboardShortcuts;
 }
@@ -338,6 +340,31 @@ export interface WebTabInfo {
   mediaProgress?: TabMediaProgress | null;
 }
 
+export type MultiViewLayout =
+  | 'single'
+  | 'split-h'
+  | 'split-h-16x9'
+  | 'split-v'
+  | 'focus-side'
+  | 'quad';
+
+export interface MultiViewSlotRect {
+  slotIndex: number;
+  tabId: string | null;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface MultiViewState {
+  layout: MultiViewLayout;
+  panelOpen: boolean;
+  backgroundColor: string;
+  gap: number;
+  slots: MultiViewSlotRect[];
+}
+
 export interface WebStatePayload {
   visible: boolean;
   tabs: WebTabInfo[];
@@ -353,6 +380,7 @@ export interface WebStatePayload {
   sleepTimerEndsAt: number | null;
   activeDomain: string | null;
   activeFilter: ImageFilterProfile;
+  multiView: MultiViewState;
 }
 
 export interface CreateProfileInput {

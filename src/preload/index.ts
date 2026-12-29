@@ -10,6 +10,7 @@ import type {
   LocaleCode,
   LogicalButton,
   MediaControlAction,
+  MultiViewLayout,
   ServiceShortcut,
   UpdateStatePayload,
   WebStatePayload,
@@ -58,6 +59,19 @@ contextBridge.exposeInMainWorld('genetta', {
     ipcRenderer.invoke('web:nav', action, url),
   setWebBarVisible: (visible: boolean) => ipcRenderer.invoke('web:set-bar-visible', visible),
   setMediaPanelOpen: (open: boolean) => ipcRenderer.invoke('media:set-panel-open', open),
+  setMultiViewLayout: (layout: MultiViewLayout) =>
+    ipcRenderer.invoke('multiview:set-layout', layout),
+  setMultiViewPanelOpen: (open: boolean) =>
+    ipcRenderer.invoke('multiview:set-panel-open', open),
+  assignMultiViewSlot: (slotIndex: number, tabId: string) =>
+    ipcRenderer.invoke('multiview:assign-slot', slotIndex, tabId),
+  swapMultiViewSlots: (a: number, b: number) =>
+    ipcRenderer.invoke('multiview:swap-slots', a, b),
+  soloMultiViewAudio: (targetTabId?: string) =>
+    ipcRenderer.invoke('multiview:solo-audio', targetTabId),
+  unmuteAllTabs: () => ipcRenderer.invoke('multiview:unmute-all'),
+  setMultiViewStyle: (patch: { backgroundColor?: string; gap?: number }) =>
+    ipcRenderer.invoke('multiview:set-style', patch),
   setMediaFilter: (filter: Partial<ImageFilterProfile>) =>
     ipcRenderer.invoke('media:set-filter', filter),
   controlMedia: (action: MediaControlAction, value?: number) =>

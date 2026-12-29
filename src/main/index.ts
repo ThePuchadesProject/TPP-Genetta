@@ -26,6 +26,8 @@ import {
   type M3uPlaylist,
   type M3uStatePayload,
   type MediaControlAction,
+  type MultiViewLayout,
+  type MultiViewSlotRect,
   type ProfileVpnInfo,
   type ServiceShortcut,
   type TabMediaProgress,
@@ -71,6 +73,11 @@ import {
   parseM3uContent,
   saveProfileM3uState,
 } from './m3u.js';
+import {
+  VALID_MULTIVIEW_LAYOUTS,
+  computeMultiViewRects,
+  getSlotCountForLayout,
+} from './multiview.js';
 
 const WEB_BAR_HEIGHT = 40;
 const PIP_BAR_HEIGHT = 40;
@@ -124,6 +131,11 @@ let liveTvActive = false;
 let webVisible = false;
 let webBarVisible = true;
 let mediaPanelOpen = false;
+let multiViewLayout: MultiViewLayout = 'single';
+let multiViewPanelOpen = false;
+let multiViewSlotTabIds: string[] = [];
+let lastMultiViewRects: MultiViewSlotRect[] = [];
+let htmlFullscreenTabId: string | null = null;
 let pipMode = false;
 let normalBoundsBeforePip: Electron.Rectangle | null = null;
 let wasMaximizedBeforePip = false;
@@ -699,7 +711,11 @@ function ensureProgressTimer(): void {
     for (const tab of tabs.values()) {
       const wc = getLiveWebContents(tab);
       if (!wc) continue;
-      if (tab.id === activeTabId || wc.isCurrentlyAudible()) {
+      if (
+        tab.id === activeTabId ||
+        wc.isCurrentlyAudible() ||
+        lastMultiViewRects.some((r) => r.tabId === tab.id)
+      ) {
         void saveTabProgress(tab);
       }
     }
@@ -905,6 +921,13 @@ function getWebState(): WebStatePayload {
     sleepTimerEndsAt,
     activeDomain,
     activeFilter,
+    multiView: {
+      layout: multiViewLayout,
+      panelOpen: multiViewPanelOpen,
+      backgroundColor: store.getSettings().multiViewBgColor,
+      gap: store.getSettings().multiViewGap,
+      slots: lastMultiViewRects,
+    },
   };
 }
 
@@ -1034,21 +1057,102 @@ function emitBlockedKids(url: string): void {
   }
 }
 
+function syncMultiViewSlots(): void {
+  const seen = new Set<string>();
+  const valid: string[] = [];
+  for (const id of multiViewSlotTabIds) {
+    if (tabs.has(id) && !seen.has(id)) {
+      seen.add(id);
+      valid.push(id);
+    }
+  }
+  if (tabs.size <= 1) {
+    multiViewLayout = 'single';
+    multiViewSlotTabIds = activeTabId && tabs.has(activeTabId) ? [activeTabId] : [];
+    return;
+  }
+  if (valid.length === 0 && activeTabId && tabs.has(activeTabId)) {
+    valid.push(activeTabId);
+    seen.add(activeTabId);
+  }
+  const needed = getSlotCountForLayout(multiViewLayout, tabs.size);
+  for (const id of tabOrder) {
+    if (valid.length >= needed) break;
+    if (tabs.has(id) && !seen.has(id)) {
+      seen.add(id);
+      valid.push(id);
+    }
+  }
+  multiViewSlotTabIds = valid;
+}
+
 function updateWebViewBounds(): void {
   if (!mainWindow) return;
+  syncMultiViewSlots();
   const [width, height] = mainWindow.getContentSize();
   const isFs = mainWindow.isFullScreen();
-  const topOffset = isFs ? 0 : pipMode ? PIP_BAR_HEIGHT : webBarVisible ? WEB_BAR_HEIGHT : 0;
-  const rightOffset = !pipMode && mediaPanelOpen ? MEDIA_PANEL_WIDTH : 0;
+  const hasHtmlFs = Boolean(htmlFullscreenTabId && tabs.has(htmlFullscreenTabId));
+  const topOffset =
+    isFs || hasHtmlFs ? 0 : pipMode ? PIP_BAR_HEIGHT : webBarVisible ? WEB_BAR_HEIGHT : 0;
+  const rightOffset =
+    !pipMode && !hasHtmlFs && (mediaPanelOpen || multiViewPanelOpen) ? MEDIA_PANEL_WIDTH : 0;
+  const availW = Math.max(0, width - rightOffset);
+  const availH = Math.max(0, height - topOffset);
 
+  if (!webVisible) {
+    lastMultiViewRects = [];
+    for (const tab of tabs.values()) {
+      if (!getLiveWebContents(tab)) continue;
+      tab.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+    }
+    syncHomeMediaTimer();
+    return;
+  }
+
+  if (pipMode || multiViewLayout === 'single' || hasHtmlFs) {
+    lastMultiViewRects = [];
+    const targetId = hasHtmlFs ? htmlFullscreenTabId : activeTabId;
+    for (const [id, tab] of tabs.entries()) {
+      if (!getLiveWebContents(tab)) continue;
+      if (id === targetId) {
+        tab.view.setBounds({ x: 0, y: topOffset, width: availW, height: availH });
+      } else {
+        tab.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+      }
+    }
+    syncHomeMediaTimer();
+    return;
+  }
+
+  const slotCount = getSlotCountForLayout(multiViewLayout, tabs.size);
+  const assigned: Array<string | null> = Array.from(
+    { length: slotCount },
+    (_, i) => multiViewSlotTabIds[i] ?? null,
+  );
+  const gap = store.getSettings().multiViewGap;
+  const rects = computeMultiViewRects(
+    multiViewLayout,
+    0,
+    topOffset,
+    availW,
+    availH,
+    gap,
+    assigned,
+  );
+  lastMultiViewRects = rects;
+  const placed = new Map<string, MultiViewSlotRect>();
+  for (const r of rects) {
+    if (r.tabId) placed.set(r.tabId, r);
+  }
   for (const [id, tab] of tabs.entries()) {
     if (!getLiveWebContents(tab)) continue;
-    if (webVisible && id === activeTabId) {
+    const rect = placed.get(id);
+    if (rect) {
       tab.view.setBounds({
-        x: 0,
-        y: topOffset,
-        width: Math.max(0, width - rightOffset),
-        height: Math.max(0, height - topOffset),
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
       });
     } else {
       tab.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
@@ -1074,7 +1178,11 @@ function destroyTab(tabId: string): void {
   }
   tabs.delete(tabId);
   tabCursorPos.delete(tabId);
+  if (htmlFullscreenTabId === tabId) {
+    htmlFullscreenTabId = null;
+  }
   tabOrder = tabOrder.filter((id) => id !== tabId);
+  multiViewSlotTabIds = multiViewSlotTabIds.filter((id) => id !== tabId);
   if (activeTabId === tabId) {
     activeTabId = tabOrder.length > 0 ? tabOrder[tabOrder.length - 1] : null;
   }
@@ -1101,6 +1209,11 @@ function destroyAllTabs(): void {
   activeTabId = null;
   webVisible = false;
   webBarVisible = true;
+  multiViewLayout = 'single';
+  multiViewPanelOpen = false;
+  multiViewSlotTabIds = [];
+  lastMultiViewRects = [];
+  htmlFullscreenTabId = null;
   stopPowerSaveBlocker();
 }
 
@@ -1136,6 +1249,7 @@ function setPipMode(next: boolean): boolean {
       normalBoundsBeforePip = mainWindow.getNormalBounds();
     }
     mediaPanelOpen = false;
+    multiViewPanelOpen = false;
     pipMode = true;
     webBarVisible = true;
     if (mainWindow.isMaximized()) {
@@ -1194,6 +1308,8 @@ function returnToHome(): void {
     mainWindow.setFullScreen(false);
   }
   mediaPanelOpen = false;
+  multiViewPanelOpen = false;
+  htmlFullscreenTabId = null;
   webVisible = false;
   webBarVisible = true;
   updateWebViewBounds();
@@ -1247,6 +1363,13 @@ function handleGlobalShortcutInput(
   if (input.type !== 'keyDown' || keyboardCaptureMode) return;
 
   if (input.key === 'Escape') {
+    if (webVisible && multiViewPanelOpen) {
+      event.preventDefault();
+      multiViewPanelOpen = false;
+      updateWebViewBounds();
+      emitWebState();
+      return;
+    }
     if (webVisible && mediaPanelOpen) {
       event.preventDefault();
       mediaPanelOpen = false;
@@ -1704,12 +1827,27 @@ function createTabForProfile(
       // Ignore invalid URL
     }
   });
+  wc.on('focus', () => {
+    if (
+      webVisible &&
+      multiViewLayout !== 'single' &&
+      activeTabId !== tab.id &&
+      tabs.has(tab.id)
+    ) {
+      activeTabId = tab.id;
+      emitWebState();
+    }
+  });
   wc.on('enter-html-full-screen', () => {
+    htmlFullscreenTabId = tab.id;
     webBarVisible = pipMode ? true : false;
     updateWebViewBounds();
     emitWebState();
   });
   wc.on('leave-html-full-screen', () => {
+    if (htmlFullscreenTabId === tab.id) {
+      htmlFullscreenTabId = null;
+    }
     webBarVisible = pipMode ? true : !mainWindow?.isFullScreen();
     updateWebViewBounds();
     emitWebState();
@@ -2394,9 +2532,146 @@ function registerIpcHandlers(): void {
   ipcMain.handle('media:set-panel-open', (event, open: unknown) => {
     assertTrustedIpcSender(event);
     mediaPanelOpen = Boolean(open);
+    if (mediaPanelOpen) {
+      multiViewPanelOpen = false;
+    }
     updateWebViewBounds();
     emitWebState();
     return mediaPanelOpen;
+  });
+
+  ipcMain.handle('multiview:set-layout', (event, layout: unknown) => {
+    assertTrustedIpcSender(event);
+    if (
+      typeof layout !== 'string' ||
+      !VALID_MULTIVIEW_LAYOUTS.has(layout as MultiViewLayout)
+    ) {
+      return false;
+    }
+    multiViewLayout = layout as MultiViewLayout;
+    syncMultiViewSlots();
+    updateWebViewBounds();
+    emitWebState();
+    return true;
+  });
+
+  ipcMain.handle('multiview:set-panel-open', (event, open: unknown) => {
+    assertTrustedIpcSender(event);
+    multiViewPanelOpen = Boolean(open) && !pipMode;
+    if (multiViewPanelOpen) {
+      mediaPanelOpen = false;
+      mainWindow?.webContents.focus();
+    }
+    updateWebViewBounds();
+    emitWebState();
+    return multiViewPanelOpen;
+  });
+
+  ipcMain.handle(
+    'multiview:assign-slot',
+    (event, slotIndex: unknown, tabId: unknown) => {
+      assertTrustedIpcSender(event);
+      if (
+        typeof slotIndex !== 'number' ||
+        !Number.isInteger(slotIndex) ||
+        slotIndex < 0 ||
+        slotIndex >= MAX_TABS ||
+        typeof tabId !== 'string' ||
+        !tabs.has(tabId)
+      ) {
+        return false;
+      }
+      syncMultiViewSlots();
+      const prevTabInSlot = multiViewSlotTabIds[slotIndex];
+      const existingSlotOfTab = multiViewSlotTabIds.indexOf(tabId);
+      while (multiViewSlotTabIds.length <= slotIndex) {
+        multiViewSlotTabIds.push('');
+      }
+      multiViewSlotTabIds[slotIndex] = tabId;
+      if (existingSlotOfTab !== -1 && existingSlotOfTab !== slotIndex) {
+        multiViewSlotTabIds[existingSlotOfTab] = prevTabInSlot ?? '';
+      }
+      multiViewSlotTabIds = multiViewSlotTabIds.filter((id) => tabs.has(id));
+      activeTabId = tabId;
+      updateWebViewBounds();
+      emitWebState();
+      return true;
+    },
+  );
+
+  ipcMain.handle('multiview:swap-slots', (event, a: unknown, b: unknown) => {
+    assertTrustedIpcSender(event);
+    if (
+      typeof a !== 'number' ||
+      typeof b !== 'number' ||
+      !Number.isInteger(a) ||
+      !Number.isInteger(b) ||
+      a < 0 ||
+      b < 0 ||
+      a >= multiViewSlotTabIds.length ||
+      b >= multiViewSlotTabIds.length ||
+      a === b
+    ) {
+      return false;
+    }
+    const tmp = multiViewSlotTabIds[a];
+    multiViewSlotTabIds[a] = multiViewSlotTabIds[b];
+    multiViewSlotTabIds[b] = tmp;
+    updateWebViewBounds();
+    emitWebState();
+    return true;
+  });
+
+  ipcMain.handle('multiview:solo-audio', (event, targetTabId?: unknown) => {
+    assertTrustedIpcSender(event);
+    const target =
+      typeof targetTabId === 'string' && tabs.has(targetTabId)
+        ? targetTabId
+        : activeTabId;
+    if (!target || !tabs.has(target)) return false;
+    for (const [id, tab] of tabs.entries()) {
+      const wc = getLiveWebContents(tab);
+      if (!wc) continue;
+      tab.hasPlayedMedia = true;
+      wc.setAudioMuted(id !== target);
+    }
+    activeTabId = target;
+    updatePowerSaveBlocker();
+    emitWebState();
+    return true;
+  });
+
+  ipcMain.handle('multiview:unmute-all', (event) => {
+    assertTrustedIpcSender(event);
+    for (const tab of tabs.values()) {
+      const wc = getLiveWebContents(tab);
+      if (!wc) continue;
+      wc.setAudioMuted(false);
+    }
+    updatePowerSaveBlocker();
+    emitWebState();
+    return true;
+  });
+
+  ipcMain.handle('multiview:set-style', (event, patch: unknown) => {
+    assertTrustedIpcSender(event);
+    if (!patch || typeof patch !== 'object') return false;
+    const obj = patch as { backgroundColor?: unknown; gap?: unknown };
+    const nextPatch: Partial<AppSettings> = {};
+    if (
+      typeof obj.backgroundColor === 'string' &&
+      /^#[0-9a-fA-F]{6}$/.test(obj.backgroundColor)
+    ) {
+      nextPatch.multiViewBgColor = obj.backgroundColor;
+    }
+    if (obj.gap === 0 || obj.gap === 6 || obj.gap === 12) {
+      nextPatch.multiViewGap = obj.gap;
+    }
+    store.updateSettings(nextPatch);
+    updateWebViewBounds();
+    emitAppState();
+    emitWebState();
+    return true;
   });
 
   ipcMain.handle('media:set-filter', (event, rawFilter: unknown) => {

@@ -8,6 +8,8 @@ interface WebBarProps {
   onSwitchTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onNewTab: () => void;
+  onToggleMultiView: () => void;
+  onSoloAudio: () => void;
   onTogglePanel: () => void;
   onSetPip: (next: boolean) => void;
   onPlayPause: () => void;
@@ -22,6 +24,8 @@ export function WebBar({
   onSwitchTab,
   onCloseTab,
   onNewTab,
+  onToggleMultiView,
+  onSoloAudio,
   onTogglePanel,
   onSetPip,
   onPlayPause,
@@ -194,6 +198,20 @@ export function WebBar({
           HTTP
         </span>
       )}
+
+      {webState.multiView.layout !== 'single' && (
+        <button type="button" className="web-nav-btn" onClick={onSoloAudio}>
+          {t('multiview.soloAudioShort')}
+        </button>
+      )}
+
+      <button
+        type="button"
+        className={`web-nav-btn ${webState.multiView.layout !== 'single' || webState.multiView.panelOpen ? 'option-active' : ''}`}
+        onClick={onToggleMultiView}
+      >
+        {t('multiview.button')}
+      </button>
 
       <button
         type="button"

@@ -63,7 +63,8 @@ Most streaming services do not offer native Linux or sofa-friendly TV apps. Inst
 - **Local Continue watching** — Remembers where you left off on long videos (`>= 2 min`) on your own device, with zero cloud accounts.
 - **Private when you want it** — One-click **Incognito mode** runs 100% in RAM with WebRTC local-IP protection (verified working with Netflix DRM).
 - **Optional per-profile WireGuard VPN** — Bring your own `.conf` file (100% optional, no built-in servers). Configs are encrypted with `AES-256-GCM`, run via bundled `wireproxy v1.1.3` with remote SOCKS5 DNS, WebRTC protection, and a **real kill switch** (no `DIRECT` fallback).
-- **Empty M3U / HLS Live TV player** — Bring your own legal `.m3u`/`.m3u8` files or stream URLs (powered by `hls.js`, zero preloaded playlists), with groups, favourites, search, and quality/audio/subtitle selectors.
+- **Empty M3U / HLS Live TV player** — Bring your own legal `.m3u`/`.m3u8` files or stream URLs (powered by `hls.js`, zero preloaded playlists), with groups, favourites, search, GPU filters, synced subtitles with offset adjustment, PiP, and quality/audio/subtitle selectors.
+- **Multi-View split-screen (2–4 tabs)** — Watch up to 4 real DRM-capable streams simultaneously (including multiple tabs of the same site) with 6 layouts (`50/50`, `centred 16:9`, `top/bottom`, `focus + side`, `2×2`), custom background colour & gap, **Solo audio**, and zero-reload slot swapping.
 - **One-click Steam integration** — Add TPP Genetta as a non-Steam game with custom matte artwork directly from Settings (duplicate-safe).
 
 ## What it is based on

@@ -2087,6 +2087,107 @@ video.livetv-video::cue {
   color: var(--accent-ink);
 }
 
+/* Multi-View (2-4 tabs split-screen) */
+.multiview-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+.multiview-slot-frame {
+  position: fixed;
+  border-radius: 3px;
+  border: 2px solid transparent;
+  pointer-events: none;
+}
+
+.multiview-slot-frame.active {
+  border-color: var(--accent);
+}
+
+.multiview-empty-slot {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.multiview-layout-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-2);
+}
+
+.multiview-layout-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  font-size: 0.78rem;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.multiview-layout-btn.option-active {
+  border-color: var(--accent);
+}
+
+.multiview-slot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.multiview-swatches {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.multiview-swatch {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid var(--hairline);
+}
+
+.multiview-swatch.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.multiview-color-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.multiview-color-input {
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
 .tour-header {
   display: flex;
   align-items: center;

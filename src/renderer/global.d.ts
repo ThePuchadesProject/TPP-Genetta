@@ -12,6 +12,7 @@ import type {
   M3uPlaylist,
   M3uStatePayload,
   MediaControlAction,
+  MultiViewLayout,
   ProfileSummary,
   ProfileStorageInfo,
   ServiceShortcut,
@@ -96,6 +97,13 @@ export interface GenettaApi {
   ) => Promise<{ ok: boolean; isHttps?: boolean; error?: string }>;
   setWebBarVisible: (visible: boolean) => Promise<boolean>;
   setMediaPanelOpen: (open: boolean) => Promise<boolean>;
+  setMultiViewLayout: (layout: MultiViewLayout) => Promise<boolean>;
+  setMultiViewPanelOpen: (open: boolean) => Promise<boolean>;
+  assignMultiViewSlot: (slotIndex: number, tabId: string) => Promise<boolean>;
+  swapMultiViewSlots: (a: number, b: number) => Promise<boolean>;
+  soloMultiViewAudio: (targetTabId?: string) => Promise<boolean>;
+  unmuteAllTabs: () => Promise<boolean>;
+  setMultiViewStyle: (patch: { backgroundColor?: string; gap?: number }) => Promise<boolean>;
   setMediaFilter: (filter: Partial<ImageFilterProfile>) => Promise<ImageFilterProfile>;
   controlMedia: (action: MediaControlAction, value?: number) => Promise<boolean>;
   getMediaStats: () => Promise<VideoStatsPayload>;

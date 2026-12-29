@@ -23,6 +23,7 @@ import { HomeTour, type TourTarget } from './components/HomeTour';
 import { LiveTvView } from './components/LiveTvView';
 import { WebBar } from './components/WebBar';
 import { MediaPanel } from './components/MediaPanel';
+import { MultiViewPanel } from './components/MultiViewPanel';
 import { SettingsModal } from './components/SettingsModal';
 
 const EMPTY_WEB_STATE: WebStatePayload = {
@@ -40,6 +41,13 @@ const EMPTY_WEB_STATE: WebStatePayload = {
   sleepTimerEndsAt: null,
   activeDomain: null,
   activeFilter: { ...DEFAULT_IMAGE_FILTER },
+  multiView: {
+    layout: 'single',
+    panelOpen: false,
+    backgroundColor: '#000000',
+    gap: 6,
+    slots: [],
+  },
 };
 
 export function App() {
@@ -551,8 +559,55 @@ export function App() {
       updateState.latestVersion !== dismissedUpdateVersion);
 
   if (webState.visible) {
+    const handleNewSiteTab = () => {
+      void window.genetta.duplicateSiteTab().then((res) => {
+        if (!res.ok && res.error === 'max-tabs') {
+          showToast(t('tabs.maxReached', { max: webState.maxTabs }));
+        }
+      });
+    };
     return (
       <>
+        {!webState.isPip && webState.multiView.layout !== 'single' && (
+          <div
+            className="multiview-backdrop"
+            style={{ backgroundColor: webState.multiView.backgroundColor }}
+          >
+            {webState.multiView.slots.map((slot) => {
+              if (!slot.tabId) {
+                return (
+                  <div
+                    key={slot.slotIndex}
+                    className="multiview-empty-slot"
+                    style={{
+                      left: slot.x,
+                      top: slot.y,
+                      width: slot.width,
+                      height: slot.height,
+                    }}
+                  >
+                    <button type="button" onClick={handleNewSiteTab}>
+                      + {t('tabs.newTab')}
+                    </button>
+                  </div>
+                );
+              }
+              const isActive = slot.tabId === webState.activeTabId;
+              return (
+                <div
+                  key={slot.slotIndex}
+                  className={`multiview-slot-frame ${isActive ? 'active' : ''}`}
+                  style={{
+                    left: Math.max(0, slot.x - 2),
+                    top: Math.max(0, slot.y - 2),
+                    width: slot.width + 4,
+                    height: slot.height + 4,
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
         <WebBar
           webState={webState}
           t={t}
@@ -568,12 +623,12 @@ export function App() {
           onCloseTab={(tabId) => {
             void window.genetta.closeTab(tabId);
           }}
-          onNewTab={() => {
-            void window.genetta.duplicateSiteTab().then((res) => {
-              if (!res.ok && res.error === 'max-tabs') {
-                showToast(t('tabs.maxReached', { max: webState.maxTabs }));
-              }
-            });
+          onNewTab={handleNewSiteTab}
+          onToggleMultiView={() => {
+            void window.genetta.setMultiViewPanelOpen(!webState.multiView.panelOpen);
+          }}
+          onSoloAudio={() => {
+            void window.genetta.soloMultiViewAudio();
           }}
           onTogglePanel={() => {
             void window.genetta.setMediaPanelOpen(!webState.panelOpen);
@@ -588,6 +643,37 @@ export function App() {
             void handleToggleFullscreen();
           }}
         />
+        {webState.multiView.panelOpen && !webState.isPip && (
+          <MultiViewPanel
+            webState={webState}
+            t={t}
+            onSetLayout={(layout) => {
+              void window.genetta.setMultiViewLayout(layout);
+            }}
+            onAssignSlot={(slotIndex, tabId) => {
+              void window.genetta.assignMultiViewSlot(slotIndex, tabId);
+            }}
+            onSwapSlots={(a, b) => {
+              void window.genetta.swapMultiViewSlots(a, b);
+            }}
+            onSoloAudio={(targetTabId) => {
+              void window.genetta.soloMultiViewAudio(targetTabId);
+            }}
+            onUnmuteAll={() => {
+              void window.genetta.unmuteAllTabs();
+            }}
+            onToggleMute={(tabId) => {
+              void window.genetta.controlTabMedia(tabId, 'toggle-mute');
+            }}
+            onNewTab={handleNewSiteTab}
+            onStyleChange={(patch) => {
+              void window.genetta.setMultiViewStyle(patch);
+            }}
+            onClose={() => {
+              void window.genetta.setMultiViewPanelOpen(false);
+            }}
+          />
+        )}
         {webState.panelOpen && !webState.isPip && (
           <MediaPanel
             webState={webState}
