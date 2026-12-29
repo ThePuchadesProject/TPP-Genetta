@@ -50,6 +50,7 @@ export interface GenettaApi {
   setWebBarVisible: (visible: boolean) => Promise<boolean>;
   toggleFullscreen: () => Promise<boolean>;
   openSteamKeyboard: () => Promise<void>;
+  addToSteam: () => Promise<{ ok: boolean; error?: string; appId?: number }>;
   onGamepadAction: (cb: (action: GamepadUiAction) => void) => () => void;
   onWebStateChanged: (cb: (state: WebStatePayload) => void) => () => void;
   onBlockedKids: (cb: (payload: BlockedKidsPayload) => void) => () => void;

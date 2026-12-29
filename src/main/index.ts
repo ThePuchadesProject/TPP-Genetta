@@ -26,10 +26,10 @@ import type {
 import { extractDomain, isHostAllowedForKids, validateServiceUrl } from './security.js';
 import { GenettaStore, readVideoDecodeModeSync } from './store.js';
 import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
+import { addToSteam, isSteamOS } from './steam.js';
 
 const WEB_BAR_HEIGHT = 40;
 const MAX_TABS = 4;
-const STEAM_ADD_BIN = '/usr/bin/steamos-add-to-steam';
 
 interface ManagedTab {
   id: string;
@@ -105,10 +105,6 @@ function applyAppTheme(theme: ThemeMode): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.setBackgroundColor(theme === 'light' ? '#F2F0F4' : '#10131A');
   }
-}
-
-function isSteamOS(): boolean {
-  return fs.existsSync(STEAM_ADD_BIN);
 }
 
 function openSteamKeyboard(): void {
@@ -969,6 +965,11 @@ function registerIpcHandlers(): void {
   ipcMain.handle('system:open-steam-keyboard', (event) => {
     assertTrustedIpcSender(event);
     openSteamKeyboard();
+  });
+
+  ipcMain.handle('system:add-to-steam', async (event) => {
+    assertTrustedIpcSender(event);
+    return addToSteam(app.getAppPath());
   });
 }
 

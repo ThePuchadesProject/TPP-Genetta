@@ -244,6 +244,19 @@ export function App() {
     }
   };
 
+  const handleAddToSteam = async () => {
+    const res = await window.genetta.addToSteam();
+    if (res.ok) {
+      showToast(t('settings.addToSteamSuccess'));
+      return;
+    }
+    if (res.error === 'appimage-required') {
+      showToast(t('settings.addToSteamNeedAppImage'));
+      return;
+    }
+    showToast(t('settings.addToSteamError'));
+  };
+
   const handleUpdateShortcuts = async (shortcuts: ServiceShortcut[]) => {
     if (!activeProfile) return;
     const updated = await window.genetta.updateShortcuts(activeProfile.id, shortcuts);
@@ -380,6 +393,7 @@ export function App() {
           onUpdateSettings={handleUpdateSettings}
           onUpdateProfileLocale={handleUpdateProfileLocale}
           onClearProfileData={handleClearProfileData}
+          onAddToSteam={handleAddToSteam}
           onDeleteProfile={async (id) => {
             await handleDeleteProfile(id);
           }}

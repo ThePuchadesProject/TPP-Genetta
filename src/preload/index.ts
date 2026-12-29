@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('genetta', {
   setWebBarVisible: (visible: boolean) => ipcRenderer.invoke('web:set-bar-visible', visible),
   toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen'),
   openSteamKeyboard: () => ipcRenderer.invoke('system:open-steam-keyboard'),
+  addToSteam: () => ipcRenderer.invoke('system:add-to-steam'),
   onGamepadAction: (cb: (action: GamepadUiAction) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, action: GamepadUiAction) => cb(action);
     ipcRenderer.on('gamepad:action', listener);

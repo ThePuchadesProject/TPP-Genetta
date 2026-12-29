@@ -18,6 +18,7 @@ interface SettingsModalProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onUpdateProfileLocale: (profileId: string, locale: LocaleCode) => Promise<void>;
   onClearProfileData: (profileId: string) => Promise<void>;
+  onAddToSteam: () => Promise<void>;
   onDeleteProfile: (profileId: string) => Promise<void>;
   onClose: () => void;
 }
@@ -29,6 +30,7 @@ export function SettingsModal({
   onUpdateSettings,
   onUpdateProfileLocale,
   onClearProfileData,
+  onAddToSteam,
   onDeleteProfile,
   onClose,
 }: SettingsModalProps) {
@@ -188,6 +190,26 @@ export function SettingsModal({
                 </select>
               </div>
             </section>
+
+            {appState.isSteamOS && (
+              <section className="setting-section">
+                <div className="setting-row">
+                  <div className="setting-row-label">
+                    <span>Steam</span>
+                    <span className="field-hint">{t('settings.addToSteamHint')}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => {
+                      void onAddToSteam();
+                    }}
+                  >
+                    {t('settings.addToSteam')}
+                  </button>
+                </div>
+              </section>
+            )}
 
             {activeProfile && (
               <section className="setting-section">
