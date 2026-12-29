@@ -18,6 +18,11 @@ const PARTITION = 'persist:phase0';
 const rawMode = (process.env.GENETTA_RENDERER ?? 'default').toLowerCase();
 const rendererMode: RendererMode =
   rawMode === 'angle-vulkan' || rawMode === 'zink' ? rawMode : 'default';
+const ozonePlatform = (process.env.GENETTA_OZONE ?? 'auto').toLowerCase();
+
+if (ozonePlatform === 'x11') {
+  app.commandLine.appendSwitch('ozone-platform', 'x11');
+}
 
 const enableFeatures: string[] = [];
 if (process.env.GENETTA_VAAPI !== '0') {
@@ -226,6 +231,7 @@ function registerIpcHandlers(): void {
       node: process.versions.node,
     },
     rendererMode,
+    ozonePlatform,
     mesaLoaderDriverOverride: process.env.MESA_LOADER_DRIVER_OVERRIDE ?? null,
     userAgent: honestUserAgent,
     widevineStatus,
@@ -269,6 +275,7 @@ function registerIpcHandlers(): void {
         node: process.versions.node,
       },
       rendererMode,
+      ozonePlatform,
       mesaLoaderDriverOverride: process.env.MESA_LOADER_DRIVER_OVERRIDE ?? null,
       vaapiDisabled: process.env.GENETTA_VAAPI === '0',
       userAgent: honestUserAgent,
@@ -373,6 +380,7 @@ app.whenReady().then(async () => {
         node: process.versions.node,
       },
       rendererMode,
+      ozonePlatform,
       mesaLoaderDriverOverride: process.env.MESA_LOADER_DRIVER_OVERRIDE ?? null,
       vaapiDisabled: process.env.GENETTA_VAAPI === '0',
       userAgent: honestUserAgent,
