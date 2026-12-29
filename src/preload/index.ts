@@ -1,0 +1,37 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type {
+  AppSettings,
+  BlockedKidsPayload,
+  CreateProfileInput,
+  ServiceShortcut,
+  WebStatePayload,
+} from '../shared/types.js';
+
+contextBridge.exposeInMainWorld('genetta', {
+  getState: () => ipcRenderer.invoke('app:get-state'),
+  updateSettings: (patch: Partial<AppSettings>) => ipcRenderer.invoke('settings:update', patch),
+  createProfile: (input: CreateProfileInput) => ipcRenderer.invoke('profile:create', input),
+  verifyPin: (profileId: string, pin: string) =>
+    ipcRenderer.invoke('profile:verify-pin', profileId, pin),
+  selectProfile: (profileId: string | null, pin?: string) =>
+    ipcRenderer.invoke('profile:select', profileId, pin),
+  deleteProfile: (profileId: string) => ipcRenderer.invoke('profile:delete', profileId),
+  updateShortcuts: (profileId: string, shortcuts: ServiceShortcut[]) =>
+    ipcRenderer.invoke('profile:update-shortcuts', profileId, shortcuts),
+  openWeb: (url: string) => ipcRenderer.invoke('web:open', url),
+  closeWeb: () => ipcRenderer.invoke('web:close'),
+  navWeb: (action: 'back' | 'forward' | 'reload' | 'go', url?: string) =>
+    ipcRenderer.invoke('web:nav', action, url),
+  setWebBarVisible: (visible: boolean) => ipcRenderer.invoke('web:set-bar-visible', visible),
+  toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen'),
+  onWebStateChanged: (cb: (state: WebStatePayload) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: WebStatePayload) => cb(state);
+    ipcRenderer.on('web:state-changed', listener);
+    return () => ipcRenderer.removeListener('web:state-changed', listener);
+  },
+  onBlockedKids: (cb: (payload: BlockedKidsPayload) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: BlockedKidsPayload) => cb(payload);
+    ipcRenderer.on('web:blocked-kids', listener);
+    return () => ipcRenderer.removeListener('web:blocked-kids', listener);
+  },
+});

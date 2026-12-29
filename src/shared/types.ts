@@ -1,0 +1,124 @@
+export type LocaleCode =
+  | 'es'
+  | 'ca-valencia'
+  | 'ca'
+  | 'en'
+  | 'fr'
+  | 'de'
+  | 'it'
+  | 'pt'
+  | 'ja';
+
+export type RegionCode =
+  | 'global'
+  | 'es'
+  | 'en'
+  | 'fr'
+  | 'de'
+  | 'it'
+  | 'pt'
+  | 'ja';
+
+export type ServiceCategory =
+  | 'movies'
+  | 'live'
+  | 'sports'
+  | 'anime'
+  | 'music'
+  | 'selfhosted'
+  | 'custom';
+
+export type UiScale = 'deck' | 'tv-1080' | 'tv-4k';
+
+export type VideoDecodeMode = 'hardware' | 'software';
+
+export interface ServiceShortcut {
+  id: string;
+  name: string;
+  url: string;
+  category: ServiceCategory;
+  accentColor: string;
+  isCustom?: boolean;
+}
+
+export interface CatalogEntry {
+  id: string;
+  name: string;
+  url: string;
+  category: Exclude<ServiceCategory, 'custom'>;
+  accentColor: string;
+  regions: RegionCode[];
+  highlightLocales?: LocaleCode[];
+  needsUserUrl?: boolean;
+}
+
+export interface ProfileSummary {
+  id: string;
+  name: string;
+  isKids: boolean;
+  hasPin: boolean;
+  shortcuts: ServiceShortcut[];
+  allowedDomains: string[];
+  locale: LocaleCode;
+}
+
+export interface AppSettings {
+  locale: LocaleCode;
+  uiScale: UiScale;
+  animationsEnabled: boolean;
+  videoDecodeMode: VideoDecodeMode;
+}
+
+export interface WidevineStatusInfo {
+  state: string;
+  version?: string;
+  message?: string;
+}
+
+export interface AppStatePayload {
+  settings: AppSettings;
+  profiles: ProfileSummary[];
+  activeProfileId: string | null;
+  versions: {
+    app: string;
+    electron: string;
+    chrome: string;
+    node: string;
+  };
+  widevineStatus: WidevineStatusInfo;
+  gpuFeatureStatus: Record<string, string>;
+  isSteamOS: boolean;
+}
+
+export interface WebStatePayload {
+  visible: boolean;
+  url: string;
+  title: string;
+  isHttps: boolean;
+  isLoading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  barVisible: boolean;
+  isFullscreen: boolean;
+  warning: 'http' | null;
+}
+
+export interface CreateProfileInput {
+  name: string;
+  locale: LocaleCode;
+  isKids: boolean;
+  pin?: string;
+  shortcuts: ServiceShortcut[];
+}
+
+export interface UrlValidationResult {
+  ok: boolean;
+  url?: string;
+  isHttps?: boolean;
+  error?: 'invalid' | 'protocol';
+}
+
+export interface BlockedKidsPayload {
+  url: string;
+  domain: string;
+}

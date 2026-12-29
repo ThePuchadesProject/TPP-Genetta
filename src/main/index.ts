@@ -1,58 +1,50 @@
-import { app, BrowserWindow, WebContentsView, components, ipcMain, session } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  WebContentsView,
+  components,
+  ipcMain,
+  session,
+} from 'electron';
 import fs from 'fs';
 import path from 'path';
-import { startLocalTestServer, LocalTestServer } from './local-server.js';
+import type {
+  AppSettings,
+  AppStatePayload,
+  CreateProfileInput,
+  ServiceShortcut,
+  WebStatePayload,
+  WidevineStatusInfo,
+} from '../shared/types.js';
+import { isHostAllowedForKids, extractDomain, validateServiceUrl } from './security.js';
+import { GenettaStore, readVideoDecodeModeSync } from './store.js';
 
-type RendererMode = 'default' | 'angle-vulkan' | 'zink';
+const WEB_BAR_HEIGHT = 56;
+const STEAM_ADD_BIN = '/usr/bin/steamos-add-to-steam';
 
-interface FilterState {
-  brightness: number;
-  contrast: number;
-  saturation: number;
-  sharpness: number;
-}
-
-const TOP_BAR_HEIGHT = 84;
-const DRAWER_WIDTH = 360;
-const PARTITION = 'persist:phase0';
-
-const rawMode = (process.env.GENETTA_RENDERER ?? 'default').toLowerCase();
-const rendererMode: RendererMode =
-  rawMode === 'angle-vulkan' || rawMode === 'zink' ? rawMode : 'default';
-const ozonePlatform = (process.env.GENETTA_OZONE ?? 'auto').toLowerCase();
-
-if (ozonePlatform === 'x11') {
-  app.commandLine.appendSwitch('ozone-platform', 'x11');
-}
-
-const enableFeatures: string[] = [];
-if (process.env.GENETTA_VAAPI !== '0') {
+const videoDecodeMode = readVideoDecodeModeSync(app.getPath('userData'));
+if (videoDecodeMode === 'software') {
+  app.commandLine.appendSwitch('disable-accelerated-video-decode');
+} else {
   app.commandLine.appendSwitch('ignore-gpu-blocklist');
   // Omit AcceleratedVideoDecodeLinuxZeroCopyGL: causes transient out-of-order/flickering
   // frames and GBM buffer errors on AMD Van Gogh (Steam Deck) with VA-API on Wayland.
-  enableFeatures.push(
-    'AcceleratedVideoDecodeLinuxGL',
-    'VaapiIgnoreDriverChecks',
+  app.commandLine.appendSwitch(
+    'enable-features',
+    'AcceleratedVideoDecodeLinuxGL,VaapiIgnoreDriverChecks',
   );
 }
-if (rendererMode === 'angle-vulkan') {
-  app.commandLine.appendSwitch('use-angle', 'vulkan');
-  enableFeatures.push('Vulkan', 'DefaultANGLEVulkan', 'VulkanFromANGLE');
-}
-if (enableFeatures.length > 0) {
-  app.commandLine.appendSwitch('enable-features', enableFeatures.join(','));
-}
 
+let store: GenettaStore;
 let mainWindow: BrowserWindow | null = null;
 let webView: WebContentsView | null = null;
-let localServer: LocalTestServer | null = null;
-let drawerOpen = true;
-let filterCssKey: string | null = null;
-let isApplyingFilters = false;
-let pendingFilters: FilterState | null = null;
-let currentFilters: FilterState = { brightness: 1, contrast: 1, saturation: 1, sharpness: 0 };
+let webViewProfileId: string | null = null;
+let activeProfileId: string | null = null;
+let webVisible = false;
+let webBarVisible = true;
+let webWarning: 'http' | null = null;
 let honestUserAgent = '';
-let widevineStatus: unknown = { state: 'unknown' };
+let widevineStatus: WidevineStatusInfo = { state: 'unknown' };
 
 function buildHonestUserAgent(defaultUA: string): string {
   return defaultUA
@@ -62,235 +54,22 @@ function buildHonestUserAgent(defaultUA: string): string {
     .trim();
 }
 
-function isAllowedUrl(rawUrl: string): boolean {
-  const trimmed = rawUrl.trim();
-  if (trimmed === 'chrome://gpu' || trimmed === 'chrome://media-internals') {
-    return true;
-  }
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'https:') return true;
-    if (
-      parsed.protocol === 'http:' &&
-      (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')
-    ) {
-      return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-function stripUrlQuery(rawUrl: string): string {
-  if (!rawUrl) return '';
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return `${parsed.origin}${parsed.pathname}`;
-    }
-    return rawUrl;
-  } catch {
-    return rawUrl;
-  }
-}
-
-function clampFilter(value: unknown): number {
-  const num = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(num)) return 1;
-  return Math.min(2.0, Math.max(0.2, num));
-}
-
-function clampSharpness(value: unknown): number {
-  const num = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(num)) return 0;
-  return Math.min(1.0, Math.max(0, num));
-}
-
-function updateWebViewBounds(): void {
-  if (!mainWindow || !webView) return;
-  const [width, height] = mainWindow.getContentSize();
-  const drawerW = drawerOpen ? Math.min(DRAWER_WIDTH, Math.max(0, width - 200)) : 0;
-  webView.setBounds({
-    x: 0,
-    y: TOP_BAR_HEIGHT,
-    width: Math.max(0, width - drawerW),
-    height: Math.max(0, height - TOP_BAR_HEIGHT),
-  });
-}
-
-async function syncSvgSharpenFilter(sharpness: number): Promise<void> {
-  if (!webView || webView.webContents.isDestroyed()) return;
-  const wc = webView.webContents;
-  if (wc.getURL().startsWith('chrome://')) return;
-
-  const k = Number((sharpness * 0.6).toFixed(4));
-  const center = Number((1 + 4 * k).toFixed(4));
-  const matrix = `0 ${-k} 0 ${-k} ${center} ${-k} 0 ${-k} 0`;
-
-  const script =
-    sharpness <= 0
-      ? `(() => { const el = document.getElementById('genetta-svg-filters'); if (el) el.remove(); })()`
-      : `(() => {
-          const ns = 'http://www.w3.org/2000/svg';
-          let svg = document.getElementById('genetta-svg-filters');
-          if (!svg) {
-            svg = document.createElementNS(ns, 'svg');
-            svg.setAttribute('id', 'genetta-svg-filters');
-            svg.setAttribute('aria-hidden', 'true');
-            svg.style.cssText = 'position:fixed;width:0;height:0;pointer-events:none;opacity:0;';
-            const filter = document.createElementNS(ns, 'filter');
-            filter.setAttribute('id', 'genetta-sharpen');
-            filter.setAttribute('color-interpolation-filters', 'sRGB');
-            const conv = document.createElementNS(ns, 'feConvolveMatrix');
-            conv.setAttribute('order', '3');
-            conv.setAttribute('preserveAlpha', 'true');
-            conv.setAttribute('kernelMatrix', ${JSON.stringify(matrix)});
-            filter.appendChild(conv);
-            svg.appendChild(filter);
-            document.documentElement.appendChild(svg);
-          } else {
-            const conv = svg.querySelector('feConvolveMatrix');
-            if (conv) conv.setAttribute('kernelMatrix', ${JSON.stringify(matrix)});
-          }
-        })()`;
-
-  try {
-    await wc.executeJavaScript(script, true);
-  } catch {
-    // Ignore errors on restricted/transitioning pages
-  }
-}
-
-async function applyFiltersOnce(filters: FilterState): Promise<void> {
-  if (!webView || webView.webContents.isDestroyed()) return;
-  const wc = webView.webContents;
-  if (wc.getURL().startsWith('chrome://')) {
-    filterCssKey = null;
-    return;
-  }
-
-  await syncSvgSharpenFilter(filters.sharpness);
-
-  if (filterCssKey) {
-    try {
-      await wc.removeInsertedCSS(filterCssKey);
-    } catch {
-      // Previous page may already have been replaced
-    }
-    filterCssKey = null;
-  }
-
-  const isNeutral =
-    filters.brightness === 1 &&
-    filters.contrast === 1 &&
-    filters.saturation === 1 &&
-    filters.sharpness === 0;
-  if (isNeutral) return;
-
-  const parts = [
-    `brightness(${filters.brightness.toFixed(2)})`,
-    `contrast(${filters.contrast.toFixed(2)})`,
-    `saturate(${filters.saturation.toFixed(2)})`,
-  ];
-  if (filters.sharpness > 0) {
-    parts.push('url(#genetta-sharpen)');
-  }
-  const css = `video { filter: ${parts.join(' ')} !important; }`;
-  try {
-    filterCssKey = await wc.insertCSS(css);
-  } catch {
-    filterCssKey = null;
-  }
-}
-
-async function applyFiltersToView(filters: FilterState): Promise<void> {
-  if (isApplyingFilters) {
-    pendingFilters = { ...filters };
-    return;
-  }
-  isApplyingFilters = true;
-  let next: FilterState | null = { ...filters };
-  try {
-    while (next) {
-      pendingFilters = null;
-      await applyFiltersOnce(next);
-      next = pendingFilters;
-    }
-  } finally {
-    isApplyingFilters = false;
-  }
-}
-
-async function collectVideoStats(): Promise<Record<string, unknown>> {
-  if (!webView || webView.webContents.isDestroyed()) {
-    return { available: false, reason: 'no-view' };
-  }
-  const url = webView.webContents.getURL();
-  if (url.startsWith('chrome://')) {
-    return { available: false, reason: 'internal-page', url };
-  }
-
-  const script = `(() => {
-    const videos = Array.from(document.querySelectorAll('video'));
-    let best = null;
-    let bestArea = -1;
-    for (const v of videos) {
-      const rect = v.getBoundingClientRect();
-      const area = rect.width * rect.height;
-      if (area > bestArea) {
-        best = v;
-        bestArea = area;
-      }
-    }
-    const videoInfo = best ? (() => {
-      const q = typeof best.getVideoPlaybackQuality === 'function'
-        ? best.getVideoPlaybackQuality()
-        : null;
-      return {
-        found: true,
-        videoCount: videos.length,
-        videoWidth: best.videoWidth,
-        videoHeight: best.videoHeight,
-        currentTime: Number(best.currentTime.toFixed(2)),
-        duration: Number.isFinite(best.duration) ? Number(best.duration.toFixed(2)) : null,
-        playbackRate: best.playbackRate,
-        paused: best.paused,
-        readyState: best.readyState,
-        currentSrc: best.currentSrc ? best.currentSrc.slice(0, 120) : '',
-        totalVideoFrames: q ? q.totalVideoFrames : null,
-        droppedVideoFrames: q ? q.droppedVideoFrames : null,
-        corruptedVideoFrames: q ? q.corruptedVideoFrames : null,
-      };
-    })() : { found: false, videoCount: 0 };
-
-    if (!navigator.requestMediaKeySystemAccess) {
-      return Promise.resolve({ available: true, url: location.href, video: videoInfo, widevineEme: 'unsupported' });
-    }
-    return navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{
-      initDataTypes: ['cenc'],
-      videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"' }],
-      audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }],
-    }])
-      .then(() => ({ available: true, url: location.href, video: videoInfo, widevineEme: 'ok' }))
-      .catch((err) => ({ available: true, url: location.href, video: videoInfo, widevineEme: 'error: ' + (err && err.message ? err.message : String(err)) }));
-  })()`;
-
-  try {
-    return (await webView.webContents.executeJavaScript(script, true)) as Record<string, unknown>;
-  } catch (err) {
-    return {
-      available: false,
-      reason: err instanceof Error ? err.message : String(err),
-      url,
-    };
-  }
+function summarizeWidevine(raw: Record<string, { status?: string; version?: string }>): WidevineStatusInfo {
+  const keys = Object.keys(raw);
+  if (keys.length === 0) return { state: 'ready' };
+  const first = raw[keys[0]];
+  return {
+    state: first?.status ?? 'ready',
+    version: first?.version,
+  };
 }
 
 async function initWidevine(): Promise<void> {
   try {
     await components.whenReady();
-    widevineStatus = { state: 'ready', detail: components.status() };
+    widevineStatus = summarizeWidevine(
+      components.status() as Record<string, { status?: string; version?: string }>,
+    );
   } catch (err) {
     widevineStatus = {
       state: 'error',
@@ -299,114 +78,118 @@ async function initWidevine(): Promise<void> {
   }
 }
 
-function registerIpcHandlers(): void {
-  ipcMain.handle('diag:navigate', (_event, rawUrl: unknown) => {
-    if (typeof rawUrl !== 'string' || !isAllowedUrl(rawUrl)) {
-      return { ok: false, error: 'URL no permitida (solo https://, localhost o chrome://gpu|media-internals)' };
-    }
-    if (!webView || webView.webContents.isDestroyed()) {
-      return { ok: false, error: 'Vista no disponible' };
-    }
-    filterCssKey = null;
-    webView.webContents.loadURL(rawUrl.trim()).catch(() => {});
-    return { ok: true };
-  });
+function isSteamOS(): boolean {
+  return fs.existsSync(STEAM_ADD_BIN);
+}
 
-  ipcMain.handle('diag:nav-action', (_event, action: unknown) => {
-    if (!webView || webView.webContents.isDestroyed()) return { ok: false };
-    const wc = webView.webContents;
-    if (action === 'back' && wc.navigationHistory.canGoBack()) {
-      wc.navigationHistory.goBack();
-    } else if (action === 'forward' && wc.navigationHistory.canGoForward()) {
-      wc.navigationHistory.goForward();
-    } else if (action === 'reload') {
-      wc.reload();
-    } else {
-      return { ok: false };
-    }
-    return { ok: true };
-  });
-
-  ipcMain.handle('diag:get-env', () => ({
+function buildAppState(): AppStatePayload {
+  return {
+    settings: store.getSettings(),
+    profiles: store.getProfileSummaries(),
+    activeProfileId,
     versions: {
+      app: app.getVersion(),
       electron: process.versions.electron,
       chrome: process.versions.chrome,
       node: process.versions.node,
     },
-    rendererMode,
-    ozonePlatform,
-    mesaLoaderDriverOverride: process.env.MESA_LOADER_DRIVER_OVERRIDE ?? null,
-    userAgent: honestUserAgent,
     widevineStatus,
-    gpuFeatureStatus: app.getGPUFeatureStatus(),
-    localTestUrl: localServer?.url ?? null,
-    currentUrl: webView && !webView.webContents.isDestroyed() ? webView.webContents.getURL() : '',
-    filters: currentFilters,
-    drawerOpen,
-  }));
+    gpuFeatureStatus: app.getGPUFeatureStatus() as unknown as Record<string, string>,
+    isSteamOS: isSteamOS(),
+  };
+}
 
-  ipcMain.handle('diag:get-stats', async () => collectVideoStats());
-
-  ipcMain.handle('diag:set-filters', async (_event, payload: unknown) => {
-    const obj = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
-    currentFilters = {
-      brightness: clampFilter(obj.brightness),
-      contrast: clampFilter(obj.contrast),
-      saturation: clampFilter(obj.saturation),
-      sharpness: clampSharpness(obj.sharpness),
+function getWebState(): WebStatePayload {
+  if (!webView || webView.webContents.isDestroyed()) {
+    return {
+      visible: false,
+      url: '',
+      title: '',
+      isHttps: true,
+      isLoading: false,
+      canGoBack: false,
+      canGoForward: false,
+      barVisible: webBarVisible,
+      isFullscreen: mainWindow ? mainWindow.isFullScreen() : false,
+      warning: null,
     };
-    await applyFiltersToView(currentFilters);
-    return currentFilters;
-  });
+  }
+  const wc = webView.webContents;
+  const url = wc.getURL();
+  return {
+    visible: webVisible,
+    url,
+    title: wc.getTitle(),
+    isHttps: url.startsWith('https://') || url === '',
+    isLoading: wc.isLoading(),
+    canGoBack: wc.navigationHistory.canGoBack(),
+    canGoForward: wc.navigationHistory.canGoForward(),
+    barVisible: webBarVisible,
+    isFullscreen: mainWindow ? mainWindow.isFullScreen() : false,
+    warning: url.startsWith('http://') ? 'http' : webWarning,
+  };
+}
 
-  ipcMain.handle('diag:set-drawer', (_event, open: unknown) => {
-    drawerOpen = Boolean(open);
-    updateWebViewBounds();
-    return drawerOpen;
-  });
+function emitWebState(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('web:state-changed', getWebState());
+  }
+}
 
-  ipcMain.handle('diag:export-log', async () => {
-    const logDir = process.env.GENETTA_LOG_DIR ?? path.resolve(app.getAppPath(), 'logs');
-    fs.mkdirSync(logDir, { recursive: true });
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const outPath = path.join(logDir, `diag-${stamp}.json`);
-    const stats = await collectVideoStats();
-    if (typeof stats.url === 'string') {
-      stats.url = stripUrlQuery(stats.url);
-    }
-    const rawCurrentUrl =
-      webView && !webView.webContents.isDestroyed() ? webView.webContents.getURL() : '';
-    const snapshot = {
-      timestamp: new Date().toISOString(),
-      versions: {
-        electron: process.versions.electron,
-        chrome: process.versions.chrome,
-        node: process.versions.node,
-      },
-      rendererMode,
-      ozonePlatform,
-      mesaLoaderDriverOverride: process.env.MESA_LOADER_DRIVER_OVERRIDE ?? null,
-      vaapiDisabled: process.env.GENETTA_VAAPI === '0',
-      userAgent: honestUserAgent,
-      widevineStatus,
-      gpuFeatureStatus: app.getGPUFeatureStatus(),
-      currentUrl: stripUrlQuery(rawCurrentUrl),
-      filters: currentFilters,
-      stats,
-    };
-    fs.writeFileSync(outPath, JSON.stringify(snapshot, null, 2), 'utf-8');
-    return { ok: true, path: outPath };
+function emitBlockedKids(url: string): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('web:blocked-kids', {
+      url,
+      domain: extractDomain(url) ?? url,
+    });
+  }
+}
+
+function updateWebViewBounds(): void {
+  if (!mainWindow || !webView || webView.webContents.isDestroyed()) return;
+  if (!webVisible) {
+    webView.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+    return;
+  }
+  const [width, height] = mainWindow.getContentSize();
+  const topOffset = webBarVisible ? WEB_BAR_HEIGHT : 0;
+  webView.setBounds({
+    x: 0,
+    y: topOffset,
+    width: Math.max(0, width),
+    height: Math.max(0, height - topOffset),
   });
 }
 
-async function createAppWindow(): Promise<void> {
-  const videosDir = path.resolve(app.getAppPath(), 'logs', 'test-videos');
-  localServer = await startLocalTestServer(videosDir);
+function destroyWebView(): void {
+  if (mainWindow && webView) {
+    try {
+      mainWindow.contentView.removeChildView(webView);
+    } catch {
+      // Already detached
+    }
+  }
+  if (webView && !webView.webContents.isDestroyed()) {
+    webView.webContents.close();
+  }
+  webView = null;
+  webViewProfileId = null;
+  webVisible = false;
+  webWarning = null;
+}
 
-  const contentSession = session.fromPartition(PARTITION);
-  honestUserAgent = buildHonestUserAgent(contentSession.getUserAgent());
-  contentSession.setUserAgent(honestUserAgent);
+function ensureWebViewForProfile(profileId: string): WebContentsView {
+  if (webView && !webView.webContents.isDestroyed() && webViewProfileId === profileId) {
+    return webView;
+  }
 
+  destroyWebView();
+
+  const partition = `persist:profile-${profileId}`;
+  const contentSession = session.fromPartition(partition);
+  const ua = buildHonestUserAgent(contentSession.getUserAgent());
+  honestUserAgent = ua;
+  contentSession.setUserAgent(ua);
   contentSession.setPermissionRequestHandler((_wc, permission, callback) => {
     if (permission === 'mediaKeySystem' || permission === 'fullscreen') {
       callback(true);
@@ -415,101 +198,287 @@ async function createAppWindow(): Promise<void> {
     callback(false);
   });
 
-  mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    backgroundColor: '#10131A',
-    title: 'TPP Genetta — Phase 0 Diagnostics',
+  const view = new WebContentsView({
     webPreferences: {
-      preload: path.join(__dirname, '../preload/diag-preload.js'),
+      partition,
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
     },
   });
 
-  webView = new WebContentsView({
-    webPreferences: {
-      partition: PARTITION,
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-    },
-  });
+  const wc = view.webContents;
 
-  mainWindow.contentView.addChildView(webView);
-  updateWebViewBounds();
-
-  mainWindow.on('resize', updateWebViewBounds);
-
-  const wc = webView.webContents;
-  const emitUrl = (url: string) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('diag:url-changed', url);
-    }
+  const checkAllowed = (targetUrl: string): boolean => {
+    const profile = store.getRawProfile(profileId);
+    if (!profile || !profile.isKids) return true;
+    return isHostAllowedForKids(targetUrl, profile.allowedDomains);
   };
-  wc.on('did-navigate', (_e, url) => {
-    filterCssKey = null;
-    emitUrl(url);
-    applyFiltersToView(currentFilters).catch(() => {});
+
+  wc.on('will-navigate', (event, targetUrl) => {
+    if (targetUrl.startsWith('https://') || targetUrl.startsWith('http://')) {
+      if (!checkAllowed(targetUrl)) {
+        event.preventDefault();
+        emitBlockedKids(targetUrl);
+      }
+      return;
+    }
+    event.preventDefault();
   });
-  wc.on('dom-ready', () => {
-    applyFiltersToView(currentFilters).catch(() => {});
-  });
-  wc.on('did-navigate-in-page', (_e, url) => {
-    emitUrl(url);
-  });
+
   wc.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) {
+    if (url.startsWith('https://') || url.startsWith('http://')) {
+      if (!checkAllowed(url)) {
+        emitBlockedKids(url);
+        return { action: 'deny' };
+      }
       wc.loadURL(url).catch(() => {});
     }
     return { action: 'deny' };
   });
 
+  wc.on('did-navigate', () => emitWebState());
+  wc.on('did-navigate-in-page', () => emitWebState());
+  wc.on('did-start-loading', () => emitWebState());
+  wc.on('did-stop-loading', () => emitWebState());
+  wc.on('page-title-updated', () => emitWebState());
+  wc.on('enter-html-full-screen', () => {
+    webBarVisible = false;
+    updateWebViewBounds();
+    emitWebState();
+  });
+  wc.on('leave-html-full-screen', () => {
+    webBarVisible = true;
+    updateWebViewBounds();
+    emitWebState();
+  });
+  wc.on('before-input-event', (_event, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape' && webVisible && !webBarVisible) {
+      webBarVisible = true;
+      updateWebViewBounds();
+      emitWebState();
+    }
+  });
+
+  if (mainWindow) {
+    mainWindow.contentView.addChildView(view);
+  }
+  webView = view;
+  webViewProfileId = profileId;
+  return view;
+}
+
+function registerIpcHandlers(): void {
+  ipcMain.handle('app:get-state', () => buildAppState());
+
+  ipcMain.handle('settings:update', (_event, patch: unknown) => {
+    const obj = (patch && typeof patch === 'object' ? patch : {}) as Partial<AppSettings>;
+    return store.updateSettings(obj);
+  });
+
+  ipcMain.handle('profile:create', (_event, input: unknown) => {
+    const payload = (input && typeof input === 'object' ? input : {}) as CreateProfileInput;
+    const summary = store.createProfile(payload);
+    activeProfileId = summary.id;
+    return { profile: summary, state: buildAppState() };
+  });
+
+  ipcMain.handle('profile:verify-pin', (_event, profileId: unknown, pin: unknown) => {
+    if (typeof profileId !== 'string' || typeof pin !== 'string') return false;
+    return store.verifyProfilePin(profileId, pin);
+  });
+
+  ipcMain.handle('profile:select', (_event, profileId: unknown, pin: unknown) => {
+    if (profileId === null) {
+      destroyWebView();
+      activeProfileId = null;
+      emitWebState();
+      return { ok: true, state: buildAppState() };
+    }
+    if (typeof profileId !== 'string') return { ok: false, error: 'invalid' };
+    const profile = store.getRawProfile(profileId);
+    if (!profile) return { ok: false, error: 'not-found' };
+    if (profile.pinHash && profile.pinSalt) {
+      const candidate = typeof pin === 'string' ? pin : '';
+      if (!store.verifyProfilePin(profileId, candidate)) {
+        return { ok: false, error: 'wrong-pin' };
+      }
+    }
+    if (activeProfileId !== profileId) {
+      destroyWebView();
+      activeProfileId = profileId;
+      emitWebState();
+    }
+    return { ok: true, state: buildAppState() };
+  });
+
+  ipcMain.handle('profile:delete', (_event, profileId: unknown) => {
+    if (typeof profileId !== 'string') return { ok: false };
+    const removed = store.deleteProfile(profileId);
+    if (removed && activeProfileId === profileId) {
+      destroyWebView();
+      activeProfileId = null;
+      emitWebState();
+    }
+    return { ok: removed, state: buildAppState() };
+  });
+
+  ipcMain.handle('profile:update-shortcuts', (_event, profileId: unknown, shortcuts: unknown) => {
+    if (typeof profileId !== 'string' || !Array.isArray(shortcuts)) return null;
+    const updated = store.updateShortcuts(profileId, shortcuts as ServiceShortcut[]);
+    return updated;
+  });
+
+  ipcMain.handle('web:open', (_event, rawUrl: unknown) => {
+    if (!activeProfileId) return { ok: false, error: 'no-profile' };
+    if (typeof rawUrl !== 'string') return { ok: false, error: 'invalid' };
+    const checked = validateServiceUrl(rawUrl);
+    if (!checked.ok || !checked.url) return { ok: false, error: checked.error ?? 'invalid' };
+
+    const profile = store.getRawProfile(activeProfileId);
+    if (profile?.isKids && !isHostAllowedForKids(checked.url, profile.allowedDomains)) {
+      emitBlockedKids(checked.url);
+      return { ok: false, error: 'kids-blocked' };
+    }
+
+    const view = ensureWebViewForProfile(activeProfileId);
+    webWarning = checked.isHttps ? null : 'http';
+    webVisible = true;
+    webBarVisible = true;
+    updateWebViewBounds();
+    view.webContents.loadURL(checked.url).catch(() => {});
+    emitWebState();
+    return { ok: true, isHttps: checked.isHttps };
+  });
+
+  ipcMain.handle('web:close', () => {
+    webVisible = false;
+    webBarVisible = true;
+    updateWebViewBounds();
+    emitWebState();
+    return { ok: true };
+  });
+
+  ipcMain.handle('web:nav', (_event, action: unknown, url?: unknown) => {
+    if (!webView || webView.webContents.isDestroyed()) return { ok: false };
+    const wc = webView.webContents;
+    if (action === 'back' && wc.navigationHistory.canGoBack()) {
+      wc.navigationHistory.goBack();
+      return { ok: true };
+    }
+    if (action === 'forward' && wc.navigationHistory.canGoForward()) {
+      wc.navigationHistory.goForward();
+      return { ok: true };
+    }
+    if (action === 'reload') {
+      wc.reload();
+      return { ok: true };
+    }
+    if (action === 'go' && typeof url === 'string' && activeProfileId) {
+      const checked = validateServiceUrl(url);
+      if (!checked.ok || !checked.url) return { ok: false, error: checked.error ?? 'invalid' };
+      const profile = store.getRawProfile(activeProfileId);
+      if (profile?.isKids && !isHostAllowedForKids(checked.url, profile.allowedDomains)) {
+        emitBlockedKids(checked.url);
+        return { ok: false, error: 'kids-blocked' };
+      }
+      webWarning = checked.isHttps ? null : 'http';
+      wc.loadURL(checked.url).catch(() => {});
+      emitWebState();
+      return { ok: true, isHttps: checked.isHttps };
+    }
+    return { ok: false };
+  });
+
+  ipcMain.handle('web:set-bar-visible', (_event, visible: unknown) => {
+    webBarVisible = Boolean(visible);
+    updateWebViewBounds();
+    emitWebState();
+    return webBarVisible;
+  });
+
+  ipcMain.handle('window:toggle-fullscreen', () => {
+    if (!mainWindow) return false;
+    const next = !mainWindow.isFullScreen();
+    mainWindow.setFullScreen(next);
+    emitWebState();
+    return next;
+  });
+}
+
+async function createMainWindow(): Promise<void> {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 960,
+    minHeight: 600,
+    backgroundColor: '#10131A',
+    title: 'TPP Genetta',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+
+  mainWindow.on('resize', updateWebViewBounds);
+  mainWindow.on('enter-full-screen', () => {
+    updateWebViewBounds();
+    emitWebState();
+  });
+  mainWindow.on('leave-full-screen', () => {
+    updateWebViewBounds();
+    emitWebState();
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
   registerIpcHandlers();
 
-  await mainWindow.loadFile(path.join(__dirname, '../diag/index.html'));
-
-  const initialUrl =
-    process.env.GENETTA_URL && isAllowedUrl(process.env.GENETTA_URL)
-      ? process.env.GENETTA_URL
-      : localServer.url;
-  await wc.loadURL(initialUrl).catch(() => {});
+  const devUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devUrl) {
+    await mainWindow.loadURL(devUrl);
+  } else {
+    await mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
+  }
 }
 
 app.whenReady().then(async () => {
+  store = new GenettaStore(app.getPath('userData'));
+  honestUserAgent = buildHonestUserAgent(session.defaultSession.getUserAgent());
   await initWidevine();
 
-  const defaultSession = session.defaultSession;
-  honestUserAgent = buildHonestUserAgent(defaultSession.getUserAgent());
+  const profiles = store.getProfileSummaries();
+  if (profiles.length === 1 && !profiles[0].hasPin) {
+    activeProfileId = profiles[0].id;
+  }
 
   if (process.env.GENETTA_SMOKE === '1') {
     const report = {
       smoke: true,
       versions: {
+        app: app.getVersion(),
         electron: process.versions.electron,
         chrome: process.versions.chrome,
         node: process.versions.node,
       },
-      rendererMode,
-      ozonePlatform,
-      mesaLoaderDriverOverride: process.env.MESA_LOADER_DRIVER_OVERRIDE ?? null,
-      vaapiDisabled: process.env.GENETTA_VAAPI === '0',
+      videoDecodeMode,
       userAgent: honestUserAgent,
       widevineStatus,
       gpuFeatureStatus: app.getGPUFeatureStatus(),
+      isSteamOS: isSteamOS(),
     };
     process.stdout.write(JSON.stringify(report, null, 2) + '\n');
     app.exit(0);
     return;
   }
 
-  await createAppWindow();
+  await createMainWindow();
 });
 
 app.on('window-all-closed', () => {
-  if (localServer) {
-    localServer.close().catch(() => {});
-  }
+  destroyWebView();
   app.quit();
 });
