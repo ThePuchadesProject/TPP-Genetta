@@ -4,6 +4,7 @@ export interface FilterPayload {
   brightness: number;
   contrast: number;
   saturation: number;
+  sharpness: number;
 }
 
 contextBridge.exposeInMainWorld('genettaDiag', {

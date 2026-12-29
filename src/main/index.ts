@@ -9,6 +9,7 @@ interface FilterState {
   brightness: number;
   contrast: number;
   saturation: number;
+  sharpness: number;
 }
 
 const TOP_BAR_HEIGHT = 84;
@@ -46,7 +47,9 @@ let webView: WebContentsView | null = null;
 let localServer: LocalTestServer | null = null;
 let drawerOpen = true;
 let filterCssKey: string | null = null;
-let currentFilters: FilterState = { brightness: 1, contrast: 1, saturation: 1 };
+let isApplyingFilters = false;
+let pendingFilters: FilterState | null = null;
+let currentFilters: FilterState = { brightness: 1, contrast: 1, saturation: 1, sharpness: 0 };
 let honestUserAgent = '';
 let widevineStatus: unknown = { state: 'unknown' };
 
@@ -97,6 +100,12 @@ function clampFilter(value: unknown): number {
   return Math.min(2.0, Math.max(0.2, num));
 }
 
+function clampSharpness(value: unknown): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.min(1.0, Math.max(0, num));
+}
+
 function updateWebViewBounds(): void {
   if (!mainWindow || !webView) return;
   const [width, height] = mainWindow.getContentSize();
@@ -109,9 +118,59 @@ function updateWebViewBounds(): void {
   });
 }
 
-async function applyFiltersToView(filters: FilterState): Promise<void> {
+async function syncSvgSharpenFilter(sharpness: number): Promise<void> {
   if (!webView || webView.webContents.isDestroyed()) return;
   const wc = webView.webContents;
+  if (wc.getURL().startsWith('chrome://')) return;
+
+  const k = Number((sharpness * 0.6).toFixed(4));
+  const center = Number((1 + 4 * k).toFixed(4));
+  const matrix = `0 ${-k} 0 ${-k} ${center} ${-k} 0 ${-k} 0`;
+
+  const script =
+    sharpness <= 0
+      ? `(() => { const el = document.getElementById('genetta-svg-filters'); if (el) el.remove(); })()`
+      : `(() => {
+          const ns = 'http://www.w3.org/2000/svg';
+          let svg = document.getElementById('genetta-svg-filters');
+          if (!svg) {
+            svg = document.createElementNS(ns, 'svg');
+            svg.setAttribute('id', 'genetta-svg-filters');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.style.cssText = 'position:fixed;width:0;height:0;pointer-events:none;opacity:0;';
+            const filter = document.createElementNS(ns, 'filter');
+            filter.setAttribute('id', 'genetta-sharpen');
+            filter.setAttribute('color-interpolation-filters', 'sRGB');
+            const conv = document.createElementNS(ns, 'feConvolveMatrix');
+            conv.setAttribute('order', '3');
+            conv.setAttribute('preserveAlpha', 'true');
+            conv.setAttribute('kernelMatrix', ${JSON.stringify(matrix)});
+            filter.appendChild(conv);
+            svg.appendChild(filter);
+            document.documentElement.appendChild(svg);
+          } else {
+            const conv = svg.querySelector('feConvolveMatrix');
+            if (conv) conv.setAttribute('kernelMatrix', ${JSON.stringify(matrix)});
+          }
+        })()`;
+
+  try {
+    await wc.executeJavaScript(script, true);
+  } catch {
+    // Ignore errors on restricted/transitioning pages
+  }
+}
+
+async function applyFiltersOnce(filters: FilterState): Promise<void> {
+  if (!webView || webView.webContents.isDestroyed()) return;
+  const wc = webView.webContents;
+  if (wc.getURL().startsWith('chrome://')) {
+    filterCssKey = null;
+    return;
+  }
+
+  await syncSvgSharpenFilter(filters.sharpness);
+
   if (filterCssKey) {
     try {
       await wc.removeInsertedCSS(filterCssKey);
@@ -120,15 +179,45 @@ async function applyFiltersToView(filters: FilterState): Promise<void> {
     }
     filterCssKey = null;
   }
+
   const isNeutral =
-    filters.brightness === 1 && filters.contrast === 1 && filters.saturation === 1;
+    filters.brightness === 1 &&
+    filters.contrast === 1 &&
+    filters.saturation === 1 &&
+    filters.sharpness === 0;
   if (isNeutral) return;
 
-  const css = `video { filter: brightness(${filters.brightness.toFixed(2)}) contrast(${filters.contrast.toFixed(2)}) saturate(${filters.saturation.toFixed(2)}) !important; }`;
+  const parts = [
+    `brightness(${filters.brightness.toFixed(2)})`,
+    `contrast(${filters.contrast.toFixed(2)})`,
+    `saturate(${filters.saturation.toFixed(2)})`,
+  ];
+  if (filters.sharpness > 0) {
+    parts.push('url(#genetta-sharpen)');
+  }
+  const css = `video { filter: ${parts.join(' ')} !important; }`;
   try {
     filterCssKey = await wc.insertCSS(css);
   } catch {
     filterCssKey = null;
+  }
+}
+
+async function applyFiltersToView(filters: FilterState): Promise<void> {
+  if (isApplyingFilters) {
+    pendingFilters = { ...filters };
+    return;
+  }
+  isApplyingFilters = true;
+  let next: FilterState | null = { ...filters };
+  try {
+    while (next) {
+      pendingFilters = null;
+      await applyFiltersOnce(next);
+      next = pendingFilters;
+    }
+  } finally {
+    isApplyingFilters = false;
   }
 }
 
@@ -263,6 +352,7 @@ function registerIpcHandlers(): void {
       brightness: clampFilter(obj.brightness),
       contrast: clampFilter(obj.contrast),
       saturation: clampFilter(obj.saturation),
+      sharpness: clampSharpness(obj.sharpness),
     };
     await applyFiltersToView(currentFilters);
     return currentFilters;
@@ -360,6 +450,9 @@ async function createAppWindow(): Promise<void> {
   wc.on('did-navigate', (_e, url) => {
     filterCssKey = null;
     emitUrl(url);
+    applyFiltersToView(currentFilters).catch(() => {});
+  });
+  wc.on('dom-ready', () => {
     applyFiltersToView(currentFilters).catch(() => {});
   });
   wc.on('did-navigate-in-page', (_e, url) => {

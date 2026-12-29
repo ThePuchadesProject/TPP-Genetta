@@ -7,7 +7,7 @@ interface DiagEnv {
   gpuFeatureStatus: Record<string, string>;
   localTestUrl: string | null;
   currentUrl: string;
-  filters: { brightness: number; contrast: number; saturation: number };
+  filters: { brightness: number; contrast: number; saturation: number; sharpness: number };
   drawerOpen: boolean;
 }
 
@@ -34,7 +34,12 @@ interface GenettaDiagApi {
   navAction: (action: 'back' | 'forward' | 'reload') => Promise<{ ok: boolean }>;
   getEnv: () => Promise<DiagEnv>;
   getStats: () => Promise<DiagStats>;
-  setFilters: (f: { brightness: number; contrast: number; saturation: number }) => Promise<void>;
+  setFilters: (f: {
+    brightness: number;
+    contrast: number;
+    saturation: number;
+    sharpness: number;
+  }) => Promise<void>;
   setDrawer: (open: boolean) => Promise<boolean>;
   exportLog: () => Promise<{ ok: boolean; path?: string }>;
   onUrlChanged: (cb: (url: string) => void) => () => void;
@@ -66,10 +71,12 @@ async function sendFilters(): Promise<void> {
   const b = Number(el<HTMLInputElement>('f-brightness').value);
   const c = Number(el<HTMLInputElement>('f-contrast').value);
   const s = Number(el<HTMLInputElement>('f-saturation').value);
+  const sh = Number(el<HTMLInputElement>('f-sharpness').value);
   el('v-brightness').textContent = b.toFixed(2);
   el('v-contrast').textContent = c.toFixed(2);
   el('v-saturation').textContent = s.toFixed(2);
-  await api.setFilters({ brightness: b, contrast: c, saturation: s });
+  el('v-sharpness').textContent = sh.toFixed(2);
+  await api.setFilters({ brightness: b, contrast: c, saturation: s, sharpness: sh });
 }
 
 function summarizeWidevine(status: DiagEnv['widevineStatus']): string {
@@ -138,7 +145,7 @@ async function init(): Promise<void> {
     });
   });
 
-  ['f-brightness', 'f-contrast', 'f-saturation'].forEach((id) => {
+  ['f-brightness', 'f-contrast', 'f-saturation', 'f-sharpness'].forEach((id) => {
     el<HTMLInputElement>(id).addEventListener('input', () => {
       sendFilters().catch(() => {});
     });
@@ -148,6 +155,7 @@ async function init(): Promise<void> {
     el<HTMLInputElement>('f-brightness').value = '1';
     el<HTMLInputElement>('f-contrast').value = '1';
     el<HTMLInputElement>('f-saturation').value = '1';
+    el<HTMLInputElement>('f-sharpness').value = '0';
     sendFilters().catch(() => {});
   });
 
