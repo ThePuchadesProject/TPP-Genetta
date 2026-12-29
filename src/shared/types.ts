@@ -64,6 +64,7 @@ export interface ProfileSummary {
 
 export interface AppSettings {
   locale: LocaleCode;
+  initialLanguageChosen: boolean;
   uiScale: UiScale;
   animationsEnabled: boolean;
   videoDecodeMode: VideoDecodeMode;
@@ -90,14 +91,22 @@ export interface AppStatePayload {
   isSteamOS: boolean;
 }
 
-export interface WebStatePayload {
-  visible: boolean;
-  url: string;
+export interface WebTabInfo {
+  id: string;
+  shortcutId?: string;
   title: string;
+  url: string;
   isHttps: boolean;
   isLoading: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
+}
+
+export interface WebStatePayload {
+  visible: boolean;
+  tabs: WebTabInfo[];
+  activeTabId: string | null;
+  maxTabs: number;
   barVisible: boolean;
   isFullscreen: boolean;
   warning: 'http' | null;

@@ -245,7 +245,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
   {
     id: 'apunt',
     name: 'À Punt',
-    url: 'https://www.apuntmedia.es',
+    url: 'https://www.apuntmedia.es/alacarta/',
     category: 'movies',
     accentColor: '#8B9A2B',
     regions: ['es'],

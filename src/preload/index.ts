@@ -3,6 +3,7 @@ import type {
   AppSettings,
   BlockedKidsPayload,
   CreateProfileInput,
+  LocaleCode,
   ServiceShortcut,
   WebStatePayload,
 } from '../shared/types.js';
@@ -15,10 +16,16 @@ contextBridge.exposeInMainWorld('genetta', {
     ipcRenderer.invoke('profile:verify-pin', profileId, pin),
   selectProfile: (profileId: string | null, pin?: string) =>
     ipcRenderer.invoke('profile:select', profileId, pin),
-  deleteProfile: (profileId: string) => ipcRenderer.invoke('profile:delete', profileId),
+  deleteProfile: (profileId: string, pin?: string) =>
+    ipcRenderer.invoke('profile:delete', profileId, pin),
+  updateProfileLocale: (profileId: string, locale: LocaleCode) =>
+    ipcRenderer.invoke('profile:update-locale', profileId, locale),
   updateShortcuts: (profileId: string, shortcuts: ServiceShortcut[]) =>
     ipcRenderer.invoke('profile:update-shortcuts', profileId, shortcuts),
-  openWeb: (url: string) => ipcRenderer.invoke('web:open', url),
+  openWeb: (url: string, shortcutId?: string) =>
+    ipcRenderer.invoke('web:open', url, shortcutId),
+  switchTab: (tabId: string) => ipcRenderer.invoke('web:switch-tab', tabId),
+  closeTab: (tabId: string) => ipcRenderer.invoke('web:close-tab', tabId),
   closeWeb: () => ipcRenderer.invoke('web:close'),
   navWeb: (action: 'back' | 'forward' | 'reload' | 'go', url?: string) =>
     ipcRenderer.invoke('web:nav', action, url),

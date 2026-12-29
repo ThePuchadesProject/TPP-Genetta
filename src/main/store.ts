@@ -36,6 +36,7 @@ interface StoreFile {
 
 const DEFAULT_SETTINGS: AppSettings = {
   locale: 'es',
+  initialLanguageChosen: false,
   uiScale: 'deck',
   animationsEnabled: true,
   videoDecodeMode: 'hardware',
@@ -96,11 +97,16 @@ export class GenettaStore {
     try {
       const raw = fs.readFileSync(this.filePath, 'utf-8');
       const parsed = JSON.parse(raw) as Partial<StoreFile>;
+      const profiles = Array.isArray(parsed.profiles) ? parsed.profiles : [];
       const settings: AppSettings = {
         locale:
           parsed.settings && VALID_LOCALES.has(parsed.settings.locale)
             ? parsed.settings.locale
             : DEFAULT_SETTINGS.locale,
+        initialLanguageChosen:
+          typeof parsed.settings?.initialLanguageChosen === 'boolean'
+            ? parsed.settings.initialLanguageChosen
+            : profiles.length > 0,
         uiScale:
           parsed.settings && VALID_SCALES.has(parsed.settings.uiScale)
             ? parsed.settings.uiScale
@@ -114,7 +120,6 @@ export class GenettaStore {
             ? parsed.settings.videoDecodeMode
             : DEFAULT_SETTINGS.videoDecodeMode,
       };
-      const profiles = Array.isArray(parsed.profiles) ? parsed.profiles : [];
       return { version: 1, settings, profiles };
     } catch {
       return { version: 1, settings: { ...DEFAULT_SETTINGS }, profiles: [] };
@@ -135,6 +140,9 @@ export class GenettaStore {
   updateSettings(patch: Partial<AppSettings>): AppSettings {
     if (patch.locale && VALID_LOCALES.has(patch.locale)) {
       this.data.settings.locale = patch.locale;
+    }
+    if (typeof patch.initialLanguageChosen === 'boolean') {
+      this.data.settings.initialLanguageChosen = patch.initialLanguageChosen;
     }
     if (patch.uiScale && VALID_SCALES.has(patch.uiScale)) {
       this.data.settings.uiScale = patch.uiScale;
@@ -217,6 +225,14 @@ export class GenettaStore {
     this.data.profiles.splice(idx, 1);
     this.save();
     return true;
+  }
+
+  updateProfileLocale(profileId: string, locale: LocaleCode): ProfileSummary | null {
+    const profile = this.getRawProfile(profileId);
+    if (!profile || !VALID_LOCALES.has(locale)) return null;
+    profile.locale = locale;
+    this.save();
+    return toProfileSummary(profile);
   }
 
   updateShortcuts(profileId: string, shortcuts: ServiceShortcut[]): ProfileSummary | null {

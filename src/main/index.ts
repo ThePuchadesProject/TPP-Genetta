@@ -6,21 +6,34 @@ import {
   ipcMain,
   session,
 } from 'electron';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import type {
   AppSettings,
   AppStatePayload,
   CreateProfileInput,
+  LocaleCode,
   ServiceShortcut,
   WebStatePayload,
+  WebTabInfo,
   WidevineStatusInfo,
 } from '../shared/types.js';
-import { isHostAllowedForKids, extractDomain, validateServiceUrl } from './security.js';
+import { extractDomain, isHostAllowedForKids, validateServiceUrl } from './security.js';
 import { GenettaStore, readVideoDecodeModeSync } from './store.js';
 
 const WEB_BAR_HEIGHT = 56;
+const WEB_REVEAL_STRIP_HEIGHT = 24;
+const MAX_TABS = 4;
 const STEAM_ADD_BIN = '/usr/bin/steamos-add-to-steam';
+
+interface ManagedTab {
+  id: string;
+  shortcutId?: string;
+  fallbackTitle: string;
+  view: WebContentsView;
+  warning: 'http' | null;
+}
 
 const videoDecodeMode = readVideoDecodeModeSync(app.getPath('userData'));
 if (videoDecodeMode === 'software') {
@@ -37,12 +50,12 @@ if (videoDecodeMode === 'software') {
 
 let store: GenettaStore;
 let mainWindow: BrowserWindow | null = null;
-let webView: WebContentsView | null = null;
-let webViewProfileId: string | null = null;
+const tabs = new Map<string, ManagedTab>();
+let tabOrder: string[] = [];
+let activeTabId: string | null = null;
 let activeProfileId: string | null = null;
 let webVisible = false;
 let webBarVisible = true;
-let webWarning: 'http' | null = null;
 let honestUserAgent = '';
 let widevineStatus: WidevineStatusInfo = { state: 'unknown' };
 
@@ -54,7 +67,9 @@ function buildHonestUserAgent(defaultUA: string): string {
     .trim();
 }
 
-function summarizeWidevine(raw: Record<string, { status?: string; version?: string }>): WidevineStatusInfo {
+function summarizeWidevine(
+  raw: Record<string, { status?: string; version?: string }>,
+): WidevineStatusInfo {
   const keys = Object.keys(raw);
   if (keys.length === 0) return { state: 'ready' };
   const first = raw[keys[0]];
@@ -99,34 +114,53 @@ function buildAppState(): AppStatePayload {
   };
 }
 
-function getWebState(): WebStatePayload {
-  if (!webView || webView.webContents.isDestroyed()) {
+function getTabInfo(tab: ManagedTab): WebTabInfo {
+  const wc = tab.view.webContents;
+  if (wc.isDestroyed()) {
     return {
-      visible: false,
+      id: tab.id,
+      shortcutId: tab.shortcutId,
+      title: tab.fallbackTitle,
       url: '',
-      title: '',
       isHttps: true,
       isLoading: false,
       canGoBack: false,
       canGoForward: false,
-      barVisible: webBarVisible,
-      isFullscreen: mainWindow ? mainWindow.isFullScreen() : false,
-      warning: null,
     };
   }
-  const wc = webView.webContents;
   const url = wc.getURL();
+  const title = wc.getTitle() || tab.fallbackTitle || extractDomain(url) || url;
   return {
-    visible: webVisible,
+    id: tab.id,
+    shortcutId: tab.shortcutId,
+    title,
     url,
-    title: wc.getTitle(),
     isHttps: url.startsWith('https://') || url === '',
     isLoading: wc.isLoading(),
     canGoBack: wc.navigationHistory.canGoBack(),
     canGoForward: wc.navigationHistory.canGoForward(),
+  };
+}
+
+function getWebState(): WebStatePayload {
+  const tabInfos: WebTabInfo[] = [];
+  for (const id of tabOrder) {
+    const tab = tabs.get(id);
+    if (tab) tabInfos.push(getTabInfo(tab));
+  }
+  const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
+  const activeUrl =
+    activeTab && !activeTab.view.webContents.isDestroyed()
+      ? activeTab.view.webContents.getURL()
+      : '';
+  return {
+    visible: webVisible && Boolean(activeTab),
+    tabs: tabInfos,
+    activeTabId,
+    maxTabs: MAX_TABS,
     barVisible: webBarVisible,
     isFullscreen: mainWindow ? mainWindow.isFullScreen() : false,
-    warning: url.startsWith('http://') ? 'http' : webWarning,
+    warning: activeUrl.startsWith('http://') ? 'http' : activeTab?.warning ?? null,
   };
 }
 
@@ -146,45 +180,116 @@ function emitBlockedKids(url: string): void {
 }
 
 function updateWebViewBounds(): void {
-  if (!mainWindow || !webView || webView.webContents.isDestroyed()) return;
-  if (!webVisible) {
-    webView.setBounds({ x: 0, y: 0, width: 0, height: 0 });
-    return;
-  }
+  if (!mainWindow) return;
   const [width, height] = mainWindow.getContentSize();
-  const topOffset = webBarVisible ? WEB_BAR_HEIGHT : 0;
-  webView.setBounds({
-    x: 0,
-    y: topOffset,
-    width: Math.max(0, width),
-    height: Math.max(0, height - topOffset),
-  });
+  const isFs = mainWindow.isFullScreen();
+  const topOffset = isFs
+    ? webBarVisible
+      ? WEB_BAR_HEIGHT
+      : 0
+    : webBarVisible
+      ? WEB_BAR_HEIGHT
+      : WEB_REVEAL_STRIP_HEIGHT;
+
+  for (const [id, tab] of tabs.entries()) {
+    if (tab.view.webContents.isDestroyed()) continue;
+    if (webVisible && id === activeTabId) {
+      tab.view.setBounds({
+        x: 0,
+        y: topOffset,
+        width: Math.max(0, width),
+        height: Math.max(0, height - topOffset),
+      });
+    } else {
+      tab.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+    }
+  }
 }
 
-function destroyWebView(): void {
-  if (mainWindow && webView) {
+function destroyTab(tabId: string): void {
+  const tab = tabs.get(tabId);
+  if (!tab) return;
+  if (mainWindow) {
     try {
-      mainWindow.contentView.removeChildView(webView);
+      mainWindow.contentView.removeChildView(tab.view);
     } catch {
       // Already detached
     }
   }
-  if (webView && !webView.webContents.isDestroyed()) {
-    webView.webContents.close();
+  if (!tab.view.webContents.isDestroyed()) {
+    tab.view.webContents.close();
   }
-  webView = null;
-  webViewProfileId = null;
-  webVisible = false;
-  webWarning = null;
+  tabs.delete(tabId);
+  tabOrder = tabOrder.filter((id) => id !== tabId);
+  if (activeTabId === tabId) {
+    activeTabId = tabOrder.length > 0 ? tabOrder[tabOrder.length - 1] : null;
+  }
+  if (tabOrder.length === 0) {
+    webVisible = false;
+    webBarVisible = true;
+  }
 }
 
-function ensureWebViewForProfile(profileId: string): WebContentsView {
-  if (webView && !webView.webContents.isDestroyed() && webViewProfileId === profileId) {
-    return webView;
+function destroyAllTabs(): void {
+  for (const id of [...tabOrder]) {
+    destroyTab(id);
+  }
+  activeTabId = null;
+  webVisible = false;
+  webBarVisible = true;
+}
+
+function setFullscreenMode(next: boolean): void {
+  if (!mainWindow) return;
+  mainWindow.setFullScreen(next);
+  webBarVisible = !next;
+  updateWebViewBounds();
+  emitWebState();
+}
+
+function handleGlobalShortcutInput(
+  event: Electron.Event,
+  input: Electron.Input,
+): void {
+  if (input.type !== 'keyDown') return;
+
+  if (input.key === 'F11') {
+    if (!mainWindow) return;
+    event.preventDefault();
+    setFullscreenMode(!mainWindow.isFullScreen());
+    return;
   }
 
-  destroyWebView();
+  if (input.key === 'Escape') {
+    if (mainWindow?.isFullScreen()) {
+      event.preventDefault();
+      setFullscreenMode(false);
+      return;
+    }
+    if (webVisible && !webBarVisible) {
+      event.preventDefault();
+      webBarVisible = true;
+      updateWebViewBounds();
+      emitWebState();
+    }
+  }
+}
 
+function normalizeUrlForMatch(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    return `${u.origin}${u.pathname}`.replace(/\/+$/, '');
+  } catch {
+    return rawUrl;
+  }
+}
+
+function createTabForProfile(
+  profileId: string,
+  url: string,
+  isHttps: boolean,
+  shortcutId?: string,
+): ManagedTab {
   const partition = `persist:profile-${profileId}`;
   const contentSession = session.fromPartition(partition);
   const ua = buildHonestUserAgent(contentSession.getUserAgent());
@@ -207,12 +312,26 @@ function ensureWebViewForProfile(profileId: string): WebContentsView {
     },
   });
 
+  const tabId = crypto.randomUUID();
+  const profile = store.getRawProfile(profileId);
+  const shortcutName = shortcutId
+    ? profile?.shortcuts.find((s) => s.id === shortcutId)?.name
+    : undefined;
+
+  const tab: ManagedTab = {
+    id: tabId,
+    shortcutId,
+    fallbackTitle: shortcutName ?? extractDomain(url) ?? url,
+    view,
+    warning: isHttps ? null : 'http',
+  };
+
   const wc = view.webContents;
 
   const checkAllowed = (targetUrl: string): boolean => {
-    const profile = store.getRawProfile(profileId);
-    if (!profile || !profile.isKids) return true;
-    return isHostAllowedForKids(targetUrl, profile.allowedDomains);
+    const currentProfile = store.getRawProfile(profileId);
+    if (!currentProfile || !currentProfile.isKids) return true;
+    return isHostAllowedForKids(targetUrl, currentProfile.allowedDomains);
   };
 
   wc.on('will-navigate', (event, targetUrl) => {
@@ -226,13 +345,13 @@ function ensureWebViewForProfile(profileId: string): WebContentsView {
     event.preventDefault();
   });
 
-  wc.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://') || url.startsWith('http://')) {
-      if (!checkAllowed(url)) {
-        emitBlockedKids(url);
+  wc.setWindowOpenHandler(({ url: targetUrl }) => {
+    if (targetUrl.startsWith('https://') || targetUrl.startsWith('http://')) {
+      if (!checkAllowed(targetUrl)) {
+        emitBlockedKids(targetUrl);
         return { action: 'deny' };
       }
-      wc.loadURL(url).catch(() => {});
+      wc.loadURL(targetUrl).catch(() => {});
     }
     return { action: 'deny' };
   });
@@ -248,24 +367,18 @@ function ensureWebViewForProfile(profileId: string): WebContentsView {
     emitWebState();
   });
   wc.on('leave-html-full-screen', () => {
-    webBarVisible = true;
+    webBarVisible = !mainWindow?.isFullScreen();
     updateWebViewBounds();
     emitWebState();
   });
-  wc.on('before-input-event', (_event, input) => {
-    if (input.type === 'keyDown' && input.key === 'Escape' && webVisible && !webBarVisible) {
-      webBarVisible = true;
-      updateWebViewBounds();
-      emitWebState();
-    }
-  });
+  wc.on('before-input-event', handleGlobalShortcutInput);
 
   if (mainWindow) {
     mainWindow.contentView.addChildView(view);
   }
-  webView = view;
-  webViewProfileId = profileId;
-  return view;
+  tabs.set(tabId, tab);
+  tabOrder.push(tabId);
+  return tab;
 }
 
 function registerIpcHandlers(): void {
@@ -279,7 +392,9 @@ function registerIpcHandlers(): void {
   ipcMain.handle('profile:create', (_event, input: unknown) => {
     const payload = (input && typeof input === 'object' ? input : {}) as CreateProfileInput;
     const summary = store.createProfile(payload);
+    destroyAllTabs();
     activeProfileId = summary.id;
+    emitWebState();
     return { profile: summary, state: buildAppState() };
   });
 
@@ -290,7 +405,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('profile:select', (_event, profileId: unknown, pin: unknown) => {
     if (profileId === null) {
-      destroyWebView();
+      destroyAllTabs();
       activeProfileId = null;
       emitWebState();
       return { ok: true, state: buildAppState() };
@@ -305,31 +420,46 @@ function registerIpcHandlers(): void {
       }
     }
     if (activeProfileId !== profileId) {
-      destroyWebView();
+      destroyAllTabs();
       activeProfileId = profileId;
       emitWebState();
     }
     return { ok: true, state: buildAppState() };
   });
 
-  ipcMain.handle('profile:delete', (_event, profileId: unknown) => {
-    if (typeof profileId !== 'string') return { ok: false };
+  ipcMain.handle('profile:delete', (_event, profileId: unknown, pin?: unknown) => {
+    if (typeof profileId !== 'string') return { ok: false, error: 'invalid' };
+    const profile = store.getRawProfile(profileId);
+    if (!profile) return { ok: false, error: 'not-found' };
+
+    const isUnlockedActive = activeProfileId === profileId;
+    if (!isUnlockedActive && profile.pinHash && profile.pinSalt) {
+      const candidate = typeof pin === 'string' ? pin : '';
+      if (!store.verifyProfilePin(profileId, candidate)) {
+        return { ok: false, error: 'wrong-pin' };
+      }
+    }
+
     const removed = store.deleteProfile(profileId);
     if (removed && activeProfileId === profileId) {
-      destroyWebView();
+      destroyAllTabs();
       activeProfileId = null;
       emitWebState();
     }
     return { ok: removed, state: buildAppState() };
   });
 
-  ipcMain.handle('profile:update-shortcuts', (_event, profileId: unknown, shortcuts: unknown) => {
-    if (typeof profileId !== 'string' || !Array.isArray(shortcuts)) return null;
-    const updated = store.updateShortcuts(profileId, shortcuts as ServiceShortcut[]);
-    return updated;
+  ipcMain.handle('profile:update-locale', (_event, profileId: unknown, locale: unknown) => {
+    if (typeof profileId !== 'string' || typeof locale !== 'string') return null;
+    return store.updateProfileLocale(profileId, locale as LocaleCode);
   });
 
-  ipcMain.handle('web:open', (_event, rawUrl: unknown) => {
+  ipcMain.handle('profile:update-shortcuts', (_event, profileId: unknown, shortcuts: unknown) => {
+    if (typeof profileId !== 'string' || !Array.isArray(shortcuts)) return null;
+    return store.updateShortcuts(profileId, shortcuts as ServiceShortcut[]);
+  });
+
+  ipcMain.handle('web:open', (_event, rawUrl: unknown, shortcutId?: unknown) => {
     if (!activeProfileId) return { ok: false, error: 'no-profile' };
     if (typeof rawUrl !== 'string') return { ok: false, error: 'invalid' };
     const checked = validateServiceUrl(rawUrl);
@@ -341,14 +471,53 @@ function registerIpcHandlers(): void {
       return { ok: false, error: 'kids-blocked' };
     }
 
-    const view = ensureWebViewForProfile(activeProfileId);
-    webWarning = checked.isHttps ? null : 'http';
+    const sId = typeof shortcutId === 'string' ? shortcutId : undefined;
+    const normTarget = normalizeUrlForMatch(checked.url);
+
+    // Reuse existing tab if matching shortcutId or origin+path.
+    for (const id of tabOrder) {
+      const tab = tabs.get(id);
+      if (!tab || tab.view.webContents.isDestroyed()) continue;
+      if ((sId && tab.shortcutId === sId) || normalizeUrlForMatch(tab.view.webContents.getURL()) === normTarget) {
+        activeTabId = tab.id;
+        webVisible = true;
+        webBarVisible = true;
+        updateWebViewBounds();
+        emitWebState();
+        return { ok: true, isHttps: checked.isHttps };
+      }
+    }
+
+    if (tabs.size >= MAX_TABS) {
+      return { ok: false, error: 'max-tabs' };
+    }
+
+    const tab = createTabForProfile(activeProfileId, checked.url, Boolean(checked.isHttps), sId);
+    activeTabId = tab.id;
     webVisible = true;
     webBarVisible = true;
     updateWebViewBounds();
-    view.webContents.loadURL(checked.url).catch(() => {});
+    tab.view.webContents.loadURL(checked.url).catch(() => {});
     emitWebState();
     return { ok: true, isHttps: checked.isHttps };
+  });
+
+  ipcMain.handle('web:switch-tab', (_event, tabId: unknown) => {
+    if (typeof tabId !== 'string' || !tabs.has(tabId)) return { ok: false };
+    activeTabId = tabId;
+    webVisible = true;
+    webBarVisible = true;
+    updateWebViewBounds();
+    emitWebState();
+    return { ok: true };
+  });
+
+  ipcMain.handle('web:close-tab', (_event, tabId: unknown) => {
+    if (typeof tabId !== 'string' || !tabs.has(tabId)) return { ok: false };
+    destroyTab(tabId);
+    updateWebViewBounds();
+    emitWebState();
+    return { ok: true };
   });
 
   ipcMain.handle('web:close', () => {
@@ -360,8 +529,9 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle('web:nav', (_event, action: unknown, url?: unknown) => {
-    if (!webView || webView.webContents.isDestroyed()) return { ok: false };
-    const wc = webView.webContents;
+    const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
+    if (!activeTab || activeTab.view.webContents.isDestroyed()) return { ok: false };
+    const wc = activeTab.view.webContents;
     if (action === 'back' && wc.navigationHistory.canGoBack()) {
       wc.navigationHistory.goBack();
       return { ok: true };
@@ -382,7 +552,7 @@ function registerIpcHandlers(): void {
         emitBlockedKids(checked.url);
         return { ok: false, error: 'kids-blocked' };
       }
-      webWarning = checked.isHttps ? null : 'http';
+      activeTab.warning = checked.isHttps ? null : 'http';
       wc.loadURL(checked.url).catch(() => {});
       emitWebState();
       return { ok: true, isHttps: checked.isHttps };
@@ -400,8 +570,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('window:toggle-fullscreen', () => {
     if (!mainWindow) return false;
     const next = !mainWindow.isFullScreen();
-    mainWindow.setFullScreen(next);
-    emitWebState();
+    setFullscreenMode(next);
     return next;
   });
 }
@@ -425,14 +594,16 @@ async function createMainWindow(): Promise<void> {
 
   mainWindow.on('resize', updateWebViewBounds);
   mainWindow.on('enter-full-screen', () => {
+    webBarVisible = false;
     updateWebViewBounds();
     emitWebState();
   });
   mainWindow.on('leave-full-screen', () => {
+    webBarVisible = true;
     updateWebViewBounds();
     emitWebState();
   });
-
+  mainWindow.webContents.on('before-input-event', handleGlobalShortcutInput);
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   registerIpcHandlers();
@@ -479,6 +650,6 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
-  destroyWebView();
+  destroyAllTabs();
   app.quit();
 });
