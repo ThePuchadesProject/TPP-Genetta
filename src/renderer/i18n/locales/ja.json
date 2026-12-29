@@ -55,6 +55,7 @@
   "tabs.openTabs": "開いているタブ ({count}/{max})",
   "tabs.maxReached": "タブは最大 {max} 件までです。他のタブを閉じてください。",
   "tabs.closeTab": "タブを閉じる",
+  "tabs.newTab": "このサイトの新しいタブ",
   "web.revealBar": "バーを表示 (Esc)",
   "web.fullscreenHint": "Esc または F11 で全画面を終了します",
   "settings.appLanguage": "アプリのメイン言語",

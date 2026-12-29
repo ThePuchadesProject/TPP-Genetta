@@ -80,7 +80,9 @@ export interface GenettaApi {
     url: string,
     shortcutId?: string,
     resumeAtSec?: number,
+    forceNewTab?: boolean,
   ) => Promise<{ ok: boolean; isHttps?: boolean; error?: string }>;
+  duplicateSiteTab: () => Promise<{ ok: boolean; error?: string }>;
   switchTab: (tabId: string) => Promise<{ ok: boolean }>;
   closeTab: (tabId: string) => Promise<{ ok: boolean }>;
   controlTabMedia: (

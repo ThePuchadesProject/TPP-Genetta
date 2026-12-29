@@ -55,6 +55,7 @@
   "tabs.openTabs": "Open tabs ({count}/{max})",
   "tabs.maxReached": "Maximum {max} tabs open. Close one to open another.",
   "tabs.closeTab": "Close tab",
+  "tabs.newTab": "New tab of this site",
   "web.revealBar": "Show bar (Esc)",
   "web.fullscreenHint": "Press Esc or F11 to exit fullscreen",
   "settings.appLanguage": "Main app language",

@@ -55,6 +55,7 @@
   "tabs.openTabs": "Schede aperte ({count}/{max})",
   "tabs.maxReached": "Massimo {max} schede aperte. Chiudine una per aprirne un'altra.",
   "tabs.closeTab": "Chiudi scheda",
+  "tabs.newTab": "Nuova scheda di questo sito",
   "web.revealBar": "Mostra barra (Esc)",
   "web.fullscreenHint": "Premi Esc o F11 per uscire dallo schermo intero",
   "settings.appLanguage": "Lingua principale dell'app",

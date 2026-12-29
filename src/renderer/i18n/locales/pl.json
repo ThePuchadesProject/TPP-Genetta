@@ -55,6 +55,7 @@
   "tabs.openTabs": "Otwarte karty ({count}/{max})",
   "tabs.maxReached": "Maksymalnie {max} otwarte karty. Zamknij jedną, aby otworzyć nową.",
   "tabs.closeTab": "Zamknij kartę",
+  "tabs.newTab": "Nowa karta tej witryny",
   "web.revealBar": "Pokaż pasek (Esc)",
   "web.fullscreenHint": "Naciśnij Esc lub F11, aby wyjść z pełnego ekranu",
   "settings.appLanguage": "Główny język aplikacji",

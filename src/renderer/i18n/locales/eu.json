@@ -55,6 +55,7 @@
   "tabs.openTabs": "Irekitako fitxak ({count}/{max})",
   "tabs.maxReached": "Gehienez {max} fitxa irekita. Itxi bat beste bat irekitzeko.",
   "tabs.closeTab": "Itxi fitxa",
+  "tabs.newTab": "Webgune honen fitxa berria",
   "web.revealBar": "Erakutsi barra (Esc)",
   "web.fullscreenHint": "Sakatu Esc edo F11 pantaila osotik irteteko",
   "settings.appLanguage": "Aplikazioaren hizkuntza nagusia",

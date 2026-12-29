@@ -55,6 +55,7 @@
   "tabs.openTabs": "Offene Tabs ({count}/{max})",
   "tabs.maxReached": "Maximal {max} Tabs offen. Schließe einen, um einen weiteren zu öffnen.",
   "tabs.closeTab": "Tab schließen",
+  "tabs.newTab": "Neuer Tab dieser Website",
   "web.revealBar": "Leiste anzeigen (Esc)",
   "web.fullscreenHint": "Drücke Esc oder F11, um das Vollbild zu beenden",
   "settings.appLanguage": "Hauptsprache der App",

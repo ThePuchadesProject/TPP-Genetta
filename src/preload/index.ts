@@ -46,8 +46,9 @@ contextBridge.exposeInMainWorld('genetta', {
     ipcRenderer.invoke('profile:update-locale', profileId, locale),
   updateShortcuts: (profileId: string, shortcuts: ServiceShortcut[]) =>
     ipcRenderer.invoke('profile:update-shortcuts', profileId, shortcuts),
-  openWeb: (url: string, shortcutId?: string, resumeAtSec?: number) =>
-    ipcRenderer.invoke('web:open', url, shortcutId, resumeAtSec),
+  openWeb: (url: string, shortcutId?: string, resumeAtSec?: number, forceNewTab?: boolean) =>
+    ipcRenderer.invoke('web:open', url, shortcutId, resumeAtSec, forceNewTab),
+  duplicateSiteTab: () => ipcRenderer.invoke('web:duplicate-site-tab'),
   switchTab: (tabId: string) => ipcRenderer.invoke('web:switch-tab', tabId),
   closeTab: (tabId: string) => ipcRenderer.invoke('web:close-tab', tabId),
   controlTabMedia: (tabId: string, action: 'toggle-play' | 'toggle-mute') =>

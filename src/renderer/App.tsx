@@ -568,6 +568,13 @@ export function App() {
           onCloseTab={(tabId) => {
             void window.genetta.closeTab(tabId);
           }}
+          onNewTab={() => {
+            void window.genetta.duplicateSiteTab().then((res) => {
+              if (!res.ok && res.error === 'max-tabs') {
+                showToast(t('tabs.maxReached', { max: webState.maxTabs }));
+              }
+            });
+          }}
           onTogglePanel={() => {
             void window.genetta.setMediaPanelOpen(!webState.panelOpen);
           }}

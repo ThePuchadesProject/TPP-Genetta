@@ -1635,10 +1635,30 @@ function createTabForProfile(
     event.preventDefault();
   });
 
-  wc.setWindowOpenHandler(({ url: targetUrl }) => {
+  wc.setWindowOpenHandler(({ url: targetUrl, disposition }) => {
     if (targetUrl.startsWith('https://') || targetUrl.startsWith('http://')) {
       if (!checkAllowed(targetUrl)) {
         emitBlockedKids(targetUrl);
+        return { action: 'deny' };
+      }
+      if (
+        tabs.size < MAX_TABS &&
+        (disposition === 'background-tab' ||
+          disposition === 'foreground-tab' ||
+          disposition === 'new-window')
+      ) {
+        const newTab = createTabForProfile(
+          isInc ? null : profileId,
+          targetUrl,
+          targetUrl.startsWith('https://'),
+          tab.shortcutId,
+        );
+        if (disposition !== 'background-tab') {
+          activeTabId = newTab.id;
+        }
+        updateWebViewBounds();
+        newTab.view.webContents.loadURL(targetUrl).catch(() => {});
+        emitWebState();
         return { action: 'deny' };
       }
       wc.loadURL(targetUrl).catch(() => {});
@@ -2054,7 +2074,13 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     'web:open',
-    (event, rawUrl: unknown, shortcutId?: unknown, resumeAtSec?: unknown) => {
+    (
+      event,
+      rawUrl: unknown,
+      shortcutId?: unknown,
+      resumeAtSec?: unknown,
+      forceNewTab?: unknown,
+    ) => {
       assertTrustedIpcSender(event);
       if (!incognitoActive && !activeProfileId) return { ok: false, error: 'no-profile' };
       if (typeof rawUrl !== 'string') return { ok: false, error: 'invalid' };
@@ -2080,26 +2106,29 @@ function registerIpcHandlers(): void {
           : undefined;
       const launchUrl = buildResumeUrl(checked.url, resumePos);
       const normTarget = normalizeUrlForMatch(checked.url);
+      const wantForceNew = Boolean(forceNewTab);
 
-      // Reuse existing tab if matching shortcutId or origin+path+query.
-      for (const id of tabOrder) {
-        const tab = tabs.get(id);
-        const wc = getLiveWebContents(tab);
-        if (!tab || !wc) continue;
-        if (
-          (sId && tab.shortcutId === sId) ||
-          normalizeUrlForMatch(wc.getURL()) === normTarget
-        ) {
-          activeTabId = tab.id;
-          webVisible = true;
-          webBarVisible = true;
-          if (resumePos) {
-            tab.pendingResumePos = resumePos;
-            scheduleResumeSeek(tab);
+      // Reuse an existing tab when resuming from Continue watching (exact URL match)
+      // or when already at MAX_TABS (so clicking an open site switches cleanly instead of erroring).
+      if ((resumePos !== undefined || tabs.size >= MAX_TABS) && !wantForceNew) {
+        for (const id of tabOrder) {
+          const tab = tabs.get(id);
+          const wc = getLiveWebContents(tab);
+          if (!tab || !wc) continue;
+          const matchesUrl = normalizeUrlForMatch(wc.getURL()) === normTarget;
+          const matchesShortcut = Boolean(sId && tab.shortcutId === sId);
+          if (resumePos !== undefined ? matchesUrl : matchesShortcut || matchesUrl) {
+            activeTabId = tab.id;
+            webVisible = true;
+            webBarVisible = true;
+            if (resumePos) {
+              tab.pendingResumePos = resumePos;
+              scheduleResumeSeek(tab);
+            }
+            updateWebViewBounds();
+            emitWebState();
+            return { ok: true, isHttps: checked.isHttps };
           }
-          updateWebViewBounds();
-          emitWebState();
-          return { ok: true, isHttps: checked.isHttps };
         }
       }
 
@@ -2125,6 +2154,60 @@ function registerIpcHandlers(): void {
       return { ok: true, isHttps: checked.isHttps };
     },
   );
+
+  ipcMain.handle('web:duplicate-site-tab', (event) => {
+    assertTrustedIpcSender(event);
+    if (!incognitoActive && !activeProfileId) return { ok: false, error: 'no-profile' };
+    if (tabs.size >= MAX_TABS) {
+      return { ok: false, error: 'max-tabs' };
+    }
+    const currentTab = activeTabId ? tabs.get(activeTabId) : undefined;
+    const currentWc = getLiveWebContents(currentTab);
+    if (!currentTab || !currentWc) {
+      return { ok: false, error: 'no-tab' };
+    }
+
+    const profile =
+      !incognitoActive && activeProfileId
+        ? store.getRawProfile(activeProfileId)
+        : undefined;
+    let targetUrl = '';
+    if (currentTab.shortcutId && profile) {
+      const sc = profile.shortcuts.find((s) => s.id === currentTab.shortcutId);
+      if (sc?.url) targetUrl = sc.url;
+    }
+    if (!targetUrl) {
+      const rawCurrent = currentWc.getURL();
+      try {
+        targetUrl = new URL(rawCurrent).origin;
+      } catch {
+        targetUrl = rawCurrent;
+      }
+    }
+
+    const checked = validateServiceUrl(targetUrl);
+    if (!checked.ok || !checked.url) {
+      return { ok: false, error: 'invalid' };
+    }
+    if (profile?.isKids && !isHostAllowedForKids(checked.url, profile.allowedDomains)) {
+      emitBlockedKids(checked.url);
+      return { ok: false, error: 'kids-blocked' };
+    }
+
+    const newTab = createTabForProfile(
+      incognitoActive ? null : activeProfileId,
+      checked.url,
+      Boolean(checked.isHttps),
+      currentTab.shortcutId,
+    );
+    activeTabId = newTab.id;
+    webVisible = true;
+    webBarVisible = true;
+    updateWebViewBounds();
+    newTab.view.webContents.loadURL(checked.url).catch(() => {});
+    emitWebState();
+    return { ok: true };
+  });
 
   ipcMain.handle('web:switch-tab', (event, tabId: unknown) => {
     assertTrustedIpcSender(event);

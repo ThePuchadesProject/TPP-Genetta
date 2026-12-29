@@ -55,6 +55,7 @@
   "tabs.openTabs": "Onglets ouverts ({count}/{max})",
   "tabs.maxReached": "Maximum {max} onglets ouverts. Fermez-en un pour en ouvrir un autre.",
   "tabs.closeTab": "Fermer l'onglet",
+  "tabs.newTab": "Nouvel onglet de ce site",
   "web.revealBar": "Afficher la barre (Esc)",
   "web.fullscreenHint": "Appuyez sur Esc ou F11 pour quitter le plein écran",
   "settings.appLanguage": "Langue principale de l'app",

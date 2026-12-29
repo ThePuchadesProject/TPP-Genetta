@@ -4,6 +4,14 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.4] - 2026-12-30
+
+### Added
+- **Multiple tabs of the same website (up to 4/4):** open 2, 3, or 4 tabs of the same platform simultaneously (e.g. multiple YouTube videos side-by-side ready for `v0.3.0` Multi-View):
+  - Clicking a platform on Home now opens a new tab while below `4/4` tabs (resuming from **Continue watching** still reuses the matching URL tab, and clicking at `4/4` switches cleanly to an existing tab of that site).
+  - Added a **`+`** button in `WebBar` (`web:duplicate-site-tab` IPC + `tabs.newTab` across all 18 locales) to open another tab of the active site's home page.
+  - Middle-click / `Ctrl+Click` / `target="_blank"` links inside web pages now open in new background/foreground tabs while below `4/4`.
+
 ## [0.2.3] - 2026-12-30
 
 ### Added

@@ -7,6 +7,7 @@ interface WebBarProps {
   onNav: (action: 'back' | 'forward' | 'reload') => void;
   onSwitchTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
+  onNewTab: () => void;
   onTogglePanel: () => void;
   onSetPip: (next: boolean) => void;
   onPlayPause: () => void;
@@ -20,6 +21,7 @@ export function WebBar({
   onNav,
   onSwitchTab,
   onCloseTab,
+  onNewTab,
   onTogglePanel,
   onSetPip,
   onPlayPause,
@@ -153,6 +155,17 @@ export function WebBar({
             </div>
           );
         })}
+        {webState.tabs.length < webState.maxTabs && (
+          <button
+            type="button"
+            className="icon-btn"
+            title={t('tabs.newTab')}
+            aria-label={t('tabs.newTab')}
+            onClick={onNewTab}
+          >
+            +
+          </button>
+        )}
         <span className="tab-counter">
           {webState.tabs.length}/{webState.maxTabs}
         </span>

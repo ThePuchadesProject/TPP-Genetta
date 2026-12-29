@@ -55,6 +55,7 @@
   "tabs.openTabs": "Open tabbladen ({count}/{max})",
   "tabs.maxReached": "Maximaal {max} tabbladen open. Sluit er een om een nieuwe te openen.",
   "tabs.closeTab": "Tabblad sluiten",
+  "tabs.newTab": "Nieuw tabblad van deze site",
   "web.revealBar": "Balk tonen (Esc)",
   "web.fullscreenHint": "Druk op Esc of F11 om volledig scherm te verlaten",
   "settings.appLanguage": "Hoofdtaal van de app",

@@ -55,6 +55,7 @@
   "tabs.openTabs": "Pestanyes obertes ({count}/{max})",
   "tabs.maxReached": "Màxim {max} pestanyes obertes. Tanca'n una per obrir-ne una altra.",
   "tabs.closeTab": "Tancar pestanya",
+  "tabs.newTab": "Nova pestanya d'aquesta web",
   "web.revealBar": "Mostrar barra (Esc)",
   "web.fullscreenHint": "Prem Esc o F11 per sortir de pantalla completa",
   "settings.appLanguage": "Idioma principal de l'app",

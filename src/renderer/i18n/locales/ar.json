@@ -55,6 +55,7 @@
   "tabs.openTabs": "التبويبات المفتوحة ({count}/{max})",
   "tabs.maxReached": "الحد الأقصى {max} تبويبات مفتوحة. أغلق واحداً لفتح آخر.",
   "tabs.closeTab": "إغلاق التبويب",
+  "tabs.newTab": "علامة تبويب جديدة لهذا الموقع",
   "web.revealBar": "إظهار الشريط (Esc)",
   "web.fullscreenHint": "اضغط Esc أو F11 للخروج من ملء الشاشة",
   "settings.appLanguage": "اللغة الرئيسية للتطبيق",

@@ -55,6 +55,7 @@
   "tabs.openTabs": "Separadores abertos ({count}/{max})",
   "tabs.maxReached": "Máximo de {max} separadores abertos. Feche um para abrir outro.",
   "tabs.closeTab": "Fechar separador",
+  "tabs.newTab": "Novo separador deste site",
   "web.revealBar": "Mostrar barra (Esc)",
   "web.fullscreenHint": "Prima Esc ou F11 para sair do ecrã inteiro",
   "settings.appLanguage": "Idioma principal da app",
