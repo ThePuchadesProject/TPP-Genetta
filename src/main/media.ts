@@ -155,12 +155,25 @@ export async function controlMedia(
   wc: WebContents,
   action: MediaControlAction,
   value?: number,
+  preferredState?: 'play' | 'pause',
 ): Promise<boolean> {
   if (wc.isDestroyed()) return false;
   const safeVal =
     typeof value === 'number' && Number.isFinite(value) ? value : null;
 
   const script = `(() => {
+    const action = ${JSON.stringify(action)};
+    const val = ${safeVal === null ? 'null' : String(safeVal)};
+    const preferred = ${preferredState ? JSON.stringify(preferredState) : 'null'};
+
+    if (action === 'toggle-play' && /(^|\\.)spotify\\.com$/i.test(location.hostname)) {
+      const spotifyBtn = document.querySelector('[data-testid="control-button-playpause"]');
+      if (spotifyBtn && typeof spotifyBtn.click === 'function') {
+        spotifyBtn.click();
+        return true;
+      }
+    }
+
     const videos = [];
     const audios = [];
     const collect = (root) => {
@@ -175,14 +188,16 @@ export async function controlMedia(
     };
     collect(document);
 
-    const action = ${JSON.stringify(action)};
-    const val = ${safeVal === null ? 'null' : String(safeVal)};
+    const isRealMedia = (m) =>
+      m.readyState >= 2 || !m.paused || m.currentTime > 0 || Boolean(m.srcObject);
 
-    let el = videos.find(v => !v.paused && v.readyState >= 2)
-      || audios.find(a => !a.paused && a.readyState >= 2)
-      || videos.filter(v => v.readyState >= 1).sort((a, b) => (b.videoWidth * b.videoHeight) - (a.videoWidth * a.videoHeight))[0]
-      || videos.sort((a, b) => (b.videoWidth * b.videoHeight) - (a.videoWidth * a.videoHeight))[0]
-      || audios[0];
+    const realVideos = videos.filter(isRealMedia);
+    const realAudios = audios.filter(isRealMedia);
+
+    let el = realVideos.find(v => !v.paused)
+      || realAudios.find(a => !a.paused)
+      || realVideos.sort((a, b) => (b.videoWidth * b.videoHeight) - (a.videoWidth * a.videoHeight))[0]
+      || realAudios[0];
 
     if (!el) {
       if (action === 'toggle-play') {
@@ -191,19 +206,23 @@ export async function controlMedia(
           spotifyBtn.click();
           return true;
         }
-        const fallbackBtn = document.querySelector(
+        const candidates = document.querySelectorAll(
           'button[aria-label*="Pause" i], button[aria-label*="Pausa" i], button[aria-label*="Play" i], button[aria-label*="Reproducir" i], button[title*="Pause" i], button[title*="Pausa" i], button[title*="Play" i], button[title*="Reproducir" i]',
         );
-        if (fallbackBtn && typeof fallbackBtn.click === 'function') {
-          fallbackBtn.click();
-          return true;
+        for (const btn of candidates) {
+          if (typeof btn.click === 'function') {
+            btn.click();
+            return true;
+          }
         }
       }
       return false;
     }
 
     if (action === 'toggle-play') {
-      if (el.paused) el.play().catch(() => {});
+      if (preferred === 'pause') el.pause();
+      else if (preferred === 'play') el.play().catch(() => {});
+      else if (el.paused) el.play().catch(() => {});
       else el.pause();
     } else if (action === 'pause') {
       el.pause();
@@ -223,11 +242,23 @@ export async function controlMedia(
     return true;
   })();`;
 
-  try {
-    return Boolean(await wc.executeJavaScript(script, true));
-  } catch {
-    return false;
+  const frames =
+    wc.mainFrame && Array.isArray(wc.mainFrame.framesInSubtree) && wc.mainFrame.framesInSubtree.length > 0
+      ? wc.mainFrame.framesInSubtree
+      : wc.mainFrame
+        ? [wc.mainFrame]
+        : [];
+
+  for (const frame of frames) {
+    if (wc.isDestroyed()) return false;
+    try {
+      const ok = Boolean(await frame.executeJavaScript(script, true));
+      if (ok) return true;
+    } catch {
+      // Frame may be navigating or detached; try next frame
+    }
   }
+  return false;
 }
 
 function suggestOledHz(fps: number | null): number | null {

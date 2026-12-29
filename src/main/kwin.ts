@@ -189,3 +189,18 @@ export async function cleanupKWinPipHelper(): Promise<void> {
     }
   }
 }
+
+/**
+ * Sends PlayPause strictly to this app's own Chromium MPRIS D-Bus service.
+ * Never affects other media players on the system.
+ */
+export async function triggerOwnMprisPlayPause(): Promise<boolean> {
+  if (process.platform !== 'linux') return false;
+  const qdbus = findQdbus();
+  if (!qdbus) return false;
+  return runExecFile(qdbus, [
+    `org.mpris.MediaPlayer2.chromium.instance${process.pid}`,
+    '/org/mpris/MediaPlayer2',
+    'org.mpris.MediaPlayer2.Player.PlayPause',
+  ]);
+}

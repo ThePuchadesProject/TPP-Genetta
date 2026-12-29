@@ -32,7 +32,11 @@ import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
 import { addToSteam, isAddedToSteam, isSteamOS } from './steam.js';
 import { GenettaUpdater } from './updater.js';
 import { controlMedia, enqueueFilterUpdate, readVideoStats } from './media.js';
-import { cleanupKWinPipHelper, ensureKWinPipHelper } from './kwin.js';
+import {
+  cleanupKWinPipHelper,
+  ensureKWinPipHelper,
+  triggerOwnMprisPlayPause,
+} from './kwin.js';
 
 const WEB_BAR_HEIGHT = 40;
 const PIP_BAR_HEIGHT = 40;
@@ -1276,7 +1280,11 @@ function registerIpcHandlers(): void {
     }
     if (action === 'toggle-play') {
       tab.hasPlayedMedia = true;
-      const ok = await controlMedia(wc, 'toggle-play');
+      const desired: 'pause' | 'play' = wc.isCurrentlyAudible() ? 'pause' : 'play';
+      let ok = await controlMedia(wc, 'toggle-play', undefined, desired);
+      if (!ok) {
+        ok = await triggerOwnMprisPlayPause();
+      }
       if (!ok && !wc.isDestroyed()) {
         wc.sendInputEvent({ type: 'keyDown', keyCode: 'MediaPlayPause' });
         wc.sendInputEvent({ type: 'keyUp', keyCode: 'MediaPlayPause' });
@@ -1286,7 +1294,7 @@ function registerIpcHandlers(): void {
       const timer = setTimeout(() => {
         updatePowerSaveBlocker();
         emitWebState();
-      }, 180);
+      }, 250);
       timer.unref();
       return ok;
     }
