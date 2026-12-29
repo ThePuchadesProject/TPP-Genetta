@@ -32,6 +32,7 @@ const EMPTY_WEB_STATE: WebStatePayload = {
   isFullscreen: false,
   isPip: false,
   isIncognito: false,
+  vpnStatus: 'unconfigured',
   warning: null,
   panelOpen: false,
   sleepTimerEndsAt: null,
@@ -314,6 +315,41 @@ export function App() {
     }
   };
 
+  const handleImportVpn = async () => {
+    const res = await window.genetta.importVpnConfig();
+    if (res.canceled) return;
+    if (res.state) {
+      setAppState(res.state);
+    }
+    if (res.ok) {
+      showToast(t('vpn.imported'));
+      return;
+    }
+    showToast(
+      res.error === 'invalid-size' ? t('vpn.errorSize') : t('vpn.errorInvalid'),
+    );
+  };
+
+  const handleSetVpnEnabled = async (enabled: boolean) => {
+    const res = await window.genetta.setVpnEnabled(enabled);
+    if (res.state) {
+      setAppState(res.state);
+    }
+    if (!res.ok) {
+      showToast(t('vpn.errorStart'));
+    }
+  };
+
+  const handleRemoveVpn = async () => {
+    const res = await window.genetta.removeVpnConfig();
+    if (res.state) {
+      setAppState(res.state);
+    }
+    if (res.ok) {
+      showToast(t('vpn.removed'));
+    }
+  };
+
   const handleAddToSteam = async () => {
     const res = await window.genetta.addToSteam();
     if (res.alreadyAdded) {
@@ -570,6 +606,9 @@ export function App() {
           onUpdateSettings={handleUpdateSettings}
           onUpdateProfileLocale={handleUpdateProfileLocale}
           onClearProfileData={handleClearProfileData}
+          onImportVpn={handleImportVpn}
+          onSetVpnEnabled={handleSetVpnEnabled}
+          onRemoveVpn={handleRemoveVpn}
           onAddToSteam={handleAddToSteam}
           onCheckUpdates={handleCheckUpdates}
           onInstallUpdate={handleInstallUpdate}

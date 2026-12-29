@@ -31,6 +31,9 @@ contextBridge.exposeInMainWorld('genetta', {
     ipcRenderer.invoke('profile:select', profileId, pin),
   deleteProfile: (profileId: string, pin?: string) =>
     ipcRenderer.invoke('profile:delete', profileId, pin),
+  importVpnConfig: () => ipcRenderer.invoke('vpn:import'),
+  setVpnEnabled: (enabled: boolean) => ipcRenderer.invoke('vpn:set-enabled', enabled),
+  removeVpnConfig: () => ipcRenderer.invoke('vpn:remove'),
   clearProfileData: (profileId: string) =>
     ipcRenderer.invoke('profile:clear-data', profileId),
   removeContinueWatching: (profileId: string, url: string) =>

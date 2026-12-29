@@ -162,6 +162,20 @@ export function WebBar({
         <span className="incognito-badge">{t('incognito.label')}</span>
       )}
 
+      {(webState.vpnStatus === 'connected' ||
+        webState.vpnStatus === 'killswitch-error') && (
+        <span
+          className={`vpn-badge ${webState.vpnStatus === 'killswitch-error' ? 'error' : ''}`}
+          title={
+            webState.vpnStatus === 'killswitch-error'
+              ? t('vpn.statusKillswitch')
+              : t('vpn.statusConnected')
+          }
+        >
+          {webState.vpnStatus === 'killswitch-error' ? 'VPN !' : 'VPN'}
+        </span>
+      )}
+
       {webState.warning === 'http' && (
         <span className="http-warning" title={t('common.warningHttp')}>
           HTTP

@@ -249,6 +249,24 @@ export interface AppSettings {
   shortcuts: KeyboardShortcuts;
 }
 
+export type VpnStatus =
+  | 'unconfigured'
+  | 'disconnected'
+  | 'connecting'
+  | 'connected'
+  | 'killswitch-error';
+
+export interface ProfileVpnInfo {
+  configured: boolean;
+  enabled: boolean;
+  status: VpnStatus;
+  endpoint?: string;
+  address?: string;
+  error?: string;
+  binaryAvailable: boolean;
+  pinProtected: boolean;
+}
+
 export interface WidevineStatusInfo {
   state: string;
   version?: string;
@@ -270,6 +288,7 @@ export interface AppStatePayload {
   isSteamOS: boolean;
   isAddedToSteam: boolean;
   isIncognito: boolean;
+  vpn: ProfileVpnInfo;
 }
 
 export interface WebTabInfo {
@@ -295,6 +314,7 @@ export interface WebStatePayload {
   isFullscreen: boolean;
   isPip: boolean;
   isIncognito: boolean;
+  vpnStatus: VpnStatus;
   warning: 'http' | null;
   panelOpen: boolean;
   sleepTimerEndsAt: number | null;

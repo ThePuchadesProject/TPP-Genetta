@@ -3,6 +3,7 @@ import {
   BrowserWindow,
   WebContentsView,
   components,
+  dialog,
   ipcMain,
   nativeImage,
   nativeTheme,
@@ -20,6 +21,7 @@ import {
   type ImageFilterProfile,
   type LocaleCode,
   type MediaControlAction,
+  type ProfileVpnInfo,
   type ServiceShortcut,
   type ThemeMode,
   type WebStatePayload,
@@ -31,6 +33,12 @@ import { GenettaStore, readVideoDecodeModeSync } from './store.js';
 import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
 import { addToSteam, isAddedToSteam, isSteamOS } from './steam.js';
 import { GenettaUpdater } from './updater.js';
+import {
+  VpnManager,
+  decryptVpnConf,
+  encryptVpnConf,
+  parseWireGuardConf,
+} from './vpn.js';
 import {
   controlMedia,
   enqueueFilterUpdate,
@@ -83,6 +91,9 @@ const tabs = new Map<string, ManagedTab>();
 let tabOrder: string[] = [];
 let activeTabId: string | null = null;
 let activeProfileId: string | null = null;
+let activeProfilePin: string | null = null;
+let vpnManager: VpnManager | null = null;
+let vpnTransientError: string | undefined;
 let incognitoActive = false;
 let incognitoPartition: string | null = null;
 const incognitoFilters = new Map<string, ImageFilterProfile>();
@@ -333,6 +344,100 @@ function startGamepad(): void {
   gamepad.start();
 }
 
+function getProfileSession(profileId: string): Electron.Session {
+  return session.fromPartition(`persist:profile-${profileId}`);
+}
+
+function applyWebRtcPolicyToOpenTabs(restricted: boolean): void {
+  const policy = restricted ? 'disable_non_proxied_udp' : 'default';
+  for (const tab of tabs.values()) {
+    const wc = getLiveWebContents(tab);
+    if (wc) {
+      wc.setWebRTCIPHandlingPolicy(policy);
+    }
+  }
+}
+
+function buildActiveVpnInfo(): ProfileVpnInfo {
+  const binaryAvailable = vpnManager?.getBinaryAvailable() ?? false;
+  if (incognitoActive || !activeProfileId) {
+    return {
+      configured: false,
+      enabled: false,
+      status: 'unconfigured',
+      binaryAvailable,
+      pinProtected: false,
+    };
+  }
+  const { record, enabled } = store.getProfileVpnRecord(activeProfileId);
+  if (!record) {
+    return {
+      configured: false,
+      enabled: false,
+      status: 'unconfigured',
+      binaryAvailable,
+      pinProtected: false,
+    };
+  }
+  const isThisActive = vpnManager?.getActiveProfileId() === activeProfileId;
+  const status = isThisActive
+    ? (vpnManager?.getStatus() ?? 'disconnected')
+    : vpnTransientError
+      ? 'killswitch-error'
+      : 'disconnected';
+  const error = isThisActive ? vpnManager?.getLastError() : vpnTransientError;
+  return {
+    configured: true,
+    enabled,
+    status,
+    endpoint: record.endpoint,
+    address: record.address,
+    error,
+    binaryAvailable,
+    pinProtected: record.pinProtected,
+  };
+}
+
+async function startVpnForProfile(
+  profileId: string,
+  pin?: string | null,
+): Promise<{ ok: boolean; error?: string }> {
+  const { record } = store.getProfileVpnRecord(profileId);
+  if (!record || !vpnManager) {
+    return { ok: false, error: 'not-configured' };
+  }
+  const contentSession = getProfileSession(profileId);
+  let plainConf: string;
+  try {
+    plainConf = decryptVpnConf(record, app.getPath('userData'), pin);
+  } catch (err) {
+    vpnTransientError = err instanceof Error ? err.message : 'decrypt-failed';
+    // Fail closed if VPN was enabled for this profile.
+    await contentSession.setProxy({
+      proxyRules: 'socks5://127.0.0.1:9',
+      proxyBypassRules: '',
+    });
+    applyWebRtcPolicyToOpenTabs(true);
+    emitAppState();
+    emitWebState();
+    return { ok: false, error: vpnTransientError };
+  }
+
+  vpnTransientError = undefined;
+  applyWebRtcPolicyToOpenTabs(true);
+  const ok = await vpnManager.startForProfile(profileId, plainConf, contentSession);
+  return ok ? { ok: true } : { ok: false, error: vpnManager.getLastError() };
+}
+
+async function autoStartVpnIfEnabled(
+  profileId: string,
+  pin?: string | null,
+): Promise<void> {
+  const { record, enabled } = store.getProfileVpnRecord(profileId);
+  if (!record || !enabled) return;
+  await startVpnForProfile(profileId, pin);
+}
+
 function buildAppState(): AppStatePayload {
   return {
     settings: store.getSettings(),
@@ -349,6 +454,7 @@ function buildAppState(): AppStatePayload {
     isSteamOS: isSteamOS(),
     isAddedToSteam: isSteamOS() ? isAddedToSteam() : false,
     isIncognito: incognitoActive,
+    vpn: buildActiveVpnInfo(),
   };
 }
 
@@ -605,6 +711,7 @@ function getWebState(): WebStatePayload {
     isFullscreen: mainWindow ? mainWindow.isFullScreen() : false,
     isPip: pipMode,
     isIncognito: incognitoActive,
+    vpnStatus: buildActiveVpnInfo().status,
     warning: activeUrl.startsWith('http://') ? 'http' : activeTab?.warning ?? null,
     panelOpen: mediaPanelOpen,
     sleepTimerEndsAt,
@@ -1115,6 +1222,8 @@ async function clearIncognitoSession(partitionName: string | null): Promise<void
 
 function enterIncognito(): void {
   destroyAllTabs();
+  vpnTransientError = undefined;
+  void vpnManager?.stop(activeProfileId ? getProfileSession(activeProfileId) : undefined);
   incognitoFilters.clear();
   incognitoPartition = `incognito-${crypto.randomUUID()}`;
   incognitoActive = true;
@@ -1129,6 +1238,9 @@ async function exitIncognito(): Promise<void> {
   incognitoPartition = null;
   incognitoActive = false;
   await clearIncognitoSession(part);
+  if (activeProfileId) {
+    await autoStartVpnIfEnabled(activeProfileId, activeProfilePin);
+  }
   emitAppState();
   emitWebState();
 }
@@ -1183,7 +1295,9 @@ function createTabForProfile(
   };
 
   const wc = view.webContents;
-  if (isInc) {
+  const profileHasVpn =
+    !isInc && Boolean(profileId && store.getProfileVpnRecord(profileId).enabled);
+  if (isInc || profileHasVpn) {
     wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   }
 
@@ -1308,8 +1422,12 @@ function registerIpcHandlers(): void {
     }
     const payload = (input && typeof input === 'object' ? input : {}) as CreateProfileInput;
     const summary = store.createProfile(payload);
+    const prevProfileId = activeProfileId;
     destroyAllTabs();
+    vpnTransientError = undefined;
+    await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
     activeProfileId = summary.id;
+    activeProfilePin = payload.pin?.trim() || null;
     emitWebState();
     return { profile: summary, state: buildAppState() };
   });
@@ -1326,23 +1444,32 @@ function registerIpcHandlers(): void {
       await exitIncognito();
     }
     if (profileId === null) {
+      const prevProfileId = activeProfileId;
       destroyAllTabs();
+      vpnTransientError = undefined;
+      await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
       activeProfileId = null;
+      activeProfilePin = null;
       emitWebState();
       return { ok: true, state: buildAppState() };
     }
     if (typeof profileId !== 'string') return { ok: false, error: 'invalid' };
     const profile = store.getRawProfile(profileId);
     if (!profile) return { ok: false, error: 'not-found' };
+    const candidate = typeof pin === 'string' ? pin.trim() : '';
     if (profile.pinHash && profile.pinSalt) {
-      const candidate = typeof pin === 'string' ? pin : '';
       if (!store.verifyProfilePin(profileId, candidate)) {
         return { ok: false, error: 'wrong-pin' };
       }
     }
     if (activeProfileId !== profileId) {
+      const prevProfileId = activeProfileId;
       destroyAllTabs();
+      vpnTransientError = undefined;
+      await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
       activeProfileId = profileId;
+      activeProfilePin = profile.pinHash && profile.pinSalt ? candidate : null;
+      await autoStartVpnIfEnabled(profileId, activeProfilePin);
       emitWebState();
     }
     return { ok: true, state: buildAppState() };
@@ -1369,12 +1496,108 @@ function registerIpcHandlers(): void {
     if (removed) {
       if (activeProfileId === profileId) {
         destroyAllTabs();
+        vpnTransientError = undefined;
+        await vpnManager?.stop(getProfileSession(profileId));
         activeProfileId = null;
+        activeProfilePin = null;
         emitWebState();
       }
       await clearProfilePartition(profileId, true);
     }
     return { ok: removed, state: buildAppState() };
+  });
+
+  ipcMain.handle('vpn:import', async (event) => {
+    assertTrustedIpcSender(event);
+    if (incognitoActive || !activeProfileId) {
+      return { ok: false, error: 'no-profile' };
+    }
+    const pickerOptions: Electron.OpenDialogOptions = {
+      properties: ['openFile'],
+      filters: [{ name: 'WireGuard', extensions: ['conf'] }],
+    };
+    const result = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, pickerOptions)
+      : await dialog.showOpenDialog(pickerOptions);
+    if (result.canceled || result.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    const filePath = result.filePaths[0];
+    let raw: string;
+    try {
+      const stat = fs.statSync(filePath);
+      if (stat.size > 16 * 1024) {
+        return { ok: false, error: 'invalid-size' };
+      }
+      raw = fs.readFileSync(filePath, 'utf-8');
+    } catch {
+      return { ok: false, error: 'read-failed' };
+    }
+
+    let parsed: ReturnType<typeof parseWireGuardConf>;
+    try {
+      parsed = parseWireGuardConf(raw);
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'invalid-config',
+      };
+    }
+
+    await vpnManager?.stop(getProfileSession(activeProfileId));
+    vpnTransientError = undefined;
+    applyWebRtcPolicyToOpenTabs(false);
+    const record = encryptVpnConf(
+      parsed.sanitizedConf,
+      parsed.endpoint,
+      parsed.address,
+      app.getPath('userData'),
+      activeProfilePin,
+    );
+    store.setProfileVpnRecord(activeProfileId, record);
+    store.setProfileVpnEnabled(activeProfileId, false);
+    emitAppState();
+    emitWebState();
+    return { ok: true, state: buildAppState() };
+  });
+
+  ipcMain.handle('vpn:set-enabled', async (event, enabled: unknown) => {
+    assertTrustedIpcSender(event);
+    if (incognitoActive || !activeProfileId) {
+      return { ok: false, error: 'no-profile' };
+    }
+    const want = Boolean(enabled);
+    if (!want) {
+      vpnTransientError = undefined;
+      store.setProfileVpnEnabled(activeProfileId, false);
+      await vpnManager?.stop(getProfileSession(activeProfileId));
+      applyWebRtcPolicyToOpenTabs(false);
+      emitAppState();
+      emitWebState();
+      return { ok: true, state: buildAppState() };
+    }
+
+    const { record } = store.getProfileVpnRecord(activeProfileId);
+    if (!record) {
+      return { ok: false, error: 'not-configured', state: buildAppState() };
+    }
+    store.setProfileVpnEnabled(activeProfileId, true);
+    const res = await startVpnForProfile(activeProfileId, activeProfilePin);
+    return { ok: res.ok, error: res.error, state: buildAppState() };
+  });
+
+  ipcMain.handle('vpn:remove', async (event) => {
+    assertTrustedIpcSender(event);
+    if (incognitoActive || !activeProfileId) {
+      return { ok: false, error: 'no-profile' };
+    }
+    vpnTransientError = undefined;
+    await vpnManager?.stop(getProfileSession(activeProfileId));
+    applyWebRtcPolicyToOpenTabs(false);
+    store.setProfileVpnRecord(activeProfileId, null);
+    emitAppState();
+    emitWebState();
+    return { ok: true, state: buildAppState() };
   });
 
   ipcMain.handle('profile:clear-data', async (event, profileId: unknown) => {
@@ -1874,6 +2097,11 @@ app.whenReady().then(async () => {
     return;
   }
 
+  vpnManager = new VpnManager(app.getAppPath(), () => {
+    emitAppState();
+    emitWebState();
+  });
+
   updater = new GenettaUpdater((updateState) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('updater:state-changed', updateState);
@@ -1882,6 +2110,10 @@ app.whenReady().then(async () => {
 
   await createMainWindow();
   startGamepad();
+
+  if (activeProfileId) {
+    await autoStartVpnIfEnabled(activeProfileId, null);
+  }
 
   if (store.getSettings().autoCheckUpdates) {
     const timer = setTimeout(() => {
@@ -1897,6 +2129,8 @@ app.on('will-quit', () => {
   stopPowerSaveBlocker();
   gamepad?.stop();
   gamepad = null;
+  activeProfilePin = null;
+  void vpnManager?.stop();
   incognitoFilters.clear();
   void clearIncognitoSession(incognitoPartition);
   void cleanupKWinPipHelper();
@@ -1909,6 +2143,8 @@ app.on('window-all-closed', () => {
   gamepad?.stop();
   gamepad = null;
   destroyAllTabs();
+  activeProfilePin = null;
+  void vpnManager?.stop();
   incognitoFilters.clear();
   void clearIncognitoSession(incognitoPartition);
   void cleanupKWinPipHelper();

@@ -34,6 +34,22 @@ export interface GenettaApi {
     profileId: string,
     pin?: string,
   ) => Promise<{ ok: boolean; error?: string; state?: AppStatePayload }>;
+  importVpnConfig: () => Promise<{
+    ok: boolean;
+    canceled?: boolean;
+    error?: string;
+    state?: AppStatePayload;
+  }>;
+  setVpnEnabled: (enabled: boolean) => Promise<{
+    ok: boolean;
+    error?: string;
+    state?: AppStatePayload;
+  }>;
+  removeVpnConfig: () => Promise<{
+    ok: boolean;
+    error?: string;
+    state?: AppStatePayload;
+  }>;
   clearProfileData: (profileId: string) => Promise<{ ok: boolean }>;
   removeContinueWatching: (
     profileId: string,

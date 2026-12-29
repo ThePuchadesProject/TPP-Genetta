@@ -10,10 +10,32 @@ OUT_APPIMAGE="$RELEASE_DIR/TPP-Genetta-x86_64.AppImage"
 
 cd "$ROOT"
 
-echo "[1/5] Building TypeScript and renderer..."
+WIREPROXY_VERSION="v1.1.3"
+WIREPROXY_URL="https://github.com/windtf/wireproxy/releases/download/${WIREPROXY_VERSION}/wireproxy_linux_amd64.tar.gz"
+WIREPROXY_SHA256="e88c1d090740373fc606c1bafd81d9a5eadc642cce5667616e20e9d7a444f51c"
+WIREPROXY_TARBALL="$TOOLS_DIR/wireproxy-${WIREPROXY_VERSION}-linux-amd64.tar.gz"
+WIREPROXY_BIN="$TOOLS_DIR/wireproxy"
+
+echo "[1/6] Building TypeScript and renderer..."
 pnpm run build
 
-echo "[2/5] Preparing AppDir..."
+echo "[2/6] Checking bundled wireproxy ${WIREPROXY_VERSION}..."
+mkdir -p "$TOOLS_DIR"
+if [ ! -f "$WIREPROXY_TARBALL" ]; then
+  echo "Downloading wireproxy from $WIREPROXY_URL..."
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL -o "$WIREPROXY_TARBALL" "$WIREPROXY_URL"
+  else
+    python3 -c 'import urllib.request, sys; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' "$WIREPROXY_URL" "$WIREPROXY_TARBALL"
+  fi
+fi
+echo "${WIREPROXY_SHA256}  ${WIREPROXY_TARBALL}" | sha256sum -c -
+if [ ! -x "$WIREPROXY_BIN" ] || [ "$WIREPROXY_TARBALL" -nt "$WIREPROXY_BIN" ]; then
+  tar -xzf "$WIREPROXY_TARBALL" -C "$TOOLS_DIR" wireproxy
+  chmod 755 "$WIREPROXY_BIN"
+fi
+
+echo "[3/6] Preparing AppDir..."
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/lib/tpp-genetta/resources/app"
 mkdir -p "$APPDIR/usr/share/applications"
@@ -32,6 +54,11 @@ cp -a "$ROOT/assets/steam" "$APP_ROOT/assets/steam"
 cp -a "$ROOT/assets/icons" "$APP_ROOT/assets/icons"
 cp "$ROOT/LICENSE" "$APP_ROOT/LICENSE"
 cp "$ROOT/SECURITY.md" "$APP_ROOT/SECURITY.md"
+
+# Copy verified wireproxy binary into resources/bin
+mkdir -p "$APPDIR/usr/lib/tpp-genetta/resources/bin"
+cp "$WIREPROXY_BIN" "$APPDIR/usr/lib/tpp-genetta/resources/bin/wireproxy"
+chmod 755 "$APPDIR/usr/lib/tpp-genetta/resources/bin/wireproxy"
 
 # Minimal runtime package.json (no devDependencies)
 node -e '
@@ -83,7 +110,7 @@ exec "$HERE/usr/lib/tpp-genetta/tpp-genetta" "$@"
 EOF
 chmod 755 "$APPDIR/AppRun"
 
-echo "[3/5] Checking appimagetool..."
+echo "[4/6] Checking appimagetool..."
 if [ ! -x "$APPIMAGETOOL" ]; then
   URL="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
   echo "Downloading appimagetool from $URL..."
@@ -95,12 +122,12 @@ if [ ! -x "$APPIMAGETOOL" ]; then
   chmod 755 "$APPIMAGETOOL"
 fi
 
-echo "[4/5] Building AppImage..."
+echo "[5/6] Building AppImage..."
 rm -f "$OUT_APPIMAGE"
 ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run "$APPDIR" "$OUT_APPIMAGE"
 chmod 755 "$OUT_APPIMAGE"
 
-echo "[5/5] Writing SHA256SUMS.txt..."
+echo "[6/6] Writing SHA256SUMS.txt..."
 (cd "$RELEASE_DIR" && sha256sum "$(basename "$OUT_APPIMAGE")" > SHA256SUMS.txt)
 
 ls -lh "$OUT_APPIMAGE" "$RELEASE_DIR/SHA256SUMS.txt"

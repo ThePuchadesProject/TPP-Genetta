@@ -21,6 +21,9 @@ interface SettingsModalProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onUpdateProfileLocale: (profileId: string, locale: LocaleCode) => Promise<void>;
   onClearProfileData: (profileId: string) => Promise<void>;
+  onImportVpn: () => Promise<void>;
+  onSetVpnEnabled: (enabled: boolean) => Promise<void>;
+  onRemoveVpn: () => Promise<void>;
   onAddToSteam: () => Promise<void>;
   onCheckUpdates: () => Promise<void>;
   onInstallUpdate: () => Promise<void>;
@@ -36,6 +39,9 @@ export function SettingsModal({
   onUpdateSettings,
   onUpdateProfileLocale,
   onClearProfileData,
+  onImportVpn,
+  onSetVpnEnabled,
+  onRemoveVpn,
   onAddToSteam,
   onCheckUpdates,
   onInstallUpdate,
@@ -47,9 +53,18 @@ export function SettingsModal({
   const [addingToSteam, setAddingToSteam] = useState(false);
   const [confirmingClearData, setConfirmingClearData] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [vpnBusy, setVpnBusy] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const { settings, versions, widevineStatus } = appState;
+  const { settings, versions, widevineStatus, vpn } = appState;
+
+  const vpnStatusLabel = (() => {
+    if (vpn.status === 'connected') return t('vpn.statusConnected');
+    if (vpn.status === 'connecting') return t('vpn.statusConnecting');
+    if (vpn.status === 'killswitch-error') return t('vpn.statusKillswitch');
+    if (vpn.status === 'disconnected') return t('vpn.statusDisconnected');
+    return t('vpn.statusUnconfigured');
+  })();
   const cooldownSeconds = updateState
     ? Math.max(0, Math.ceil((updateState.cooldownUntil - nowMs) / 1000))
     : 0;
@@ -321,6 +336,84 @@ export function SettingsModal({
                 />
               </div>
             </section>
+
+            {activeProfile && !appState.isIncognito && (
+              <section className="setting-section">
+                <div className="setting-row">
+                  <div className="setting-row-label">
+                    <strong>{t('vpn.title')}</strong>
+                    <span
+                      className={`field-hint ${vpn.status === 'killswitch-error' ? 'vpn-status-error' : ''}`}
+                    >
+                      {vpnStatusLabel}
+                      {vpn.endpoint ? ` · ${vpn.endpoint}` : ''}
+                    </span>
+                    {vpn.address && (
+                      <span className="field-hint">{vpn.address}</span>
+                    )}
+                  </div>
+                  <div className="row-inline">
+                    {vpn.configured && (
+                      <button
+                        type="button"
+                        className={vpn.status === 'connected' ? '' : 'primary'}
+                        disabled={vpnBusy || vpn.status === 'connecting'}
+                        onClick={() => {
+                          setVpnBusy(true);
+                          const wantEnable =
+                            vpn.status !== 'connected' && vpn.status !== 'connecting';
+                          void onSetVpnEnabled(wantEnable).finally(() =>
+                            setVpnBusy(false),
+                          );
+                        }}
+                      >
+                        {vpn.status === 'connected'
+                          ? t('vpn.disconnect')
+                          : vpn.status === 'killswitch-error'
+                            ? t('vpn.reconnect')
+                            : t('vpn.connect')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={vpnBusy}
+                      onClick={() => {
+                        setVpnBusy(true);
+                        void onImportVpn().finally(() => setVpnBusy(false));
+                      }}
+                    >
+                      {t('vpn.import')}
+                    </button>
+                    {vpn.configured && (
+                      <button
+                        type="button"
+                        className="danger"
+                        disabled={vpnBusy}
+                        onClick={() => {
+                          setVpnBusy(true);
+                          void onRemoveVpn().finally(() => setVpnBusy(false));
+                        }}
+                      >
+                        {t('vpn.remove')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="field-hint" style={{ margin: 0 }}>
+                  {t('vpn.notice')}
+                </p>
+                {vpn.configured && !vpn.pinProtected && (
+                  <p className="field-hint" style={{ margin: 0 }}>
+                    {t('vpn.noPinHint')}
+                  </p>
+                )}
+                {!vpn.binaryAvailable && (
+                  <p className="field-hint vpn-status-error" style={{ margin: 0 }}>
+                    {t('vpn.binaryMissing')}
+                  </p>
+                )}
+              </section>
+            )}
 
             {appState.isSteamOS && (
               <section className="setting-section">

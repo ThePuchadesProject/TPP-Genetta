@@ -6,7 +6,7 @@ Resultados reales de pruebas en **TPP Genetta**. No se da nada por supuesto: cad
 
 | Servicio | Modo (escritorio/juego) | Pantalla (Deck/TV/monitor) | Reproduce | Resolución real | Método de medida | Fecha | Notas |
 |---|---|---|---|---|---|---|---|
-| Netflix | escritorio | Deck OLED | Sí | 1920×1080 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-29-55-592Z.json`) | 2026-12-29 | castLabs ECS 45.5.0 / Chrome 156 / Widevine 4.10.3112.0 (EME ok); ~24 fps (1472 frames en 61,2 s), 0 perdidos, 0 corruptos |
+| Netflix | escritorio | Deck OLED | Sí | 1920×1080 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-29-55-592Z.json`) | 2026-12-29 | castLabs ECS 45.5.0 / Chrome 156 / Widevine 4.10.3112.0 (EME ok); ~24 fps (1472 frames en 61,2 s), 0 perdidos, 0 corruptos. **Modo incógnito (RAM)** verificado por el usuario: DRM funciona correctamente y no se guarda nada en disco |
 | Prime Video | escritorio | Deck OLED | Sí | 960×400 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T14-00-38-872Z.json`) | 2026-12-29 | Widevine EME ok, 2 perdidos de 923, 0 corruptos (película 2 h 47 min, relación 2.40:1 en SD sin VMP) |
 | HBO Max | — | — | no probado (sin cuenta) | — | — | 2026-12-29 | El usuario no dispone de cuenta |
 | Disney+ | escritorio | Deck OLED | Sí | 854×480 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-43-01-897Z.json`) | 2026-12-29 | Widevine EME ok, 0 perdidos (clip de 44 s; confirmar si el episodio principal sube a 720p) |

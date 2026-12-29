@@ -27,6 +27,16 @@ import {
   verifyPin,
 } from './security.js';
 
+export interface EncryptedVpnRecord {
+  salt: string;
+  iv: string;
+  tag: string;
+  ciphertext: string;
+  endpoint: string;
+  address: string;
+  pinProtected: boolean;
+}
+
 interface StoredProfile {
   id: string;
   name: string;
@@ -38,6 +48,8 @@ interface StoredProfile {
   allowedDomains: string[];
   serviceFilters?: Record<string, ImageFilterProfile>;
   continueWatching?: ContinueWatchingItem[];
+  vpnConfig?: EncryptedVpnRecord;
+  vpnEnabled?: boolean;
 }
 
 function clamp(val: number, min: number, max: number, fallback: number): number {
@@ -578,5 +590,40 @@ export class GenettaStore {
     if (!profile || !profile.continueWatching?.length) return;
     profile.continueWatching = [];
     this.save();
+  }
+
+  getProfileVpnRecord(profileId: string): {
+    record: EncryptedVpnRecord | null;
+    enabled: boolean;
+  } {
+    const profile = this.getRawProfile(profileId);
+    if (!profile) {
+      return { record: null, enabled: false };
+    }
+    return {
+      record: profile.vpnConfig ?? null,
+      enabled: Boolean(profile.vpnEnabled && profile.vpnConfig),
+    };
+  }
+
+  setProfileVpnRecord(profileId: string, record: EncryptedVpnRecord | null): boolean {
+    const profile = this.getRawProfile(profileId);
+    if (!profile) return false;
+    if (record) {
+      profile.vpnConfig = record;
+    } else {
+      delete profile.vpnConfig;
+      profile.vpnEnabled = false;
+    }
+    this.save();
+    return true;
+  }
+
+  setProfileVpnEnabled(profileId: string, enabled: boolean): boolean {
+    const profile = this.getRawProfile(profileId);
+    if (!profile) return false;
+    profile.vpnEnabled = Boolean(enabled && profile.vpnConfig);
+    this.save();
+    return true;
   }
 }
