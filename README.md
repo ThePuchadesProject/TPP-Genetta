@@ -28,10 +28,11 @@ TPP Genetta is a desktop and gaming-mode browser designed for watching video and
 
 ### What it does right now
 
-- Repository configured under `GPL-3.0-or-later`, with app icons and brand assets organized.
+- Repository configured under `GPL-3.0-or-later` (with GPLv3 §7 additional permission for runtime-loaded Widevine CDM), app icons and brand assets organized.
+- Legal and compliance review documented in [LEGAL.md](LEGAL.md).
 - Hardware video decode capabilities verified on Steam Deck OLED via `libva` (`H.264`, `HEVC`, `VP9`, and `AV1`; AV1 720p24 tested with `ffmpeg` VA-API).
-- Initial legal and compliance review documented in [LEGAL.md](LEGAL.md).
-- There is **no** runnable prototype, browser interface, or installable build yet.
+- Minimal diagnostic prototype built on castLabs ECS `v45.5.0+wvcus` (Chromium `156.0.8078.109`): isolated `WebContentsView`, honest Linux Chrome User-Agent, Widevine CDM (`4.10.3112.0` verified ready), real-time playback stats, CSS video filters, JSON log export, and local test-video generator (`H.264`, `HEVC`, `VP9`, `AV1` + VTT subtitles).
+- There is **no** final TV-style browser UI, controller navigation, or installable build yet.
 
 ### Tech Stack
 
@@ -85,10 +86,11 @@ TPP Genetta es un navegador para modo escritorio y modo juego pensado para ver v
 
 ### Qué hace ahora mismo
 
-- Repositorio configurado bajo licencia `GPL-3.0-or-later`, con iconos de la app y recursos de marca organizados.
+- Repositorio configurado bajo licencia `GPL-3.0-or-later` (con excepción adicional GPLv3 §7 para el CDM Widevine cargado en tiempo de ejecución), iconos de la app y recursos de marca organizados.
+- Análisis legal y de cumplimiento documentado en [LEGAL.md](LEGAL.md).
 - Capacidades de decodificación por hardware verificadas en Steam Deck OLED mediante `libva` (`H.264`, `HEVC`, `VP9` y `AV1`; prueba de AV1 720p24 ejecutada con `ffmpeg` VA-API).
-- Análisis legal y de cumplimiento inicial documentado en [LEGAL.md](LEGAL.md).
-- **Todavía no hay** prototipo ejecutable, interfaz de navegador ni versión instalable.
+- Prototipo mínimo de diagnóstico sobre castLabs ECS `v45.5.0+wvcus` (Chromium `156.0.8078.109`): `WebContentsView` aislada, User-Agent honesto de Chrome para Linux, Widevine CDM (`4.10.3112.0` verificado), estadísticas en tiempo real, filtros CSS, exportación de log JSON y generador local de vídeos de prueba (`H.264`, `HEVC`, `VP9`, `AV1` + subtítulos VTT).
+- **Todavía no hay** interfaz final tipo TV, control con mando ni versión instalable.
 
 ### Tech Stack
 
