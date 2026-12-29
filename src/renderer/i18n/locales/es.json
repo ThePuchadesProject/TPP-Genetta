@@ -96,6 +96,8 @@
   "category.music": "Audio y pódcasts",
   "home.sectionVideo": "Vídeo y directo",
   "home.sectionAudio": "Audio y pódcasts",
+  "home.continueWatching": "Seguir viendo",
+  "home.removeContinueWatching": "Quitar de Seguir viendo",
   "audio.nowPlaying": "Sonando en segundo plano",
   "audio.mute": "Silenciar",
   "audio.unmute": "Activar sonido",

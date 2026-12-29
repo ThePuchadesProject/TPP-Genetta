@@ -6,6 +6,7 @@ import {
   DEFAULT_IMAGE_FILTER,
   DEFAULT_KEYBOARD_SHORTCUTS,
   type AppSettings,
+  type ContinueWatchingItem,
   type CreateProfileInput,
   type GamepadBindings,
   type GamepadSettings,
@@ -36,6 +37,7 @@ interface StoredProfile {
   shortcuts: ServiceShortcut[];
   allowedDomains: string[];
   serviceFilters?: Record<string, ImageFilterProfile>;
+  continueWatching?: ContinueWatchingItem[];
 }
 
 function clamp(val: number, min: number, max: number, fallback: number): number {
@@ -242,6 +244,9 @@ export function toProfileSummary(profile: StoredProfile): ProfileSummary {
     shortcuts: profile.shortcuts,
     allowedDomains: profile.allowedDomains,
     locale: profile.locale,
+    continueWatching: Array.isArray(profile.continueWatching)
+      ? profile.continueWatching
+      : [],
   };
 }
 
@@ -494,5 +499,81 @@ export class GenettaStore {
     }
     this.save();
     return next;
+  }
+
+  private stripHash(rawUrl: string): string {
+    try {
+      const u = new URL(rawUrl);
+      u.hash = '';
+      return u.toString();
+    } catch {
+      return rawUrl.split('#')[0];
+    }
+  }
+
+  upsertContinueWatching(profileId: string, item: ContinueWatchingItem): boolean {
+    const profile = this.getRawProfile(profileId);
+    if (!profile) return false;
+    const checked = validateServiceUrl(item.url);
+    if (!checked.ok || !checked.url) return false;
+    if (!Number.isFinite(item.durationSec) || item.durationSec < 120) return false;
+    if (!Number.isFinite(item.positionSec) || item.positionSec < 0) return false;
+
+    const cleanUrl = this.stripHash(checked.url);
+    const list = Array.isArray(profile.continueWatching)
+      ? [...profile.continueWatching]
+      : [];
+    const ratio = item.positionSec / item.durationSec;
+    const existingIdx = list.findIndex((x) => this.stripHash(x.url) === cleanUrl);
+
+    if (ratio >= 0.95) {
+      if (existingIdx === -1) return false;
+      list.splice(existingIdx, 1);
+      profile.continueWatching = list;
+      this.save();
+      return true;
+    }
+
+    if (ratio < 0.02) return false;
+
+    const record: ContinueWatchingItem = {
+      url: cleanUrl,
+      title: (item.title || item.domain || cleanUrl).trim().slice(0, 80),
+      domain: item.domain.trim().slice(0, 80),
+      positionSec: Math.floor(item.positionSec),
+      durationSec: Math.floor(item.durationSec),
+      updatedAt: item.updatedAt || Date.now(),
+    };
+
+    if (existingIdx !== -1) {
+      list[existingIdx] = record;
+    } else {
+      list.push(record);
+    }
+
+    list.sort((a, b) => b.updatedAt - a.updatedAt);
+    profile.continueWatching = list.slice(0, 8);
+    this.save();
+    return true;
+  }
+
+  removeContinueWatching(profileId: string, url: string): ProfileSummary | null {
+    const profile = this.getRawProfile(profileId);
+    if (!profile || !Array.isArray(profile.continueWatching)) {
+      return profile ? toProfileSummary(profile) : null;
+    }
+    const target = this.stripHash(url);
+    profile.continueWatching = profile.continueWatching.filter(
+      (x) => this.stripHash(x.url) !== target,
+    );
+    this.save();
+    return toProfileSummary(profile);
+  }
+
+  clearContinueWatching(profileId: string): void {
+    const profile = this.getRawProfile(profileId);
+    if (!profile || !profile.continueWatching?.length) return;
+    profile.continueWatching = [];
+    this.save();
   }
 }

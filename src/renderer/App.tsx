@@ -3,6 +3,7 @@ import {
   DEFAULT_IMAGE_FILTER,
   type AppSettings,
   type AppStatePayload,
+  type ContinueWatchingItem,
   type CreateProfileInput,
   type LocaleCode,
   type ServiceShortcut,
@@ -310,6 +311,37 @@ export function App() {
     }
   };
 
+  const handleResumeWatching = async (item: ContinueWatchingItem) => {
+    const res = await window.genetta.openWeb(item.url, undefined, item.positionSec);
+    if (!res.ok) {
+      if (res.error === 'kids-blocked') return;
+      if (res.error === 'max-tabs') {
+        showToast(t('tabs.maxReached', { max: webState.maxTabs }));
+        return;
+      }
+      showToast(
+        res.error === 'protocol' ? t('common.errorProtocol') : t('common.errorInvalidUrl'),
+      );
+      return;
+    }
+    if (res.isHttps === false) {
+      showToast(t('common.warningHttp'));
+    }
+  };
+
+  const handleRemoveContinueWatching = async (url: string) => {
+    if (!activeProfile) return;
+    const updated = await window.genetta.removeContinueWatching(activeProfile.id, url);
+    if (!updated) return;
+    setAppState((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        profiles: prev.profiles.map((p) => (p.id === updated.id ? updated : p)),
+      };
+    });
+  };
+
   const handleToggleFullscreen = async () => {
     const entered = await window.genetta.toggleFullscreen();
     if (entered) {
@@ -427,6 +459,12 @@ export function App() {
           t={t}
           onOpenService={(s) => {
             void handleOpenService(s);
+          }}
+          onResumeWatching={(item) => {
+            void handleResumeWatching(item);
+          }}
+          onRemoveContinueWatching={(url) => {
+            void handleRemoveContinueWatching(url);
           }}
           onSwitchTab={(tabId) => {
             void window.genetta.switchTab(tabId);

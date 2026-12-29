@@ -34,6 +34,10 @@ export interface GenettaApi {
     pin?: string,
   ) => Promise<{ ok: boolean; error?: string; state?: AppStatePayload }>;
   clearProfileData: (profileId: string) => Promise<{ ok: boolean }>;
+  removeContinueWatching: (
+    profileId: string,
+    url: string,
+  ) => Promise<ProfileSummary | null>;
   updateProfileLocale: (
     profileId: string,
     locale: LocaleCode,
@@ -45,6 +49,7 @@ export interface GenettaApi {
   openWeb: (
     url: string,
     shortcutId?: string,
+    resumeAtSec?: number,
   ) => Promise<{ ok: boolean; isHttps?: boolean; error?: string }>;
   switchTab: (tabId: string) => Promise<{ ok: boolean }>;
   closeTab: (tabId: string) => Promise<{ ok: boolean }>;

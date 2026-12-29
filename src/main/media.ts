@@ -377,3 +377,122 @@ export async function readVideoStats(
     return empty;
   }
 }
+
+export async function readPlaybackProgress(
+  wc: WebContents,
+): Promise<{ currentTime: number; duration: number; paused: boolean } | null> {
+  if (wc.isDestroyed()) return null;
+
+  const script = `(() => {
+    const videos = [];
+    const collect = (root) => {
+      if (!root || typeof root.querySelectorAll !== 'function') return;
+      for (const v of root.querySelectorAll('video')) videos.push(v);
+      for (const node of root.querySelectorAll('*')) {
+        if (node.shadowRoot) collect(node.shadowRoot);
+      }
+    };
+    collect(document);
+    const candidates = videos.filter(
+      (v) => v.readyState >= 1 && Number.isFinite(v.duration) && v.duration >= 120,
+    );
+    if (candidates.length === 0) return null;
+    const v =
+      candidates.find((x) => !x.paused) ||
+      candidates.sort(
+        (a, b) => b.videoWidth * b.videoHeight - a.videoWidth * a.videoHeight,
+      )[0];
+    return {
+      currentTime: Number(v.currentTime ?? 0),
+      duration: Number(v.duration ?? 0),
+      paused: Boolean(v.paused),
+    };
+  })();`;
+
+  const frames =
+    wc.mainFrame &&
+    Array.isArray(wc.mainFrame.framesInSubtree) &&
+    wc.mainFrame.framesInSubtree.length > 0
+      ? wc.mainFrame.framesInSubtree
+      : wc.mainFrame
+        ? [wc.mainFrame]
+        : [];
+
+  for (const frame of frames) {
+    if (wc.isDestroyed()) return null;
+    try {
+      const res = (await frame.executeJavaScript(script, true)) as {
+        currentTime: number;
+        duration: number;
+        paused: boolean;
+      } | null;
+      if (res && Number.isFinite(res.duration) && res.duration >= 120) {
+        return res;
+      }
+    } catch {
+      // Frame navigating or detached
+    }
+  }
+  return null;
+}
+
+/**
+ * Seeks to targetSec ONLY if the player is still near the start (< 5s).
+ * Never overrides platforms that already resume playback on their own.
+ * Returns true when seeking succeeded or the site already resumed past 5s.
+ */
+export async function seekVideoIfNearStart(
+  wc: WebContents,
+  targetSec: number,
+): Promise<boolean> {
+  if (wc.isDestroyed() || !Number.isFinite(targetSec) || targetSec < 5) {
+    return true;
+  }
+
+  const script = `(() => {
+    const target = ${Number(targetSec.toFixed(1))};
+    const videos = [];
+    const collect = (root) => {
+      if (!root || typeof root.querySelectorAll !== 'function') return;
+      for (const v of root.querySelectorAll('video')) videos.push(v);
+      for (const node of root.querySelectorAll('*')) {
+        if (node.shadowRoot) collect(node.shadowRoot);
+      }
+    };
+    collect(document);
+    const candidates = videos.filter(
+      (v) => v.readyState >= 1 && Number.isFinite(v.duration) && v.duration >= 120,
+    );
+    if (candidates.length === 0) return false;
+    const v =
+      candidates.find((x) => !x.paused) ||
+      candidates.sort(
+        (a, b) => b.videoWidth * b.videoHeight - a.videoWidth * a.videoHeight,
+      )[0];
+    if (v.currentTime >= 5) return true;
+    if (target < v.duration - 10) {
+      v.currentTime = target;
+    }
+    return true;
+  })();`;
+
+  const frames =
+    wc.mainFrame &&
+    Array.isArray(wc.mainFrame.framesInSubtree) &&
+    wc.mainFrame.framesInSubtree.length > 0
+      ? wc.mainFrame.framesInSubtree
+      : wc.mainFrame
+        ? [wc.mainFrame]
+        : [];
+
+  for (const frame of frames) {
+    if (wc.isDestroyed()) return false;
+    try {
+      const done = Boolean(await frame.executeJavaScript(script, true));
+      if (done) return true;
+    } catch {
+      // Frame navigating or detached
+    }
+  }
+  return false;
+}

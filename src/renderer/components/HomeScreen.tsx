@@ -5,6 +5,7 @@ import {
   localeToDefaultRegion,
 } from '../../shared/catalog.js';
 import type {
+  ContinueWatchingItem,
   ProfileSummary,
   RegionCode,
   ServiceShortcut,
@@ -22,6 +23,8 @@ interface HomeScreenProps {
   onToggleTheme: () => void;
   t: (key: string, params?: Record<string, string | number>) => string;
   onOpenService: (shortcut: ServiceShortcut) => void;
+  onResumeWatching: (item: ContinueWatchingItem) => void;
+  onRemoveContinueWatching: (url: string) => void;
   onSwitchTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onControlTabMedia: (tabId: string, action: 'toggle-play' | 'toggle-mute') => void;
@@ -41,6 +44,17 @@ function normalizeSearch(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
+function formatDuration(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+  return `${m}:${String(r).padStart(2, '0')}`;
+}
+
 export function HomeScreen({
   profile,
   hasMultipleProfiles,
@@ -49,6 +63,8 @@ export function HomeScreen({
   onToggleTheme,
   t,
   onOpenService,
+  onResumeWatching,
+  onRemoveContinueWatching,
   onSwitchTab,
   onCloseTab,
   onControlTabMedia,
@@ -396,6 +412,53 @@ export function HomeScreen({
               </div>
             </div>
           ))}
+        </section>
+      )}
+
+      {profile.continueWatching.length > 0 && !reordering && (
+        <section className="continue-section" aria-label={t('home.continueWatching')}>
+          <h2 className="section-title">{t('home.continueWatching')}</h2>
+          <div className="service-list">
+            {profile.continueWatching.map((item) => {
+              const pct = Math.max(
+                0,
+                Math.min(100, (item.positionSec / Math.max(1, item.durationSec)) * 100),
+              );
+              return (
+                <div key={item.url} className="continue-row">
+                  <button
+                    type="button"
+                    className="continue-btn"
+                    title={item.url}
+                    onClick={() => onResumeWatching(item)}
+                  >
+                    <div className="continue-text">
+                      <span className="service-name">{item.title}</span>
+                      <span className="continue-meta">
+                        {item.domain} · {formatDuration(item.positionSec)} /{' '}
+                        {formatDuration(item.durationSec)}
+                      </span>
+                    </div>
+                    <div className="continue-progress" aria-hidden="true">
+                      <div
+                        className="continue-progress-fill"
+                        style={{ width: `${pct.toFixed(1)}%` }}
+                      />
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    title={t('home.removeContinueWatching')}
+                    aria-label={t('home.removeContinueWatching')}
+                    onClick={() => onRemoveContinueWatching(item.url)}
+                  >
+                    ✕
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </section>
       )}
 

@@ -135,3 +135,8 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** Ampliar el catálogo con **Audible**, **Pocket Casts**, **TuneIn** e **iVoox** (`es`/`pt`) renombrando `category.music` a **Audio y pódcasts** en los 10 idiomas. Separar visualmente **Vídeo y directo** de **Audio y pódcasts** en Inicio cuando el perfil tiene ambos (sin cajas ni secciones vacías). Detectar reproducción por pestaña con `audio-state-changed` / `isCurrentlyAudible()` para mostrar indicador `♪` en `WebBar` y una franja compacta de control en Inicio (saltar a la pestaña, Reproducir/Pausa y Silenciar). Añadir la opción desactivada por defecto `preventSleepDuringPlayback` (`powerSaveBlocker.start('prevent-display-sleep')`) en Ajustes.
 - **Motivo:** Facilitar escuchar música, audiolibros o pódcasts en segundo plano sin perder control de la pestaña y respetar la preferencia del usuario sobre la suspensión de pantalla.
 - **Estado:** Aprobada (2026-12-29).
+
+### Fase 2C: memoria local «Seguir viendo»
+- **Decisión:** Guardar localmente por perfil en `genetta-store.json` (máximo 8 elementos, cero telemetría) el progreso de vídeos `>= 2 min` entre el `2 %` y el `95 %` (muestreo cada `15 s`, al volver a Inicio y al cerrar pestaña), eliminándose al superar el `95 %`, pulsar `✕` o usar **Borrar datos de navegación**. Al reabrir desde Inicio, `seekVideoIfNearStart()` solo adelanta si el reproductor sigue en `< 5 s` para no interferir con servicios que ya recuerdan la posición.
+- **Motivo:** Añadir memoria de posición útil para webs sin historial propio (p. ej. canales autonómicos o sin cuenta) sin romper las plataformas que gestionan su propio progreso.
+- **Estado:** Aprobada (2026-12-29).

@@ -32,12 +32,14 @@ contextBridge.exposeInMainWorld('genetta', {
     ipcRenderer.invoke('profile:delete', profileId, pin),
   clearProfileData: (profileId: string) =>
     ipcRenderer.invoke('profile:clear-data', profileId),
+  removeContinueWatching: (profileId: string, url: string) =>
+    ipcRenderer.invoke('profile:remove-continue-watching', profileId, url),
   updateProfileLocale: (profileId: string, locale: LocaleCode) =>
     ipcRenderer.invoke('profile:update-locale', profileId, locale),
   updateShortcuts: (profileId: string, shortcuts: ServiceShortcut[]) =>
     ipcRenderer.invoke('profile:update-shortcuts', profileId, shortcuts),
-  openWeb: (url: string, shortcutId?: string) =>
-    ipcRenderer.invoke('web:open', url, shortcutId),
+  openWeb: (url: string, shortcutId?: string, resumeAtSec?: number) =>
+    ipcRenderer.invoke('web:open', url, shortcutId, resumeAtSec),
   switchTab: (tabId: string) => ipcRenderer.invoke('web:switch-tab', tabId),
   closeTab: (tabId: string) => ipcRenderer.invoke('web:close-tab', tabId),
   controlTabMedia: (tabId: string, action: 'toggle-play' | 'toggle-mute') =>

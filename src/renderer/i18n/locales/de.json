@@ -96,6 +96,8 @@
   "category.music": "Audio & Podcasts",
   "home.sectionVideo": "Video & Live",
   "home.sectionAudio": "Audio & Podcasts",
+  "home.continueWatching": "Weiterschauen",
+  "home.removeContinueWatching": "Aus Weiterschauen entfernen",
   "audio.nowPlaying": "Läuft im Hintergrund",
   "audio.mute": "Stumm",
   "audio.unmute": "Ton an",

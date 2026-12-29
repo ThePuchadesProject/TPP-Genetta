@@ -216,6 +216,15 @@ export interface CatalogEntry {
   needsUserUrl?: boolean;
 }
 
+export interface ContinueWatchingItem {
+  url: string;
+  title: string;
+  domain: string;
+  positionSec: number;
+  durationSec: number;
+  updatedAt: number;
+}
+
 export interface ProfileSummary {
   id: string;
   name: string;
@@ -224,6 +233,7 @@ export interface ProfileSummary {
   shortcuts: ServiceShortcut[];
   allowedDomains: string[];
   locale: LocaleCode;
+  continueWatching: ContinueWatchingItem[];
 }
 
 export interface AppSettings {

@@ -31,7 +31,13 @@ import { GenettaStore, readVideoDecodeModeSync } from './store.js';
 import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
 import { addToSteam, isAddedToSteam, isSteamOS } from './steam.js';
 import { GenettaUpdater } from './updater.js';
-import { controlMedia, enqueueFilterUpdate, readVideoStats } from './media.js';
+import {
+  controlMedia,
+  enqueueFilterUpdate,
+  readPlaybackProgress,
+  readVideoStats,
+  seekVideoIfNearStart,
+} from './media.js';
 import {
   cleanupKWinPipHelper,
   ensureKWinPipHelper,
@@ -54,6 +60,8 @@ interface ManagedTab {
   view: WebContentsView;
   warning: 'http' | null;
   hasPlayedMedia: boolean;
+  pendingResumePos?: number;
+  lastSavedPosSec?: number;
 }
 
 const videoDecodeMode = readVideoDecodeModeSync(app.getPath('userData'));
@@ -86,6 +94,7 @@ let returnToPipAfterFullscreen = false;
 let keyboardCaptureMode = false;
 let sleepTimerEndsAt: number | null = null;
 let sleepTimerHandle: NodeJS.Timeout | null = null;
+let progressTimerHandle: NodeJS.Timeout | null = null;
 let powerSaveBlockerId: number | null = null;
 let honestUserAgent = '';
 let widevineStatus: WidevineStatusInfo = { state: 'unknown' };
@@ -337,6 +346,79 @@ function buildAppState(): AppStatePayload {
     isSteamOS: isSteamOS(),
     isAddedToSteam: isSteamOS() ? isAddedToSteam() : false,
   };
+}
+
+function stopProgressTimer(): void {
+  if (progressTimerHandle) {
+    clearInterval(progressTimerHandle);
+    progressTimerHandle = null;
+  }
+}
+
+async function saveTabProgress(tab: ManagedTab): Promise<void> {
+  if (!activeProfileId || tab.view.webContents.isDestroyed()) return;
+  const wc = tab.view.webContents;
+  const url = wc.getURL();
+  if (!url.startsWith('https://') && !url.startsWith('http://')) return;
+  const domain = extractDomain(url);
+  if (!domain) return;
+
+  const progress = await readPlaybackProgress(wc);
+  if (!progress) return;
+
+  const posSec = Math.floor(progress.currentTime);
+  const ratio = progress.currentTime / progress.duration;
+  if (
+    tab.lastSavedPosSec !== undefined &&
+    Math.abs(tab.lastSavedPosSec - posSec) < 5 &&
+    ratio < 0.95
+  ) {
+    return;
+  }
+
+  const changed = store.upsertContinueWatching(activeProfileId, {
+    url,
+    title: wc.getTitle() || tab.fallbackTitle || domain,
+    domain,
+    positionSec: posSec,
+    durationSec: Math.floor(progress.duration),
+    updatedAt: Date.now(),
+  });
+  if (changed) {
+    tab.lastSavedPosSec = posSec;
+    emitAppState();
+  }
+}
+
+function ensureProgressTimer(): void {
+  if (progressTimerHandle) return;
+  progressTimerHandle = setInterval(() => {
+    for (const tab of tabs.values()) {
+      const wc = tab.view.webContents;
+      if (wc.isDestroyed()) continue;
+      if (tab.id === activeTabId || wc.isCurrentlyAudible()) {
+        void saveTabProgress(tab);
+      }
+    }
+  }, 15_000);
+  progressTimerHandle.unref();
+}
+
+function scheduleResumeSeek(tab: ManagedTab): void {
+  if (!tab.pendingResumePos || tab.pendingResumePos < 5) return;
+  const targetSec = tab.pendingResumePos;
+  for (const delay of [1500, 3500, 6000]) {
+    const timer = setTimeout(() => {
+      if (tab.view.webContents.isDestroyed()) return;
+      if (tab.pendingResumePos !== targetSec) return;
+      void seekVideoIfNearStart(tab.view.webContents, targetSec).then((done) => {
+        if (done && tab.pendingResumePos === targetSec) {
+          tab.pendingResumePos = undefined;
+        }
+      });
+    }, delay);
+    timer.unref();
+  }
 }
 
 function stopPowerSaveBlocker(): void {
@@ -661,6 +743,7 @@ function destroyTab(tabId: string): void {
     }
     webVisible = false;
     webBarVisible = true;
+    stopProgressTimer();
   }
   updatePowerSaveBlocker();
 }
@@ -669,6 +752,7 @@ function destroyAllTabs(): void {
   if (pipMode || returnToPipAfterFullscreen) {
     setPipMode(false);
   }
+  stopProgressTimer();
   for (const id of [...tabOrder]) {
     destroyTab(id);
   }
@@ -757,6 +841,10 @@ function setPipMode(next: boolean): boolean {
 }
 
 function returnToHome(): void {
+  if (activeTabId) {
+    const tab = tabs.get(activeTabId);
+    if (tab) void saveTabProgress(tab);
+  }
   if (pipMode || returnToPipAfterFullscreen) {
     setPipMode(false);
   }
@@ -1058,6 +1146,7 @@ function createTabForProfile(
   });
   wc.on('did-finish-load', () => {
     applySavedFilterToTab(tab);
+    scheduleResumeSeek(tab);
     if (!tab.shortcutId) return;
     const currentProfile = store.getRawProfile(profileId);
     const shortcut = currentProfile?.shortcuts.find((s) => s.id === tab.shortcutId);
@@ -1090,6 +1179,7 @@ function createTabForProfile(
   }
   tabs.set(tabId, tab);
   tabOrder.push(tabId);
+  ensureProgressTimer();
   return tab;
 }
 
@@ -1183,9 +1273,26 @@ function registerIpcHandlers(): void {
     }
     destroyAllTabs();
     await clearProfilePartition(profileId, false);
+    store.clearContinueWatching(profileId);
+    emitAppState();
     emitWebState();
     return { ok: true };
   });
+
+  ipcMain.handle(
+    'profile:remove-continue-watching',
+    (event, profileId: unknown, url: unknown) => {
+      assertTrustedIpcSender(event);
+      if (
+        typeof profileId !== 'string' ||
+        profileId !== activeProfileId ||
+        typeof url !== 'string'
+      ) {
+        return null;
+      }
+      return store.removeContinueWatching(profileId, url);
+    },
+  );
 
   ipcMain.handle('profile:update-locale', (event, profileId: unknown, locale: unknown) => {
     assertTrustedIpcSender(event);
@@ -1201,49 +1308,66 @@ function registerIpcHandlers(): void {
     return store.updateShortcuts(profileId, shortcuts as ServiceShortcut[]);
   });
 
-  ipcMain.handle('web:open', (event, rawUrl: unknown, shortcutId?: unknown) => {
-    assertTrustedIpcSender(event);
-    if (!activeProfileId) return { ok: false, error: 'no-profile' };
-    if (typeof rawUrl !== 'string') return { ok: false, error: 'invalid' };
-    const checked = validateServiceUrl(rawUrl);
-    if (!checked.ok || !checked.url) return { ok: false, error: checked.error ?? 'invalid' };
+  ipcMain.handle(
+    'web:open',
+    (event, rawUrl: unknown, shortcutId?: unknown, resumeAtSec?: unknown) => {
+      assertTrustedIpcSender(event);
+      if (!activeProfileId) return { ok: false, error: 'no-profile' };
+      if (typeof rawUrl !== 'string') return { ok: false, error: 'invalid' };
+      const checked = validateServiceUrl(rawUrl);
+      if (!checked.ok || !checked.url) return { ok: false, error: checked.error ?? 'invalid' };
 
-    const profile = store.getRawProfile(activeProfileId);
-    if (profile?.isKids && !isHostAllowedForKids(checked.url, profile.allowedDomains)) {
-      emitBlockedKids(checked.url);
-      return { ok: false, error: 'kids-blocked' };
-    }
-
-    const sId = typeof shortcutId === 'string' ? shortcutId : undefined;
-    const normTarget = normalizeUrlForMatch(checked.url);
-
-    // Reuse existing tab if matching shortcutId or origin+path.
-    for (const id of tabOrder) {
-      const tab = tabs.get(id);
-      if (!tab || tab.view.webContents.isDestroyed()) continue;
-      if ((sId && tab.shortcutId === sId) || normalizeUrlForMatch(tab.view.webContents.getURL()) === normTarget) {
-        activeTabId = tab.id;
-        webVisible = true;
-        webBarVisible = true;
-        updateWebViewBounds();
-        emitWebState();
-        return { ok: true, isHttps: checked.isHttps };
+      const profile = store.getRawProfile(activeProfileId);
+      if (profile?.isKids && !isHostAllowedForKids(checked.url, profile.allowedDomains)) {
+        emitBlockedKids(checked.url);
+        return { ok: false, error: 'kids-blocked' };
       }
-    }
 
-    if (tabs.size >= MAX_TABS) {
-      return { ok: false, error: 'max-tabs' };
-    }
+      const sId = typeof shortcutId === 'string' ? shortcutId : undefined;
+      const resumePos =
+        typeof resumeAtSec === 'number' && Number.isFinite(resumeAtSec) && resumeAtSec >= 5
+          ? resumeAtSec
+          : undefined;
+      const normTarget = normalizeUrlForMatch(checked.url);
 
-    const tab = createTabForProfile(activeProfileId, checked.url, Boolean(checked.isHttps), sId);
-    activeTabId = tab.id;
-    webVisible = true;
-    webBarVisible = true;
-    updateWebViewBounds();
-    tab.view.webContents.loadURL(checked.url).catch(() => {});
-    emitWebState();
-    return { ok: true, isHttps: checked.isHttps };
-  });
+      // Reuse existing tab if matching shortcutId or origin+path.
+      for (const id of tabOrder) {
+        const tab = tabs.get(id);
+        if (!tab || tab.view.webContents.isDestroyed()) continue;
+        if (
+          (sId && tab.shortcutId === sId) ||
+          normalizeUrlForMatch(tab.view.webContents.getURL()) === normTarget
+        ) {
+          activeTabId = tab.id;
+          webVisible = true;
+          webBarVisible = true;
+          if (resumePos) {
+            tab.pendingResumePos = resumePos;
+            scheduleResumeSeek(tab);
+          }
+          updateWebViewBounds();
+          emitWebState();
+          return { ok: true, isHttps: checked.isHttps };
+        }
+      }
+
+      if (tabs.size >= MAX_TABS) {
+        return { ok: false, error: 'max-tabs' };
+      }
+
+      const tab = createTabForProfile(activeProfileId, checked.url, Boolean(checked.isHttps), sId);
+      if (resumePos) {
+        tab.pendingResumePos = resumePos;
+      }
+      activeTabId = tab.id;
+      webVisible = true;
+      webBarVisible = true;
+      updateWebViewBounds();
+      tab.view.webContents.loadURL(checked.url).catch(() => {});
+      emitWebState();
+      return { ok: true, isHttps: checked.isHttps };
+    },
+  );
 
   ipcMain.handle('web:switch-tab', (event, tabId: unknown) => {
     assertTrustedIpcSender(event);
@@ -1256,9 +1380,12 @@ function registerIpcHandlers(): void {
     return { ok: true };
   });
 
-  ipcMain.handle('web:close-tab', (event, tabId: unknown) => {
+  ipcMain.handle('web:close-tab', async (event, tabId: unknown) => {
     assertTrustedIpcSender(event);
-    if (typeof tabId !== 'string' || !tabs.has(tabId)) return { ok: false };
+    if (typeof tabId !== 'string') return { ok: false };
+    const tab = tabs.get(tabId);
+    if (!tab) return { ok: false };
+    await saveTabProgress(tab);
     destroyTab(tabId);
     updateWebViewBounds();
     emitWebState();
@@ -1625,6 +1752,7 @@ app.whenReady().then(async () => {
 
 app.on('will-quit', () => {
   clearSleepTimer();
+  stopProgressTimer();
   stopPowerSaveBlocker();
   gamepad?.stop();
   gamepad = null;
@@ -1633,6 +1761,7 @@ app.on('will-quit', () => {
 
 app.on('window-all-closed', () => {
   clearSleepTimer();
+  stopProgressTimer();
   stopPowerSaveBlocker();
   gamepad?.stop();
   gamepad = null;
