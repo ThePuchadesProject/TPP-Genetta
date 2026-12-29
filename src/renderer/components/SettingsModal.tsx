@@ -5,6 +5,7 @@ import type {
   AppStatePayload,
   LocaleCode,
   ProfileSummary,
+  ThemeMode,
   UiScale,
   VideoDecodeMode,
 } from '../../shared/types.js';
@@ -69,14 +70,14 @@ export function SettingsModal({
         <div className="tabs-row">
           <button
             type="button"
-            className={tab === 'general' ? 'primary' : ''}
+            className={`tab-switch ${tab === 'general' ? 'active' : ''}`}
             onClick={() => setTab('general')}
           >
             {t('settings.tabGeneral')}
           </button>
           <button
             type="button"
-            className={tab === 'about' ? 'primary' : ''}
+            className={`tab-switch ${tab === 'about' ? 'active' : ''}`}
             onClick={() => setTab('about')}
           >
             {t('settings.tabAbout')}
@@ -84,17 +85,36 @@ export function SettingsModal({
         </div>
 
         {tab === 'general' ? (
-          <>
-            {activeProfile && (
-              <div className="field">
-                <label htmlFor="set-profile-locale">
-                  {t('settings.profileLanguage')} ({activeProfile.name})
-                </label>
+          <div>
+            <section className="setting-section">
+              {activeProfile && (
+                <div className="setting-row">
+                  <label htmlFor="set-profile-locale">
+                    {t('settings.profileLanguage')} ({activeProfile.name})
+                  </label>
+                  <select
+                    id="set-profile-locale"
+                    value={activeProfile.locale}
+                    onChange={(e) => {
+                      void onUpdateProfileLocale(activeProfile.id, e.target.value as LocaleCode);
+                    }}
+                  >
+                    {LOCALE_OPTIONS.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.nativeName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="setting-row">
+                <label htmlFor="set-locale">{t('settings.appLanguage')}</label>
                 <select
-                  id="set-profile-locale"
-                  value={activeProfile.locale}
+                  id="set-locale"
+                  value={settings.locale}
                   onChange={(e) => {
-                    void onUpdateProfileLocale(activeProfile.id, e.target.value as LocaleCode);
+                    void onUpdateSettings({ locale: e.target.value as LocaleCode });
                   }}
                 >
                   {LOCALE_OPTIONS.map((opt) => (
@@ -104,152 +124,149 @@ export function SettingsModal({
                   ))}
                 </select>
               </div>
-            )}
+            </section>
 
-            <div className="field">
-              <label htmlFor="set-locale">{t('settings.appLanguage')}</label>
-              <select
-                id="set-locale"
-                value={settings.locale}
-                onChange={(e) => {
-                  void onUpdateSettings({ locale: e.target.value as LocaleCode });
-                }}
-              >
-                {LOCALE_OPTIONS.map((opt) => (
-                  <option key={opt.code} value={opt.code}>
-                    {opt.nativeName}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="field">
-              <label htmlFor="set-scale">{t('settings.uiScale')}</label>
-              <select
-                id="set-scale"
-                value={settings.uiScale}
-                onChange={(e) => {
-                  void onUpdateSettings({ uiScale: e.target.value as UiScale });
-                }}
-              >
-                <option value="deck">{t('settings.scaleDeck')}</option>
-                <option value="tv-1080">{t('settings.scaleTv1080')}</option>
-                <option value="tv-4k">{t('settings.scaleTv4k')}</option>
-              </select>
-            </div>
-
-            <label className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={settings.animationsEnabled}
-                onChange={(e) => {
-                  void onUpdateSettings({ animationsEnabled: e.target.checked });
-                }}
-              />
-              <span>{t('settings.animations')}</span>
-            </label>
-
-            <div className="field">
-              <label htmlFor="set-decode">{t('settings.videoDecode')}</label>
-              <select
-                id="set-decode"
-                value={settings.videoDecodeMode}
-                onChange={(e) => {
-                  void handleDecodeChange(e.target.value as VideoDecodeMode);
-                }}
-              >
-                <option value="hardware">{t('settings.decodeHardware')}</option>
-                <option value="software">{t('settings.decodeSoftware')}</option>
-              </select>
-              {decodeChanged && (
-                <span className="field-hint">{t('common.restartRequired')}</span>
-              )}
-            </div>
-
-            {activeProfile && !confirmingDelete && !confirmingClearData && (
-              <div
-                className="modal-footer"
-                style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmingDelete(false);
-                    setConfirmingClearData(true);
+            <section className="setting-section">
+              <div className="setting-row">
+                <label htmlFor="set-scale">{t('settings.uiScale')}</label>
+                <select
+                  id="set-scale"
+                  value={settings.uiScale}
+                  onChange={(e) => {
+                    void onUpdateSettings({ uiScale: e.target.value as UiScale });
                   }}
                 >
-                  {t('settings.clearData')} ({activeProfile.name})
-                </button>
-                <button
-                  type="button"
-                  className="danger"
-                  onClick={() => {
-                    setConfirmingClearData(false);
-                    setConfirmingDelete(true);
+                  <option value="deck">{t('settings.scaleDeck')}</option>
+                  <option value="tv-1080">{t('settings.scaleTv1080')}</option>
+                  <option value="tv-4k">{t('settings.scaleTv4k')}</option>
+                </select>
+              </div>
+
+              <div className="setting-row">
+                <label htmlFor="set-theme">{t('settings.theme')}</label>
+                <select
+                  id="set-theme"
+                  value={settings.theme}
+                  onChange={(e) => {
+                    void onUpdateSettings({ theme: e.target.value as ThemeMode });
                   }}
                 >
-                  {t('settings.deleteProfile')} ({activeProfile.name})
-                </button>
+                  <option value="dark">{t('settings.themeDark')}</option>
+                  <option value="light">{t('settings.themeLight')}</option>
+                </select>
               </div>
-            )}
 
-            {activeProfile && confirmingClearData && (
-              <div className="modal-panel" style={{ background: 'var(--bg)' }}>
-                <p style={{ margin: 0 }}>
-                  {t('settings.clearDataConfirm', { name: activeProfile.name })}
-                </p>
-                <div className="modal-footer">
-                  <button type="button" onClick={() => setConfirmingClearData(false)}>
-                    {t('common.cancel')}
-                  </button>
-                  <button
-                    type="button"
-                    className="danger"
-                    onClick={() => {
-                      void handleConfirmClearData();
-                    }}
-                  >
-                    {t('settings.clearDataAction')}
-                  </button>
-                </div>
+              <div className="setting-row">
+                <label htmlFor="set-animations">{t('settings.animations')}</label>
+                <input
+                  id="set-animations"
+                  type="checkbox"
+                  checked={settings.animationsEnabled}
+                  onChange={(e) => {
+                    void onUpdateSettings({ animationsEnabled: e.target.checked });
+                  }}
+                />
               </div>
-            )}
 
-            {activeProfile && confirmingDelete && (
-              <div className="modal-panel" style={{ background: 'var(--bg)' }}>
-                <p style={{ margin: 0 }}>
-                  {t('profile.deleteConfirm', { name: activeProfile.name })}
-                </p>
-                <div className="modal-footer">
-                  <button type="button" onClick={() => setConfirmingDelete(false)}>
-                    {t('common.cancel')}
-                  </button>
-                  <button
-                    type="button"
-                    className="danger"
-                    onClick={() => {
-                      void handleConfirmDelete();
-                    }}
-                  >
-                    {t('common.delete')}
-                  </button>
+              <div className="setting-row">
+                <div className="setting-row-label">
+                  <label htmlFor="set-decode">{t('settings.videoDecode')}</label>
+                  {decodeChanged && (
+                    <span className="field-hint">{t('common.restartRequired')}</span>
+                  )}
                 </div>
+                <select
+                  id="set-decode"
+                  value={settings.videoDecodeMode}
+                  onChange={(e) => {
+                    void handleDecodeChange(e.target.value as VideoDecodeMode);
+                  }}
+                >
+                  <option value="hardware">{t('settings.decodeHardware')}</option>
+                  <option value="software">{t('settings.decodeSoftware')}</option>
+                </select>
               </div>
+            </section>
+
+            {activeProfile && (
+              <section className="setting-section">
+                {!confirmingDelete && !confirmingClearData && (
+                  <div className="row-inline">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmingDelete(false);
+                        setConfirmingClearData(true);
+                      }}
+                    >
+                      {t('settings.clearData')} ({activeProfile.name})
+                    </button>
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={() => {
+                        setConfirmingClearData(false);
+                        setConfirmingDelete(true);
+                      }}
+                    >
+                      {t('settings.deleteProfile')} ({activeProfile.name})
+                    </button>
+                  </div>
+                )}
+
+                {confirmingClearData && (
+                  <div className="inline-confirm">
+                    <p className="muted-text">
+                      {t('settings.clearDataConfirm', { name: activeProfile.name })}
+                    </p>
+                    <div className="modal-footer">
+                      <button type="button" onClick={() => setConfirmingClearData(false)}>
+                        {t('common.cancel')}
+                      </button>
+                      <button
+                        type="button"
+                        className="danger"
+                        onClick={() => {
+                          void handleConfirmClearData();
+                        }}
+                      >
+                        {t('settings.clearDataAction')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {confirmingDelete && (
+                  <div className="inline-confirm">
+                    <p className="muted-text">
+                      {t('profile.deleteConfirm', { name: activeProfile.name })}
+                    </p>
+                    <div className="modal-footer">
+                      <button type="button" onClick={() => setConfirmingDelete(false)}>
+                        {t('common.cancel')}
+                      </button>
+                      <button
+                        type="button"
+                        className="danger"
+                        onClick={() => {
+                          void handleConfirmDelete();
+                        }}
+                      >
+                        {t('common.delete')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
             )}
-          </>
+          </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div className="brand-row" style={{ gap: '1rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div className="brand-row">
               <img src={logotpp} alt="ThePuchadesProject" className="about-logo" />
               <div>
                 <h3 style={{ margin: 0 }}>{t('app.name')}</h3>
-                <p
-                  style={{
-                    margin: '0.25rem 0 0 0',
-                    color: 'var(--text-muted)',
-                    fontSize: '0.9rem',
-                  }}
-                >
+                <p className="muted-text" style={{ marginTop: '4px' }}>
                   {t('about.description')}
                 </p>
               </div>
@@ -270,15 +287,17 @@ export function SettingsModal({
               <dd>ThePuchadesProject (thepuchadesproject.com)</dd>
             </dl>
 
-            <p className="field-hint" style={{ margin: 0 }}>
-              {t('about.networkNotice')}
-            </p>
-            <p className="field-hint" style={{ margin: 0 }}>
-              {t('about.securityNote')}
-            </p>
-            <p className="field-hint" style={{ margin: 0 }}>
-              {t('about.nonAffiliation')}
-            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <p className="field-hint" style={{ margin: 0 }}>
+                {t('about.networkNotice')}
+              </p>
+              <p className="field-hint" style={{ margin: 0 }}>
+                {t('about.securityNote')}
+              </p>
+              <p className="field-hint" style={{ margin: 0 }}>
+                {t('about.nonAffiliation')}
+              </p>
+            </div>
           </div>
         )}
       </div>

@@ -30,6 +30,8 @@ export type ServiceCategory =
 
 export type UiScale = 'deck' | 'tv-1080' | 'tv-4k';
 
+export type ThemeMode = 'dark' | 'light';
+
 export type VideoDecodeMode = 'hardware' | 'software';
 
 export interface ServiceShortcut {
@@ -66,6 +68,7 @@ export interface AppSettings {
   locale: LocaleCode;
   onboardingCompleted: boolean;
   uiScale: UiScale;
+  theme: ThemeMode;
   animationsEnabled: boolean;
   videoDecodeMode: VideoDecodeMode;
 }

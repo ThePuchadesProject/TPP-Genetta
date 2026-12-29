@@ -166,7 +166,7 @@ export function OnboardingWizard({
     <div className="wizard-shell">
       <div className="modal-header">
         <div>
-          <h1 className="app-title">{t('onboarding.title')}</h1>
+          <h1 className="hero-title">{t('onboarding.title')}</h1>
           <div className="field-hint">
             {step === 1 ? t('onboarding.step1') : t('onboarding.step2')}
           </div>
@@ -179,7 +179,11 @@ export function OnboardingWizard({
       </div>
 
       {step === 1 ? (
-        <form className="modal-panel" style={{ maxWidth: '640px', margin: '1rem auto' }} onSubmit={handleStep1Next}>
+        <form
+          className="page-column"
+          style={{ margin: '16px 0' }}
+          onSubmit={handleStep1Next}
+        >
           <div className="field">
             <label htmlFor="prof-name">{t('onboarding.nameLabel')}</label>
             <input
@@ -233,29 +237,26 @@ export function OnboardingWizard({
 
           {error && <p className="error-text">{error}</p>}
 
-          <div className="modal-footer">
+          <div className="actions-row">
             <button type="submit" className="primary">
-              {t('common.next')}
+              {t('common.next')} →
             </button>
           </div>
         </form>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', paddingBottom: '2rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', paddingBottom: '32px' }}>
           <div className="row-inline" style={{ justifyContent: 'space-between' }}>
-            <span className="profile-pill">
+            <span className="profile-label">
               {t('onboarding.selectedCount', { count: totalSelected })}
             </span>
             <div className="row-inline">
-              <button
-                type="button"
-                onClick={() => setShowOtherRegions((v) => !v)}
-              >
+              <button type="button" onClick={() => setShowOtherRegions((v) => !v)}>
                 {showOtherRegions
                   ? t('onboarding.hideOtherRegions')
                   : t('onboarding.showAllRegions')}
               </button>
               <button type="button" onClick={() => setStep(1)}>
-                {t('common.back')}
+                ← {t('common.back')}
               </button>
               <button
                 type="button"
@@ -269,27 +270,29 @@ export function OnboardingWizard({
             </div>
           </div>
 
-          <h3 className="catalog-section-title">{t('onboarding.recommendedHeading')}</h3>
-          <div className="catalog-grid">
-            {recommendedEntries.map((entry) => {
-              const selected = selectedIds.has(entry.id);
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  className={`catalog-chip ${selected ? 'selected' : ''}`}
-                  onClick={() => toggleCatalogEntry(entry)}
-                >
-                  <strong style={{ fontSize: '1rem' }}>{entry.name}</strong>
-                  <span className="service-category">{t(`category.${entry.category}`)}</span>
-                </button>
-              );
-            })}
+          <div className="field">
+            <h3 className="catalog-section-title">{t('onboarding.recommendedHeading')}</h3>
+            <div className="catalog-list">
+              {recommendedEntries.map((entry) => {
+                const selected = selectedIds.has(entry.id);
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className={`catalog-item ${selected ? 'selected' : ''}`}
+                    onClick={() => toggleCatalogEntry(entry)}
+                  >
+                    <strong>{entry.name}</strong>
+                    <span className="service-category">{t(`category.${entry.category}`)}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {showOtherRegions && (
-            <div>
-              <div className="row-inline" style={{ marginTop: '0.6rem', marginBottom: '0.5rem' }}>
+            <div className="section-block">
+              <div className="row-inline">
                 <label htmlFor="region-select">{t('onboarding.regionFilterLabel')}</label>
                 <select
                   id="region-select"
@@ -304,17 +307,17 @@ export function OnboardingWizard({
                   ))}
                 </select>
               </div>
-              <div className="catalog-grid">
+              <div className="catalog-list">
                 {otherRegionEntries.map((entry) => {
                   const selected = selectedIds.has(entry.id);
                   return (
                     <button
                       key={entry.id}
                       type="button"
-                      className={`catalog-chip ${selected ? 'selected' : ''}`}
+                      className={`catalog-item ${selected ? 'selected' : ''}`}
                       onClick={() => toggleCatalogEntry(entry)}
                     >
-                      <strong style={{ fontSize: '1rem' }}>{entry.name}</strong>
+                      <strong>{entry.name}</strong>
                       <span className="service-category">{t(`category.${entry.category}`)}</span>
                     </button>
                   );
@@ -324,7 +327,7 @@ export function OnboardingWizard({
           )}
 
           {selectedServerEntries.length > 0 && (
-            <div className="modal-panel" style={{ maxWidth: '100%' }}>
+            <section className="section-block">
               {selectedServerEntries.map((entry) => (
                 <div key={entry.id} className="field">
                   <label htmlFor={`srv-${entry.id}`}>
@@ -341,24 +344,22 @@ export function OnboardingWizard({
                   />
                 </div>
               ))}
-            </div>
+            </section>
           )}
 
-          <div className="modal-panel" style={{ maxWidth: '100%' }}>
-            <h3 className="catalog-section-title" style={{ marginTop: 0 }}>
-              {t('onboarding.customUrlHeading')}
-            </h3>
+          <section className="section-block">
+            <h3 className="catalog-section-title">{t('onboarding.customUrlHeading')}</h3>
             <div className="row-inline">
               <input
                 type="text"
-                style={{ flex: '1 1 200px' }}
+                style={{ flex: '1 1 180px' }}
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 placeholder={t('onboarding.customNamePlaceholder')}
               />
               <input
                 type="url"
-                style={{ flex: '2 1 280px' }}
+                style={{ flex: '2 1 260px' }}
                 value={customUrl}
                 onChange={(e) => setCustomUrl(e.target.value)}
                 placeholder={t('onboarding.customUrlPlaceholder')}
@@ -371,13 +372,13 @@ export function OnboardingWizard({
             {customShortcuts.length > 0 && (
               <div className="row-inline">
                 {customShortcuts.map((cs) => (
-                  <span key={cs.id} className="profile-pill">
+                  <span key={cs.id} className="profile-label">
                     {cs.name}
                   </span>
                 ))}
               </div>
             )}
-          </div>
+          </section>
         </div>
       )}
     </div>

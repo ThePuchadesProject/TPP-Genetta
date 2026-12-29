@@ -77,6 +77,7 @@ export function App() {
   useEffect(() => {
     if (!appState) return;
     document.documentElement.dataset.scale = appState.settings.uiScale;
+    document.documentElement.dataset.theme = appState.settings.theme;
     document.documentElement.dataset.animations = appState.settings.animationsEnabled
       ? 'on'
       : 'off';
@@ -215,9 +216,6 @@ export function App() {
           }}
           onToggleFullscreen={() => {
             void handleToggleFullscreen();
-          }}
-          onSetBarVisible={(visible) => {
-            void window.genetta.setWebBarVisible(visible);
           }}
         />
         {toast && <div className="toast">{toast}</div>}

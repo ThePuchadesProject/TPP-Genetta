@@ -90,3 +90,8 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** Reforzar la seguridad del proceso principal, preload y renderer (verificación de `event.senderFrame` en todo IPC, `setPermissionCheckHandler` junto a `setPermissionRequestHandler`, CSP estricta con `connect-src 'none'`, bloqueo de `will-navigate`/`will-attach-webview`, rechazo explícito de `certificate-error`, permisos `0700`/`0600` en `genetta-store.json`, restricción de edición/limpieza al perfil activo desbloqueado), añadir borrado real de `Partitions/profile-<id>` al eliminar perfiles y botón de **Borrar datos de navegación** en Ajustes. Documentar el modelo de amenaza honesto en `SECURITY.md`.
 - **Motivo:** Garantizar aislamiento real de cuentas entre perfiles, evitar datos residuales en disco tras borrar un perfil y ofrecer transparencia verificable a los usuarios.
 - **Estado:** Aprobada (2026-12-29).
+
+### Rediseño de interfaz «Sin cajas», barra de 40 px y tema claro opcional
+- **Decisión:** Rehacer la interfaz siguiendo el principio de separación por espacio, alineación, peso tipográfico (`400`/`600`), fondo sólido y líneas `1 px` (sin cajas anidadas, tarjetas en rejilla, degradados ni efectos cristal), conservando la paleta TPP como tema oscuro por defecto y añadiendo un tema claro opcional (`settings.theme`). Eliminar el botón «Ocultar barra» y la tira superior de `24 px`: en modo ventana queda una barra compacta de `40 px`, y para ver de borde a borde se usa pantalla completa real (`Esc` / `F11`).
+- **Motivo:** Dar protagonismo total al contenido web, eliminar ruido visual y evitar sustituir una barra por otra más pequeña.
+- **Estado:** Aprobada (2026-12-29).

@@ -7,6 +7,7 @@ import type {
   LocaleCode,
   ProfileSummary,
   ServiceShortcut,
+  ThemeMode,
   UiScale,
   VideoDecodeMode,
 } from '../shared/types.js';
@@ -38,6 +39,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   locale: 'en',
   onboardingCompleted: false,
   uiScale: 'deck',
+  theme: 'dark',
   animationsEnabled: true,
   videoDecodeMode: 'hardware',
 };
@@ -55,6 +57,7 @@ const VALID_LOCALES = new Set<LocaleCode>([
 ]);
 
 const VALID_SCALES = new Set<UiScale>(['deck', 'tv-1080', 'tv-4k']);
+const VALID_THEMES = new Set<ThemeMode>(['dark', 'light']);
 const VALID_DECODE = new Set<VideoDecodeMode>(['hardware', 'software']);
 
 export function getStorePath(userDataDir: string): string {
@@ -111,6 +114,10 @@ export class GenettaStore {
           parsed.settings && VALID_SCALES.has(parsed.settings.uiScale)
             ? parsed.settings.uiScale
             : DEFAULT_SETTINGS.uiScale,
+        theme:
+          parsed.settings && VALID_THEMES.has(parsed.settings.theme)
+            ? parsed.settings.theme
+            : DEFAULT_SETTINGS.theme,
         animationsEnabled:
           typeof parsed.settings?.animationsEnabled === 'boolean'
             ? parsed.settings.animationsEnabled
@@ -150,6 +157,9 @@ export class GenettaStore {
     }
     if (patch.uiScale && VALID_SCALES.has(patch.uiScale)) {
       this.data.settings.uiScale = patch.uiScale;
+    }
+    if (patch.theme && VALID_THEMES.has(patch.theme)) {
+      this.data.settings.theme = patch.theme;
     }
     if (typeof patch.animationsEnabled === 'boolean') {
       this.data.settings.animationsEnabled = patch.animationsEnabled;

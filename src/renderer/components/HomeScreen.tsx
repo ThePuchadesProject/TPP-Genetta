@@ -25,13 +25,6 @@ interface HomeScreenProps {
   onOpenSettings: () => void;
 }
 
-function getMonogram(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '?';
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return `${words[0][0]}${words[1][0]}`.toUpperCase();
-}
-
 export function HomeScreen({
   profile,
   hasMultipleProfiles,
@@ -133,9 +126,9 @@ export function HomeScreen({
         <div className="brand-row">
           <img src={genettaLogo} alt="TPP Genetta" className="brand-logo" />
           <h1 className="app-title">{t('app.name')}</h1>
-          <span className="profile-pill">
-            {profile.name}{' '}
-            {profile.isKids && <span className="kids-badge">{t('profile.kidsBadge')}</span>}
+          <span className="profile-label">
+            {profile.name}
+            {profile.isKids && <span className="kids-label">{t('profile.kidsBadge')}</span>}
           </span>
         </div>
 
@@ -150,10 +143,7 @@ export function HomeScreen({
           >
             + {t('home.addUrl')}
           </button>
-          <button
-            type="button"
-            onClick={() => setReordering((v) => !v)}
-          >
+          <button type="button" onClick={() => setReordering((v) => !v)}>
             {reordering ? t('common.done') : t('home.reorder')}
           </button>
           <button type="button" onClick={onSwitchProfile}>
@@ -166,24 +156,24 @@ export function HomeScreen({
       </header>
 
       {reordering && (
-        <p className="field-hint" style={{ marginTop: '-0.6rem', marginBottom: '1rem' }}>
+        <p className="field-hint" style={{ marginTop: '-12px', marginBottom: '16px' }}>
           {t('home.editDeleteHint')}
         </p>
       )}
 
       {webState.tabs.length > 0 && (
         <div className="open-tabs-bar">
-          <span className="field-hint" style={{ fontWeight: 700 }}>
+          <span className="field-hint">
             {t('tabs.openTabs', { count: webState.tabs.length, max: webState.maxTabs })}
           </span>
           {webState.tabs.map((tab) => (
             <div
               key={tab.id}
-              className={`tab-pill ${tab.id === webState.activeTabId ? 'active' : ''}`}
+              className={`tab-item ${tab.id === webState.activeTabId ? 'active' : ''}`}
             >
               <button
                 type="button"
-                className="tab-pill-main"
+                className="tab-item-main"
                 title={tab.url}
                 onClick={() => onSwitchTab(tab.id)}
               >
@@ -191,8 +181,9 @@ export function HomeScreen({
               </button>
               <button
                 type="button"
-                className="tab-pill-close"
+                className="tab-item-close"
                 title={t('tabs.closeTab')}
+                aria-label={t('tabs.closeTab')}
                 onClick={() => onCloseTab(tab.id)}
               >
                 ✕
@@ -204,7 +195,7 @@ export function HomeScreen({
 
       {profile.shortcuts.length === 0 ? (
         <div className="empty-state">
-          <p>{t('home.empty')}</p>
+          <p className="muted-text">{t('home.empty')}</p>
           <button
             type="button"
             className="primary"
@@ -214,58 +205,54 @@ export function HomeScreen({
           </button>
         </div>
       ) : (
-        <main className="service-grid">
+        <main className="service-list">
           {profile.shortcuts.map((shortcut, index) => (
-            <div key={shortcut.id} className="service-card-wrap">
+            <div key={shortcut.id} className="service-row">
               <button
                 type="button"
-                className="service-card card-focusable"
-                style={
-                  {
-                    '--card-accent': shortcut.accentColor,
-                  } as React.CSSProperties
-                }
+                className="service-row-btn"
                 onClick={() => {
                   if (!reordering) onOpenService(shortcut);
                 }}
               >
-                <span className="service-accent-bar" />
-                <div className="service-card-top">
-                  <span className="service-monogram">{getMonogram(shortcut.name)}</span>
-                  <span className="service-open-hint">{t('home.openHint')} →</span>
-                </div>
-                <div>
-                  <div className="service-name">{shortcut.name}</div>
-                  <div className="service-category">{t(`category.${shortcut.category}`)}</div>
-                </div>
+                <span className="service-name">{shortcut.name}</span>
+                <span className="service-row-meta">
+                  <span className="service-category">{t(`category.${shortcut.category}`)}</span>
+                  {!reordering && <span className="service-open-hint">→</span>}
+                </span>
               </button>
 
               {reordering && (
                 <div className="reorder-controls">
                   <button
                     type="button"
+                    className="icon-btn"
                     disabled={index === 0}
                     title={t('home.moveLeft')}
+                    aria-label={t('home.moveLeft')}
                     onClick={() => {
                       void moveShortcut(index, -1);
                     }}
                   >
-                    ◀
+                    ↑
                   </button>
                   <button
                     type="button"
+                    className="icon-btn"
                     disabled={index === profile.shortcuts.length - 1}
                     title={t('home.moveRight')}
+                    aria-label={t('home.moveRight')}
                     onClick={() => {
                       void moveShortcut(index, 1);
                     }}
                   >
-                    ▶
+                    ↓
                   </button>
                   <button
                     type="button"
-                    className="danger"
+                    className="icon-btn danger"
                     title={t('common.delete')}
+                    aria-label={t('common.delete')}
                     onClick={() => {
                       void removeShortcut(index);
                     }}
@@ -294,14 +281,14 @@ export function HomeScreen({
               <div className="row-inline">
                 <input
                   type="text"
-                  style={{ flex: '1 1 180px' }}
+                  style={{ flex: '1 1 160px' }}
                   value={addName}
                   onChange={(e) => setAddName(e.target.value)}
                   placeholder={t('onboarding.customNamePlaceholder')}
                 />
                 <input
                   type="url"
-                  style={{ flex: '2 1 260px' }}
+                  style={{ flex: '2 1 240px' }}
                   value={addUrl}
                   onChange={(e) => setAddUrl(e.target.value)}
                   placeholder={t('onboarding.customUrlPlaceholder')}
@@ -313,37 +300,37 @@ export function HomeScreen({
               {addError && <p className="error-text">{addError}</p>}
             </form>
 
-            <div className="row-inline" style={{ justifyContent: 'space-between' }}>
-              <h3 className="catalog-section-title" style={{ margin: 0 }}>
-                {t('home.openCatalog')}
-              </h3>
-              <select
-                style={{ width: 'auto' }}
-                value={catalogRegion}
-                onChange={(e) => setCatalogRegion(e.target.value as RegionCode)}
-              >
-                {REGION_CODES.filter((r) => r !== 'global').map((r) => (
-                  <option key={r} value={r}>
-                    {t(`region.${r}`)}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="catalog-grid">
-              {catalogOptions.map((entry) => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  className="catalog-chip"
-                  onClick={() => {
-                    void handleQuickCatalogAdd(entry);
-                  }}
+            <div className="section-block">
+              <div className="row-inline" style={{ justifyContent: 'space-between' }}>
+                <h3 className="catalog-section-title">{t('home.openCatalog')}</h3>
+                <select
+                  style={{ width: 'auto' }}
+                  value={catalogRegion}
+                  onChange={(e) => setCatalogRegion(e.target.value as RegionCode)}
                 >
-                  <strong>{entry.name}</strong>
-                  <span className="service-category">{t(`category.${entry.category}`)}</span>
-                </button>
-              ))}
+                  {REGION_CODES.filter((r) => r !== 'global').map((r) => (
+                    <option key={r} value={r}>
+                      {t(`region.${r}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="catalog-list">
+                {catalogOptions.map((entry) => (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className="catalog-item"
+                    onClick={() => {
+                      void handleQuickCatalogAdd(entry);
+                    }}
+                  >
+                    <strong>{entry.name}</strong>
+                    <span className="service-category">{t(`category.${entry.category}`)}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>

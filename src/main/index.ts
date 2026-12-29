@@ -22,8 +22,7 @@ import type {
 import { extractDomain, isHostAllowedForKids, validateServiceUrl } from './security.js';
 import { GenettaStore, readVideoDecodeModeSync } from './store.js';
 
-const WEB_BAR_HEIGHT = 56;
-const WEB_REVEAL_STRIP_HEIGHT = 24;
+const WEB_BAR_HEIGHT = 40;
 const MAX_TABS = 4;
 const STEAM_ADD_BIN = '/usr/bin/steamos-add-to-steam';
 
@@ -183,13 +182,7 @@ function updateWebViewBounds(): void {
   if (!mainWindow) return;
   const [width, height] = mainWindow.getContentSize();
   const isFs = mainWindow.isFullScreen();
-  const topOffset = isFs
-    ? webBarVisible
-      ? WEB_BAR_HEIGHT
-      : 0
-    : webBarVisible
-      ? WEB_BAR_HEIGHT
-      : WEB_REVEAL_STRIP_HEIGHT;
+  const topOffset = isFs || !webBarVisible ? 0 : WEB_BAR_HEIGHT;
 
   for (const [id, tab] of tabs.entries()) {
     if (tab.view.webContents.isDestroyed()) continue;

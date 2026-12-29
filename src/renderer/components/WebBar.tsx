@@ -8,7 +8,6 @@ interface WebBarProps {
   onSwitchTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onToggleFullscreen: () => void;
-  onSetBarVisible: (visible: boolean) => void;
 }
 
 export function WebBar({
@@ -19,53 +18,45 @@ export function WebBar({
   onSwitchTab,
   onCloseTab,
   onToggleFullscreen,
-  onSetBarVisible,
 }: WebBarProps) {
-  if (!webState.visible) {
+  if (!webState.visible || !webState.barVisible || webState.isFullscreen) {
     return null;
-  }
-
-  if (!webState.barVisible) {
-    if (webState.isFullscreen) {
-      return null;
-    }
-    return (
-      <div className="web-reveal-strip">
-        <button
-          type="button"
-          className="web-reveal-btn"
-          onClick={() => onSetBarVisible(true)}
-        >
-          ▼ {t('web.revealBar')}
-        </button>
-      </div>
-    );
   }
 
   const activeTab = webState.tabs.find((tab) => tab.id === webState.activeTabId);
 
   return (
     <header className="web-bar">
-      <button type="button" className="primary" onClick={onHome}>
+      <button type="button" className="web-nav-btn" onClick={onHome}>
         {t('web.home')}
       </button>
       <button
         type="button"
+        className="icon-btn"
         disabled={!activeTab?.canGoBack}
         onClick={() => onNav('back')}
         title={t('common.back')}
+        aria-label={t('common.back')}
       >
         ◀
       </button>
       <button
         type="button"
+        className="icon-btn"
         disabled={!activeTab?.canGoForward}
         onClick={() => onNav('forward')}
         title={t('common.forward')}
+        aria-label={t('common.forward')}
       >
         ▶
       </button>
-      <button type="button" onClick={() => onNav('reload')} title={t('common.reload')}>
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => onNav('reload')}
+        title={t('common.reload')}
+        aria-label={t('common.reload')}
+      >
         ↻
       </button>
 
@@ -73,10 +64,10 @@ export function WebBar({
         {webState.tabs.map((tab) => {
           const isActive = tab.id === webState.activeTabId;
           return (
-            <div key={tab.id} className={`tab-pill ${isActive ? 'active' : ''}`}>
+            <div key={tab.id} className={`tab-item ${isActive ? 'active' : ''}`}>
               <button
                 type="button"
-                className="tab-pill-main"
+                className="tab-item-main"
                 title={tab.url}
                 onClick={() => onSwitchTab(tab.id)}
               >
@@ -84,8 +75,9 @@ export function WebBar({
               </button>
               <button
                 type="button"
-                className="tab-pill-close"
+                className="tab-item-close"
                 title={t('tabs.closeTab')}
+                aria-label={t('tabs.closeTab')}
                 onClick={() => onCloseTab(tab.id)}
               >
                 ✕
@@ -99,16 +91,13 @@ export function WebBar({
       </div>
 
       {webState.warning === 'http' && (
-        <span className="http-badge" title={t('common.warningHttp')}>
-          ⚠ HTTP
+        <span className="http-warning" title={t('common.warningHttp')}>
+          HTTP
         </span>
       )}
 
-      <button type="button" onClick={onToggleFullscreen}>
-        {webState.isFullscreen ? t('web.exitFullscreen') : t('web.fullscreen')}
-      </button>
-      <button type="button" onClick={() => onSetBarVisible(false)}>
-        {t('web.hideBar')}
+      <button type="button" className="web-nav-btn" onClick={onToggleFullscreen}>
+        {t('web.fullscreen')}
       </button>
     </header>
   );

@@ -70,32 +70,36 @@ export function ProfileSelector({
 
   return (
     <div className="centered-screen">
-      <div className="brand-row" style={{ marginBottom: '0.5rem' }}>
+      <div className="brand-row" style={{ marginBottom: '8px' }}>
         <img src={genettaLogo} alt="TPP Genetta" className="brand-logo" />
         <h1 className="app-title">{t('app.name')}</h1>
       </div>
-      <h2 style={{ fontSize: '1.6rem', fontWeight: 700, margin: '0.5rem 0 0 0' }}>
+      <h2 className="hero-title" style={{ marginBottom: '24px' }}>
         {t('profile.selectTitle')}
       </h2>
 
-      <div className="profile-grid">
+      <div className="profile-list">
         {profiles.map((profile) => {
           const initial = profile.name.slice(0, 1).toUpperCase() || '?';
           return (
-            <div key={profile.id} className="profile-card-wrap">
+            <div key={profile.id} className="profile-item-wrap">
               <button
                 type="button"
-                className="profile-tile"
+                className="profile-item"
                 onClick={() => {
                   void handleTileClick(profile);
                 }}
               >
                 <div className="profile-avatar">{initial}</div>
-                <div className="profile-tile-name">{profile.name}</div>
-                <div className="profile-meta">
-                  {profile.isKids && <span className="kids-badge">{t('profile.kidsBadge')}</span>}
-                  {profile.hasPin && <span aria-label="PIN">🔒</span>}
-                </div>
+                <div className="profile-item-name">{profile.name}</div>
+                {(profile.isKids || profile.hasPin) && (
+                  <div className="profile-meta">
+                    {profile.isKids && (
+                      <span className="kids-label">{t('profile.kidsBadge')}</span>
+                    )}
+                    {profile.hasPin && <span aria-label="PIN">🔒</span>}
+                  </div>
+                )}
               </button>
               {managing && (
                 <button
@@ -114,18 +118,15 @@ export function ProfileSelector({
           );
         })}
 
-        <button type="button" className="profile-tile new-tile" onClick={onCreateNew}>
-          <div
-            className="profile-avatar"
-            style={{ background: 'transparent', border: '2px dashed #872E48' }}
-          >
-            +
-          </div>
-          <div className="profile-tile-name">{t('profile.new')}</div>
-        </button>
+        <div className="profile-item-wrap">
+          <button type="button" className="profile-item" onClick={onCreateNew}>
+            <div className="profile-avatar">+</div>
+            <div className="profile-item-name">{t('profile.new')}</div>
+          </button>
+        </div>
       </div>
 
-      <div className="row-inline">
+      <div className="row-inline" style={{ marginTop: '16px' }}>
         {profiles.length > 0 && (
           <button type="button" onClick={() => setManaging((v) => !v)}>
             {managing ? t('common.done') : t('profile.manage')}
@@ -178,7 +179,7 @@ export function ProfileSelector({
             <div className="modal-header">
               <h2>{t('profile.deleteTitle')}</h2>
             </div>
-            <p style={{ margin: 0 }}>
+            <p className="muted-text">
               {t('profile.deleteConfirm', { name: deleteTarget.name })}
             </p>
             {deleteTarget.hasPin && (
