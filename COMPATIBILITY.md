@@ -8,11 +8,11 @@ Resultados reales de pruebas en **TPP Genetta**. No se da nada por supuesto: cad
 |---|---|---|---|---|---|---|---|
 | Netflix | escritorio | Deck OLED | Sí | 1920×1080 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-29-55-592Z.json`) | 2026-12-29 | castLabs ECS 45.5.0 / Chrome 156 / Widevine 4.10.3112.0 (EME ok); ~24 fps (1472 frames en 61,2 s), 0 perdidos, 0 corruptos |
 | Prime Video | — | — | sin probar | — | — | — | — |
-| HBO Max | — | — | sin probar | — | — | — | — |
+| HBO Max | — | — | no probado (sin cuenta) | — | — | 2026-12-29 | El usuario no dispone de cuenta |
 | Disney+ | escritorio | Deck OLED | Sí | 854×480 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-43-01-897Z.json`) | 2026-12-29 | Widevine EME ok, 0 perdidos (clip de 44 s; confirmar si el episodio principal sube a 720p) |
-| DAZN | — | — | sin probar | — | — | — | — |
-| Movistar Plus+ | escritorio | Deck OLED | parcial (anuncio) | 1920×1080 (pre-roll) | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-45-22-904Z.json`) | 2026-12-29 | JSON capturado durante un anuncio pre-roll (32,4 s, `cloudfront.net/creatives/`); falta exportar tras el anuncio durante reproducción DRM |
-| Spotify | — | — | sin probar | — | — | — | — |
+| DAZN | escritorio | Deck OLED | Sí | 1920×1080 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-53-19-825Z.json`) | 2026-12-29 | Widevine EME ok, 0 perdidos, 0 corruptos (emisión de 2 h 20 min) |
+| Movistar Plus+ | escritorio | Deck OLED | Sí | 1024×576 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-51-03-282Z.json`) | 2026-12-29 | Widevine EME ok, 0 perdidos, 0 corruptos (película DRM 1 h 50 min; el anuncio pre-roll previo iba a 1080p) |
+| Spotify | escritorio | Deck OLED | EME ok (confirmar audio) | N/A (audio) | `diag-2026-12-29T13-54-05-980Z.json` | 2026-12-29 | Widevine EME ok, sin elemento `<video>` |
 | YouTube (web) | escritorio | Deck OLED | Sí | 1280×720 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-45-56-864Z.json`) | 2026-12-29 | 0 perdidos (clip de 15 s); modo `/tv` descartado |
 
 ## Decodificación por hardware (VA-API)
@@ -27,7 +27,7 @@ Hardware medido el **2026-12-29** en Steam Deck OLED:
 | H.264 (Constrained Baseline / Main / High) | Sí | Sí | pendiente | reproduce 720p30 (0 perdidos); falta confirmar `VaapiVideoDecoder` en `chrome://media-internals` | 2026-12-29 | Perfiles `VAProfileH264ConstrainedBaseline`, `Main`, `High`. Clip local `h264-30fps.mp4` (`diag-2026-12-29T13-27-45-551Z.json`) |
 | HEVC (Main / Main10) | Sí | Sí | pendiente | pendiente | 2026-12-29 | Perfiles `VAProfileHEVCMain`, `VAProfileHEVCMain10` |
 | VP9 (Profile 0 / Profile 2) | Sí | No | pendiente | pendiente | 2026-12-29 | Perfiles `VAProfileVP9Profile0`, `VAProfileVP9Profile2` |
-| AV1 (Profile 0) | Sí | No | Sí (clip 720p24, salida `vaapi`, 0 errores) | pendiente | 2026-12-29 | Perfil `VAProfileAV1Profile0` confirmado |
+| AV1 (Profile 0) | Sí | No | Sí (clip 720p24, salida `vaapi`, 0 errores) | Sí (`VaapiVideoDecoder`) | 2026-12-29 | Confirmado en `chrome://media-internals` (`kIsPlatformVideoDecoder: true`, `av1 profile main`, `1280×720` en YouTube) |
 | MPEG-2 (Simple / Main) | Sí | No | — | — | 2026-12-29 | Reportado por `libva` |
 | VC-1 (Simple / Main / Advanced) | Sí | No | — | — | 2026-12-29 | Reportado por `libva` |
 | JPEG (Baseline) | Sí | No | — | — | 2026-12-29 | Reportado por `libva` |
@@ -46,3 +46,11 @@ Pruebas ejecutadas el **2026-12-29** en Steam Deck OLED (`castLabs ECS 45.5.0`, 
 | `zink --x11 --mako` + `LIBVA_DRIVER_NAME=radeonsi` | Sí (`VK_LAYER_MAKO_render`) | VA-API sigue fallando (`vaInitialize failed: resource allocation failed`) y el proceso GPU de Chromium crashea 3 veces seguidas con `SIGSEGV` (`exit_code=139`), cayendo a software |
 
 **Veredicto (Experimento A): NO FUNCIONA.** Ninguna de las 4 combinaciones consigue presentación Vulkan funcional junto con aceleración GPU/VA-API en Chromium. No se incluirá frame generation ni shaders de MAKO en TPP Genetta.
+
+## Filtros de vídeo (CSS — Experimento D)
+
+Pruebas ejecutadas el **2026-12-29** en modo `default` (con y sin DRM, incluido Movistar Plus+ DRM en `diag-2026-12-29T13-51-03-282Z.json`):
+
+- **Resultado:** los filtros CSS (brillo, contraste, saturación) **actúan sobre vídeo sin DRM y con DRM**, pero en el prototipo mostraron comportamiento incoherente al arrastrar los sliders rápido.
+- **Causa identificada:** carrera asíncrona en `applyFiltersToView()` (los eventos `input` continuos lanzan `removeInsertedCSS`/`insertCSS` sin serializar ni esperar a que termine la llamada anterior, dejando hojas acumuladas o en orden incorrecto) y alcance limitado de `insertCSS` al frame principal (no alcanza iframes ni Shadow DOM).
+- **Veredicto (Experimento D): Viable.** Se incluirá en la fase multimedia con actualización serializada (debounce/cola) sobre un único nodo `<style>` gestionado.
