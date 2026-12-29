@@ -78,6 +78,19 @@ function isAllowedUrl(rawUrl: string): boolean {
   }
 }
 
+function stripUrlQuery(rawUrl: string): string {
+  if (!rawUrl) return '';
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return `${parsed.origin}${parsed.pathname}`;
+    }
+    return rawUrl;
+  } catch {
+    return rawUrl;
+  }
+}
+
 function clampFilter(value: unknown): number {
   const num = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(num)) return 1;
@@ -267,6 +280,11 @@ function registerIpcHandlers(): void {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const outPath = path.join(logDir, `diag-${stamp}.json`);
     const stats = await collectVideoStats();
+    if (typeof stats.url === 'string') {
+      stats.url = stripUrlQuery(stats.url);
+    }
+    const rawCurrentUrl =
+      webView && !webView.webContents.isDestroyed() ? webView.webContents.getURL() : '';
     const snapshot = {
       timestamp: new Date().toISOString(),
       versions: {
@@ -281,7 +299,7 @@ function registerIpcHandlers(): void {
       userAgent: honestUserAgent,
       widevineStatus,
       gpuFeatureStatus: app.getGPUFeatureStatus(),
-      currentUrl: webView && !webView.webContents.isDestroyed() ? webView.webContents.getURL() : '',
+      currentUrl: stripUrlQuery(rawCurrentUrl),
       filters: currentFilters,
       stats,
     };
