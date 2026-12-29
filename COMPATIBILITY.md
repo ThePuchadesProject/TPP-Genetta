@@ -6,7 +6,7 @@ Resultados reales de pruebas en **TPP Genetta**. No se da nada por supuesto: cad
 
 | Servicio | Modo (escritorio/juego) | Pantalla (Deck/TV/monitor) | Reproduce | Resolución real | Método de medida | Fecha | Notas |
 |---|---|---|---|---|---|---|---|
-| Netflix | — | — | sin probar | — | — | — | — |
+| Netflix | escritorio | Deck OLED | Sí | 1920×1080 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-29-55-592Z.json`) | 2026-12-29 | castLabs ECS 45.5.0 / Chrome 156 / Widevine 4.10.3112.0 (EME ok); ~24 fps (1472 frames en 61,2 s), 0 perdidos, 0 corruptos |
 | Prime Video | — | — | sin probar | — | — | — | — |
 | HBO Max | — | — | sin probar | — | — | — | — |
 | Disney+ | — | — | sin probar | — | — | — | — |
@@ -24,7 +24,7 @@ Hardware medido el **2026-12-29** en Steam Deck OLED:
 
 | Perfil / Códec | Decodificación (VLD) | Codificación (ENC) | Prueba `ffmpeg` VA-API | En la app (Chromium) | Fecha | Notas |
 |---|---|---|---|---|---|---|
-| H.264 (Constrained Baseline / Main / High) | Sí | Sí | pendiente | pendiente | 2026-12-29 | Perfiles `VAProfileH264ConstrainedBaseline`, `Main`, `High` |
+| H.264 (Constrained Baseline / Main / High) | Sí | Sí | pendiente | reproduce 720p30 (0 perdidos); falta confirmar `VaapiVideoDecoder` en `chrome://media-internals` | 2026-12-29 | Perfiles `VAProfileH264ConstrainedBaseline`, `Main`, `High`. Clip local `h264-30fps.mp4` (`diag-2026-12-29T13-27-45-551Z.json`) |
 | HEVC (Main / Main10) | Sí | Sí | pendiente | pendiente | 2026-12-29 | Perfiles `VAProfileHEVCMain`, `VAProfileHEVCMain10` |
 | VP9 (Profile 0 / Profile 2) | Sí | No | pendiente | pendiente | 2026-12-29 | Perfiles `VAProfileVP9Profile0`, `VAProfileVP9Profile2` |
 | AV1 (Profile 0) | Sí | No | Sí (clip 720p24, salida `vaapi`, 0 errores) | pendiente | 2026-12-29 | Perfil `VAProfileAV1Profile0` confirmado |
