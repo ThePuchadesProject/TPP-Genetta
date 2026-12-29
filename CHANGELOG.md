@@ -4,6 +4,13 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.6] - 2026-12-29
+
+### Fixed
+- **Intro replay polish:** replaying the introduction from **Settings → About** skips the legal terms step (already accepted), uses a dedicated `"Continue to TPP Genetta"` / `"Volver a TPP Genetta"` CTA (`welcome.finishReplay` across all 18 locales), and replays the 5-step interactive Home tour on return to Home.
+- **Strict focus & click lock inside HomeTour:** full-screen click-blocking backdrop, `Tab` / `Shift+Tab` trap, gamepad/arrow spatial navigation scoping inside `.tour-card`, and blocking of gamepad `back`/`menu` and Settings shortcut while the tour is active so only **Skip tour**, **Back**, and **Next / Done** can be used.
+- **Gamepad-friendly default focus:** automatically focuses **Next** / primary CTA on every step of `HomeTour` and `WelcomeFlow` (when enabled).
+
 ## [0.1.5] - 2026-12-29
 
 ### Added
