@@ -6,6 +6,7 @@ interface ProfileSelectorProps {
   profiles: ProfileSummary[];
   t: (key: string, params?: Record<string, string | number>) => string;
   onSelect: (profileId: string, pin?: string) => Promise<{ ok: boolean; error?: string }>;
+  onDelete: (profileId: string, pin?: string) => Promise<{ ok: boolean; error?: string }>;
   onCreateNew: () => void;
   onOpenSettings: () => void;
 }
@@ -14,14 +15,21 @@ export function ProfileSelector({
   profiles,
   t,
   onSelect,
+  onDelete,
   onCreateNew,
   onOpenSettings,
 }: ProfileSelectorProps) {
+  const [managing, setManaging] = useState(false);
   const [pinProfile, setPinProfile] = useState<ProfileSummary | null>(null);
   const [pinValue, setPinValue] = useState('');
   const [pinError, setPinError] = useState('');
 
+  const [deleteTarget, setDeleteTarget] = useState<ProfileSummary | null>(null);
+  const [deletePin, setDeletePin] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+
   const handleTileClick = async (profile: ProfileSummary) => {
+    if (managing) return;
     if (profile.hasPin) {
       setPinProfile(profile);
       setPinValue('');
@@ -45,6 +53,21 @@ export function ProfileSelector({
     setPinError('');
   };
 
+  const handleConfirmDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget) return;
+    const res = await onDelete(deleteTarget.id, deleteTarget.hasPin ? deletePin : undefined);
+    if (!res.ok) {
+      setDeleteError(t('profile.pinWrong'));
+      setDeletePin('');
+      return;
+    }
+    setDeleteTarget(null);
+    setDeletePin('');
+    setDeleteError('');
+    setManaging(false);
+  };
+
   return (
     <div className="centered-screen">
       <div className="brand-row" style={{ marginBottom: '0.5rem' }}>
@@ -59,35 +82,59 @@ export function ProfileSelector({
         {profiles.map((profile) => {
           const initial = profile.name.slice(0, 1).toUpperCase() || '?';
           return (
-            <button
-              key={profile.id}
-              type="button"
-              className="profile-tile"
-              onClick={() => {
-                void handleTileClick(profile);
-              }}
-            >
-              <div className="profile-avatar">{initial}</div>
-              <div className="profile-tile-name">{profile.name}</div>
-              <div className="profile-meta">
-                {profile.isKids && <span className="kids-badge">{t('profile.kidsBadge')}</span>}
-                {profile.hasPin && <span aria-label="PIN">🔒</span>}
-              </div>
-            </button>
+            <div key={profile.id} className="profile-card-wrap">
+              <button
+                type="button"
+                className="profile-tile"
+                onClick={() => {
+                  void handleTileClick(profile);
+                }}
+              >
+                <div className="profile-avatar">{initial}</div>
+                <div className="profile-tile-name">{profile.name}</div>
+                <div className="profile-meta">
+                  {profile.isKids && <span className="kids-badge">{t('profile.kidsBadge')}</span>}
+                  {profile.hasPin && <span aria-label="PIN">🔒</span>}
+                </div>
+              </button>
+              {managing && (
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => {
+                    setDeleteTarget(profile);
+                    setDeletePin('');
+                    setDeleteError('');
+                  }}
+                >
+                  {t('common.delete')}
+                </button>
+              )}
+            </div>
           );
         })}
 
         <button type="button" className="profile-tile new-tile" onClick={onCreateNew}>
-          <div className="profile-avatar" style={{ background: 'transparent', border: '2px dashed #872E48' }}>
+          <div
+            className="profile-avatar"
+            style={{ background: 'transparent', border: '2px dashed #872E48' }}
+          >
             +
           </div>
           <div className="profile-tile-name">{t('profile.new')}</div>
         </button>
       </div>
 
-      <button type="button" onClick={onOpenSettings}>
-        {t('home.settings')}
-      </button>
+      <div className="row-inline">
+        {profiles.length > 0 && (
+          <button type="button" onClick={() => setManaging((v) => !v)}>
+            {managing ? t('common.done') : t('profile.manage')}
+          </button>
+        )}
+        <button type="button" onClick={onOpenSettings}>
+          {t('home.settings')}
+        </button>
+      </div>
 
       {pinProfile && (
         <div className="modal-backdrop">
@@ -119,6 +166,41 @@ export function ProfileSelector({
               </button>
               <button type="submit" className="primary">
                 {t('profile.unlock')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="modal-backdrop">
+          <form className="modal-panel narrow" onSubmit={handleConfirmDelete}>
+            <div className="modal-header">
+              <h2>{t('profile.deleteTitle')}</h2>
+            </div>
+            <p style={{ margin: 0 }}>
+              {t('profile.deleteConfirm', { name: deleteTarget.name })}
+            </p>
+            {deleteTarget.hasPin && (
+              <div className="field">
+                <label>{t('profile.pinTitle', { name: deleteTarget.name })}</label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoFocus
+                  value={deletePin}
+                  onChange={(e) => setDeletePin(e.target.value)}
+                  placeholder={t('profile.pinPlaceholder')}
+                />
+              </div>
+            )}
+            {deleteError && <p className="error-text">{deleteError}</p>}
+            <div className="modal-footer">
+              <button type="button" onClick={() => setDeleteTarget(null)}>
+                {t('common.cancel')}
+              </button>
+              <button type="submit" className="danger">
+                {t('common.delete')}
               </button>
             </div>
           </form>

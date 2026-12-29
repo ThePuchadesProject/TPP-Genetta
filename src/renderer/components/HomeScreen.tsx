@@ -8,14 +8,18 @@ import type {
   ProfileSummary,
   RegionCode,
   ServiceShortcut,
+  WebStatePayload,
 } from '../../shared/types.js';
 import genettaLogo from '../../../assets/brand/genetta-2048.png';
 
 interface HomeScreenProps {
   profile: ProfileSummary;
   hasMultipleProfiles: boolean;
+  webState: WebStatePayload;
   t: (key: string, params?: Record<string, string | number>) => string;
   onOpenService: (shortcut: ServiceShortcut) => void;
+  onSwitchTab: (tabId: string) => void;
+  onCloseTab: (tabId: string) => void;
   onUpdateShortcuts: (shortcuts: ServiceShortcut[]) => Promise<void>;
   onSwitchProfile: () => void;
   onOpenSettings: () => void;
@@ -31,8 +35,11 @@ function getMonogram(name: string): string {
 export function HomeScreen({
   profile,
   hasMultipleProfiles,
+  webState,
   t,
   onOpenService,
+  onSwitchTab,
+  onCloseTab,
   onUpdateShortcuts,
   onSwitchProfile,
   onOpenSettings,
@@ -162,6 +169,37 @@ export function HomeScreen({
         <p className="field-hint" style={{ marginTop: '-0.6rem', marginBottom: '1rem' }}>
           {t('home.editDeleteHint')}
         </p>
+      )}
+
+      {webState.tabs.length > 0 && (
+        <div className="open-tabs-bar">
+          <span className="field-hint" style={{ fontWeight: 700 }}>
+            {t('tabs.openTabs', { count: webState.tabs.length, max: webState.maxTabs })}
+          </span>
+          {webState.tabs.map((tab) => (
+            <div
+              key={tab.id}
+              className={`tab-pill ${tab.id === webState.activeTabId ? 'active' : ''}`}
+            >
+              <button
+                type="button"
+                className="tab-pill-main"
+                title={tab.url}
+                onClick={() => onSwitchTab(tab.id)}
+              >
+                {tab.title}
+              </button>
+              <button
+                type="button"
+                className="tab-pill-close"
+                title={t('tabs.closeTab')}
+                onClick={() => onCloseTab(tab.id)}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
       )}
 
       {profile.shortcuts.length === 0 ? (

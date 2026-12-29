@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AppSettings,
   AppStatePayload,
   CreateProfileInput,
+  LocaleCode,
   ServiceShortcut,
   WebStatePayload,
 } from '../shared/types.js';
 import { createTranslator } from './i18n';
+import { LanguagePicker } from './components/LanguagePicker';
 import { ProfileSelector } from './components/ProfileSelector';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { HomeScreen } from './components/HomeScreen';
@@ -15,12 +17,9 @@ import { SettingsModal } from './components/SettingsModal';
 
 const EMPTY_WEB_STATE: WebStatePayload = {
   visible: false,
-  url: '',
-  title: '',
-  isHttps: true,
-  isLoading: false,
-  canGoBack: false,
-  canGoForward: false,
+  tabs: [],
+  activeTabId: null,
+  maxTabs: 4,
   barVisible: true,
   isFullscreen: false,
   warning: null,
@@ -32,6 +31,7 @@ export function App() {
   const [creatingProfile, setCreatingProfile] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const localeRef = useRef<LocaleCode>('es');
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -45,7 +45,7 @@ export function App() {
     window.genetta.getState().then((state) => {
       if (!mounted) return;
       setAppState(state);
-      if (state.profiles.length === 0) {
+      if (state.settings.initialLanguageChosen && state.profiles.length === 0) {
         setCreatingProfile(true);
       }
     });
@@ -54,12 +54,8 @@ export function App() {
       setWebState(next);
     });
     const offKids = window.genetta.onBlockedKids((payload) => {
-      setAppState((curr) => {
-        const locale = curr?.settings.locale ?? 'es';
-        const tr = createTranslator(locale);
-        showToast(tr('web.kidsBlocked', { domain: payload.domain }));
-        return curr;
-      });
+      const tr = createTranslator(localeRef.current);
+      showToast(tr('web.kidsBlocked', { domain: payload.domain }));
     });
 
     return () => {
@@ -69,6 +65,15 @@ export function App() {
     };
   }, []);
 
+  const activeProfile = useMemo(() => {
+    if (!appState || !appState.activeProfileId) return null;
+    return appState.profiles.find((p) => p.id === appState.activeProfileId) ?? null;
+  }, [appState]);
+
+  const activeLocale: LocaleCode = activeProfile?.locale ?? appState?.settings.locale ?? 'es';
+  localeRef.current = activeLocale;
+  const t = useMemo(() => createTranslator(activeLocale), [activeLocale]);
+
   useEffect(() => {
     if (!appState) return;
     document.documentElement.dataset.scale = appState.settings.uiScale;
@@ -77,27 +82,41 @@ export function App() {
       : 'off';
   }, [appState]);
 
-  const activeProfile = useMemo(() => {
-    if (!appState || !appState.activeProfileId) return null;
-    return appState.profiles.find((p) => p.id === appState.activeProfileId) ?? null;
-  }, [appState]);
-
-  const locale = appState?.settings.locale ?? 'es';
-  const t = useMemo(() => createTranslator(locale), [locale]);
-
   if (!appState) {
     return <div className="centered-screen">...</div>;
   }
+
+  const handleConfirmInitialLanguage = async (chosenLocale: LocaleCode) => {
+    const updated = await window.genetta.updateSettings({
+      locale: chosenLocale,
+      initialLanguageChosen: true,
+    });
+    setAppState((prev) => (prev ? { ...prev, settings: updated } : prev));
+    if (appState.profiles.length === 0) {
+      setCreatingProfile(true);
+    }
+  };
 
   const handleUpdateSettings = async (patch: Partial<AppSettings>) => {
     const updated = await window.genetta.updateSettings(patch);
     setAppState((prev) => (prev ? { ...prev, settings: updated } : prev));
   };
 
+  const handleUpdateProfileLocale = async (profileId: string, locale: LocaleCode) => {
+    const updated = await window.genetta.updateProfileLocale(profileId, locale);
+    if (!updated) return;
+    setAppState((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        profiles: prev.profiles.map((p) => (p.id === updated.id ? updated : p)),
+      };
+    });
+  };
+
   const handleCreateProfile = async (input: CreateProfileInput) => {
     const res = await window.genetta.createProfile(input);
-    const updatedSettings = await window.genetta.updateSettings({ locale: input.locale });
-    setAppState({ ...res.state, settings: updatedSettings });
+    setAppState(res.state);
     setCreatingProfile(false);
   };
 
@@ -120,12 +139,15 @@ export function App() {
     }
   };
 
-  const handleDeleteProfile = async (profileId: string) => {
-    const res = await window.genetta.deleteProfile(profileId);
-    setAppState(res.state);
-    if (res.state.profiles.length === 0) {
-      setCreatingProfile(true);
+  const handleDeleteProfile = async (profileId: string, pin?: string) => {
+    const res = await window.genetta.deleteProfile(profileId, pin);
+    if (res.ok && res.state) {
+      setAppState(res.state);
+      if (res.state.profiles.length === 0) {
+        setCreatingProfile(true);
+      }
     }
+    return res;
   };
 
   const handleUpdateShortcuts = async (shortcuts: ServiceShortcut[]) => {
@@ -142,9 +164,13 @@ export function App() {
   };
 
   const handleOpenService = async (shortcut: ServiceShortcut) => {
-    const res = await window.genetta.openWeb(shortcut.url);
+    const res = await window.genetta.openWeb(shortcut.url, shortcut.id);
     if (!res.ok) {
       if (res.error === 'kids-blocked') return;
+      if (res.error === 'max-tabs') {
+        showToast(t('tabs.maxReached', { max: webState.maxTabs }));
+        return;
+      }
       showToast(
         res.error === 'protocol' ? t('common.errorProtocol') : t('common.errorInvalidUrl'),
       );
@@ -152,6 +178,13 @@ export function App() {
     }
     if (res.isHttps === false) {
       showToast(t('common.warningHttp'));
+    }
+  };
+
+  const handleToggleFullscreen = async () => {
+    const entered = await window.genetta.toggleFullscreen();
+    if (entered) {
+      showToast(t('web.fullscreenHint'));
     }
   };
 
@@ -167,15 +200,30 @@ export function App() {
           onNav={(action) => {
             void window.genetta.navWeb(action);
           }}
-          onToggleFullscreen={() => {
-            void window.genetta.toggleFullscreen();
+          onSwitchTab={(tabId) => {
+            void window.genetta.switchTab(tabId);
           }}
-          onHideBar={() => {
-            void window.genetta.setWebBarVisible(false);
+          onCloseTab={(tabId) => {
+            void window.genetta.closeTab(tabId);
+          }}
+          onToggleFullscreen={() => {
+            void handleToggleFullscreen();
+          }}
+          onSetBarVisible={(visible) => {
+            void window.genetta.setWebBarVisible(visible);
           }}
         />
         {toast && <div className="toast">{toast}</div>}
       </>
+    );
+  }
+
+  if (!appState.settings.initialLanguageChosen && appState.profiles.length === 0) {
+    return (
+      <LanguagePicker
+        initialLocale={appState.settings.locale}
+        onConfirm={handleConfirmInitialLanguage}
+      />
     );
   }
 
@@ -192,9 +240,16 @@ export function App() {
         <HomeScreen
           profile={activeProfile}
           hasMultipleProfiles={appState.profiles.length > 1}
+          webState={webState}
           t={t}
           onOpenService={(s) => {
             void handleOpenService(s);
+          }}
+          onSwitchTab={(tabId) => {
+            void window.genetta.switchTab(tabId);
+          }}
+          onCloseTab={(tabId) => {
+            void window.genetta.closeTab(tabId);
           }}
           onUpdateShortcuts={handleUpdateShortcuts}
           onSwitchProfile={() => {
@@ -207,6 +262,7 @@ export function App() {
           profiles={appState.profiles}
           t={t}
           onSelect={handleSelectProfile}
+          onDelete={handleDeleteProfile}
           onCreateNew={() => setCreatingProfile(true)}
           onOpenSettings={() => setSettingsOpen(true)}
         />
@@ -218,7 +274,10 @@ export function App() {
           activeProfile={activeProfile}
           t={t}
           onUpdateSettings={handleUpdateSettings}
-          onDeleteProfile={handleDeleteProfile}
+          onUpdateProfileLocale={handleUpdateProfileLocale}
+          onDeleteProfile={async (id) => {
+            await handleDeleteProfile(id);
+          }}
           onClose={() => setSettingsOpen(false)}
         />
       )}

@@ -3,6 +3,7 @@ import type {
   AppStatePayload,
   BlockedKidsPayload,
   CreateProfileInput,
+  LocaleCode,
   ProfileSummary,
   ServiceShortcut,
   WebStatePayload,
@@ -22,12 +23,22 @@ export interface GenettaApi {
   ) => Promise<{ ok: boolean; error?: string; state?: AppStatePayload }>;
   deleteProfile: (
     profileId: string,
-  ) => Promise<{ ok: boolean; state: AppStatePayload }>;
+    pin?: string,
+  ) => Promise<{ ok: boolean; error?: string; state?: AppStatePayload }>;
+  updateProfileLocale: (
+    profileId: string,
+    locale: LocaleCode,
+  ) => Promise<ProfileSummary | null>;
   updateShortcuts: (
     profileId: string,
     shortcuts: ServiceShortcut[],
   ) => Promise<ProfileSummary | null>;
-  openWeb: (url: string) => Promise<{ ok: boolean; isHttps?: boolean; error?: string }>;
+  openWeb: (
+    url: string,
+    shortcutId?: string,
+  ) => Promise<{ ok: boolean; isHttps?: boolean; error?: string }>;
+  switchTab: (tabId: string) => Promise<{ ok: boolean }>;
+  closeTab: (tabId: string) => Promise<{ ok: boolean }>;
   closeWeb: () => Promise<{ ok: boolean }>;
   navWeb: (
     action: 'back' | 'forward' | 'reload' | 'go',

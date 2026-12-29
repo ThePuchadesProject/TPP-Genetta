@@ -15,6 +15,7 @@ interface SettingsModalProps {
   activeProfile: ProfileSummary | null;
   t: (key: string, params?: Record<string, string | number>) => string;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  onUpdateProfileLocale: (profileId: string, locale: LocaleCode) => Promise<void>;
   onDeleteProfile: (profileId: string) => Promise<void>;
   onClose: () => void;
 }
@@ -24,11 +25,13 @@ export function SettingsModal({
   activeProfile,
   t,
   onUpdateSettings,
+  onUpdateProfileLocale,
   onDeleteProfile,
   onClose,
 }: SettingsModalProps) {
   const [tab, setTab] = useState<'general' | 'about'>('general');
   const [decodeChanged, setDecodeChanged] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const { settings, versions, widevineStatus } = appState;
 
@@ -37,12 +40,10 @@ export function SettingsModal({
     setDecodeChanged(true);
   };
 
-  const handleDelete = async () => {
+  const handleConfirmDelete = async () => {
     if (!activeProfile) return;
-    if (!window.confirm(t('profile.deleteConfirm', { name: activeProfile.name }))) {
-      return;
-    }
     await onDeleteProfile(activeProfile.id);
+    setConfirmingDelete(false);
     onClose();
   };
 
@@ -75,8 +76,29 @@ export function SettingsModal({
 
         {tab === 'general' ? (
           <>
+            {activeProfile && (
+              <div className="field">
+                <label htmlFor="set-profile-locale">
+                  {t('settings.profileLanguage')} ({activeProfile.name})
+                </label>
+                <select
+                  id="set-profile-locale"
+                  value={activeProfile.locale}
+                  onChange={(e) => {
+                    void onUpdateProfileLocale(activeProfile.id, e.target.value as LocaleCode);
+                  }}
+                >
+                  {LOCALE_OPTIONS.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.nativeName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div className="field">
-              <label htmlFor="set-locale">{t('settings.language')}</label>
+              <label htmlFor="set-locale">{t('settings.appLanguage')}</label>
               <select
                 id="set-locale"
                 value={settings.locale}
@@ -135,11 +157,37 @@ export function SettingsModal({
               )}
             </div>
 
-            {activeProfile && (
+            {activeProfile && !confirmingDelete && (
               <div className="modal-footer" style={{ justifyContent: 'flex-start' }}>
-                <button type="button" className="danger" onClick={() => void handleDelete()}>
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => setConfirmingDelete(true)}
+                >
                   {t('settings.deleteProfile')} ({activeProfile.name})
                 </button>
+              </div>
+            )}
+
+            {activeProfile && confirmingDelete && (
+              <div className="modal-panel" style={{ background: 'var(--bg)' }}>
+                <p style={{ margin: 0 }}>
+                  {t('profile.deleteConfirm', { name: activeProfile.name })}
+                </p>
+                <div className="modal-footer">
+                  <button type="button" onClick={() => setConfirmingDelete(false)}>
+                    {t('common.cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => {
+                      void handleConfirmDelete();
+                    }}
+                  >
+                    {t('common.delete')}
+                  </button>
+                </div>
               </div>
             )}
           </>
@@ -149,7 +197,13 @@ export function SettingsModal({
               <img src={logotpp} alt="ThePuchadesProject" className="about-logo" />
               <div>
                 <h3 style={{ margin: 0 }}>{t('app.name')}</h3>
-                <p style={{ margin: '0.25rem 0 0 0', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                <p
+                  style={{
+                    margin: '0.25rem 0 0 0',
+                    color: 'var(--text-muted)',
+                    fontSize: '0.9rem',
+                  }}
+                >
                   {t('about.description')}
                 </p>
               </div>
@@ -159,7 +213,9 @@ export function SettingsModal({
               <dt>{t('about.version')}</dt>
               <dd>{versions.app}</dd>
               <dt>{t('about.engine')}</dt>
-              <dd>Electron {versions.electron} / Chrome {versions.chrome}</dd>
+              <dd>
+                Electron {versions.electron} / Chrome {versions.chrome}
+              </dd>
               <dt>{t('about.widevine')}</dt>
               <dd>{widevineStatus.version ?? widevineStatus.state}</dd>
               <dt>{t('about.license')}</dt>
@@ -168,8 +224,12 @@ export function SettingsModal({
               <dd>ThePuchadesProject (thepuchadesproject.com)</dd>
             </dl>
 
-            <p className="field-hint" style={{ margin: 0 }}>{t('about.networkNotice')}</p>
-            <p className="field-hint" style={{ margin: 0 }}>{t('about.nonAffiliation')}</p>
+            <p className="field-hint" style={{ margin: 0 }}>
+              {t('about.networkNotice')}
+            </p>
+            <p className="field-hint" style={{ margin: 0 }}>
+              {t('about.nonAffiliation')}
+            </p>
           </div>
         )}
       </div>
