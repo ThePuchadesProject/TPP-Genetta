@@ -28,7 +28,7 @@ export type ServiceCategory =
   | 'selfhosted'
   | 'custom';
 
-export type UiScale = 'deck' | 'tv-1080' | 'tv-4k';
+export type TextSize = 'small' | 'normal' | 'large' | 'xlarge';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -41,6 +41,7 @@ export interface ServiceShortcut {
   category: ServiceCategory;
   accentColor: string;
   isCustom?: boolean;
+  iconDataUrl?: string;
 }
 
 export interface CatalogEntry {
@@ -67,7 +68,7 @@ export interface ProfileSummary {
 export interface AppSettings {
   locale: LocaleCode;
   onboardingCompleted: boolean;
-  uiScale: UiScale;
+  textSize: TextSize;
   theme: ThemeMode;
   animationsEnabled: boolean;
   videoDecodeMode: VideoDecodeMode;

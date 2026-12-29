@@ -1,21 +1,38 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { LOCALE_OPTIONS } from '../../shared/catalog.js';
-import type { LocaleCode } from '../../shared/types.js';
+import type { LocaleCode, TextSize } from '../../shared/types.js';
 import { createTranslator } from '../i18n';
 import genettaLogo from '../../../assets/brand/genetta-2048.png';
 import logotpp from '../../../assets/brand/logotpp.png';
 
+const TEXT_SIZE_OPTIONS: Array<{ value: TextSize; key: string }> = [
+  { value: 'small', key: 'settings.sizeSmall' },
+  { value: 'normal', key: 'settings.sizeNormal' },
+  { value: 'large', key: 'settings.sizeLarge' },
+  { value: 'xlarge', key: 'settings.sizeXLarge' },
+];
+
 interface WelcomeFlowProps {
   initialLocale: LocaleCode;
-  onComplete: (locale: LocaleCode) => Promise<void>;
+  initialTextSize: TextSize;
+  onComplete: (locale: LocaleCode, textSize: TextSize) => Promise<void>;
 }
 
-export function WelcomeFlow({ initialLocale, onComplete }: WelcomeFlowProps) {
+export function WelcomeFlow({
+  initialLocale,
+  initialTextSize,
+  onComplete,
+}: WelcomeFlowProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedLocale, setSelectedLocale] = useState<LocaleCode>(initialLocale);
+  const [selectedTextSize, setSelectedTextSize] = useState<TextSize>(initialTextSize);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const t = useMemo(() => createTranslator(selectedLocale), [selectedLocale]);
+
+  useEffect(() => {
+    document.documentElement.dataset.textSize = selectedTextSize;
+  }, [selectedTextSize]);
 
   return (
     <div className="centered-screen">
@@ -48,6 +65,23 @@ export function WelcomeFlow({ initialLocale, onComplete }: WelcomeFlowProps) {
                     onClick={() => setSelectedLocale(opt.code)}
                   >
                     {opt.nativeName}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="field">
+              <span className="section-title">{t('settings.textSize')}</span>
+              <div className="size-row">
+                {TEXT_SIZE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`lang-item ${selectedTextSize === opt.value ? 'selected' : ''}`}
+                    style={{ textAlign: 'center' }}
+                    onClick={() => setSelectedTextSize(opt.value)}
+                  >
+                    {t(opt.key)}
                   </button>
                 ))}
               </div>
@@ -143,7 +177,7 @@ export function WelcomeFlow({ initialLocale, onComplete }: WelcomeFlowProps) {
                 type="button"
                 className="primary"
                 onClick={() => {
-                  void onComplete(selectedLocale);
+                  void onComplete(selectedLocale, selectedTextSize);
                 }}
               >
                 {t('welcome.startProfile')} →

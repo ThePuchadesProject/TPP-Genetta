@@ -4,6 +4,7 @@ import {
   WebContentsView,
   components,
   ipcMain,
+  nativeImage,
   session,
 } from 'electron';
 import crypto from 'crypto';
@@ -161,6 +162,52 @@ function getWebState(): WebStatePayload {
     isFullscreen: mainWindow ? mainWindow.isFullScreen() : false,
     warning: activeUrl.startsWith('http://') ? 'http' : activeTab?.warning ?? null,
   };
+}
+
+function emitAppState(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('app:state-changed', buildAppState());
+  }
+}
+
+async function cacheFaviconForShortcut(
+  contentSession: Electron.Session,
+  profileId: string,
+  shortcutId: string,
+  favicons: string[],
+): Promise<void> {
+  const candidates = favicons.filter(
+    (u) => u.startsWith('https://') || u.startsWith('http://'),
+  );
+  if (candidates.length === 0) return;
+
+  const preferred =
+    candidates.find((u) => /\.(png|webp|ico)(\?|$)/i.test(u)) ??
+    candidates.find((u) => !/\.svg(\?|$)/i.test(u)) ??
+    candidates[0];
+
+  try {
+    const res = await contentSession.fetch(preferred, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return;
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength === 0 || buf.byteLength > 256 * 1024) return;
+    let img = nativeImage.createFromBuffer(Buffer.from(buf));
+    if (img.isEmpty()) return;
+    const size = img.getSize();
+    if (size.width > 64 || size.height > 64) {
+      img = img.resize({ width: 64, height: 64 });
+    }
+    const dataUrl = img.toDataURL();
+    if (dataUrl.startsWith('data:image/png;base64,') && dataUrl.length <= 90_000) {
+      if (store.updateShortcutIcon(profileId, shortcutId, dataUrl)) {
+        emitAppState();
+      }
+    }
+  } catch {
+    // Ignore icon fetch failures
+  }
 }
 
 function emitWebState(): void {
@@ -398,6 +445,11 @@ function createTabForProfile(
   wc.on('did-start-loading', () => emitWebState());
   wc.on('did-stop-loading', () => emitWebState());
   wc.on('page-title-updated', () => emitWebState());
+  wc.on('page-favicon-updated', (_event, favicons) => {
+    if (tab.shortcutId && favicons.length > 0) {
+      void cacheFaviconForShortcut(contentSession, profileId, tab.shortcutId, favicons);
+    }
+  });
   wc.on('enter-html-full-screen', () => {
     webBarVisible = false;
     updateWebViewBounds();

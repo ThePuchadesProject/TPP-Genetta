@@ -95,3 +95,8 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** Rehacer la interfaz siguiendo el principio de separación por espacio, alineación, peso tipográfico (`400`/`600`), fondo sólido y líneas `1 px` (sin cajas anidadas, tarjetas en rejilla, degradados ni efectos cristal), conservando la paleta TPP como tema oscuro por defecto y añadiendo un tema claro opcional (`settings.theme`). Eliminar el botón «Ocultar barra» y la tira superior de `24 px`: en modo ventana queda una barra compacta de `40 px`, y para ver de borde a borde se usa pantalla completa real (`Esc` / `F11`).
 - **Motivo:** Dar protagonismo total al contenido web, eliminar ruido visual y evitar sustituir una barra por otra más pequeña.
 - **Estado:** Aprobada (2026-12-29).
+
+### Escalado dinámico, tamaño de letra y favicons locales al visitar
+- **Decisión:** Sustituir las 3 escalas fijas (`deck`/`tv-1080`/`tv-4k`) por un tamaño base dinámico con CSS `clamp()` más un selector de **tamaño de letra** (`small`/`normal`/`large`/`xlarge`) disponible en el primer paso de la bienvenida (con vista previa en vivo) y en Ajustes. Mostrar iconos grandes adaptativos (`36–48 px`) capturando automáticamente el favicon oficial de cada web **al abrirla** (`page-favicon-updated`), recodificado a PNG `64×64` en el perfil local (sin redistribuir logotipos de terceros ni hacer peticiones en segundo plano).
+- **Motivo:** Adaptar la legibilidad automáticamente a cualquier dispositivo (Steam Deck, monitor, TV 4K) sin infringir normas de marca registrada ni romper la privacidad.
+- **Estado:** Aprobada (2026-12-29).

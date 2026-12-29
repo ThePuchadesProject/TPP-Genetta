@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
   AppSettings,
+  AppStatePayload,
   BlockedKidsPayload,
   CreateProfileInput,
   LocaleCode,
@@ -10,6 +11,11 @@ import type {
 
 contextBridge.exposeInMainWorld('genetta', {
   getState: () => ipcRenderer.invoke('app:get-state'),
+  onAppStateChanged: (cb: (state: AppStatePayload) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: AppStatePayload) => cb(state);
+    ipcRenderer.on('app:state-changed', listener);
+    return () => ipcRenderer.removeListener('app:state-changed', listener);
+  },
   updateSettings: (patch: Partial<AppSettings>) => ipcRenderer.invoke('settings:update', patch),
   createProfile: (input: CreateProfileInput) => ipcRenderer.invoke('profile:create', input),
   verifyPin: (profileId: string, pin: string) =>

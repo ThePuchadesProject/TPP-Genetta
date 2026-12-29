@@ -5,8 +5,8 @@ import type {
   AppStatePayload,
   LocaleCode,
   ProfileSummary,
+  TextSize,
   ThemeMode,
-  UiScale,
   VideoDecodeMode,
 } from '../../shared/types.js';
 import logotpp from '../../../assets/brand/logotpp.png';
@@ -128,17 +128,18 @@ export function SettingsModal({
 
             <section className="setting-section">
               <div className="setting-row">
-                <label htmlFor="set-scale">{t('settings.uiScale')}</label>
+                <label htmlFor="set-text-size">{t('settings.textSize')}</label>
                 <select
-                  id="set-scale"
-                  value={settings.uiScale}
+                  id="set-text-size"
+                  value={settings.textSize}
                   onChange={(e) => {
-                    void onUpdateSettings({ uiScale: e.target.value as UiScale });
+                    void onUpdateSettings({ textSize: e.target.value as TextSize });
                   }}
                 >
-                  <option value="deck">{t('settings.scaleDeck')}</option>
-                  <option value="tv-1080">{t('settings.scaleTv1080')}</option>
-                  <option value="tv-4k">{t('settings.scaleTv4k')}</option>
+                  <option value="small">{t('settings.sizeSmall')}</option>
+                  <option value="normal">{t('settings.sizeNormal')}</option>
+                  <option value="large">{t('settings.sizeLarge')}</option>
+                  <option value="xlarge">{t('settings.sizeXLarge')}</option>
                 </select>
               </div>
 

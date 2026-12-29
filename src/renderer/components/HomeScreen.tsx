@@ -25,6 +25,13 @@ interface HomeScreenProps {
   onOpenSettings: () => void;
 }
 
+function getMonogram(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
 export function HomeScreen({
   profile,
   hasMultipleProfiles,
@@ -215,11 +222,26 @@ export function HomeScreen({
                   if (!reordering) onOpenService(shortcut);
                 }}
               >
-                <span className="service-name">{shortcut.name}</span>
-                <span className="service-row-meta">
-                  <span className="service-category">{t(`category.${shortcut.category}`)}</span>
-                  {!reordering && <span className="service-open-hint">→</span>}
+                <span className="service-row-left">
+                  {shortcut.iconDataUrl ? (
+                    <img
+                      src={shortcut.iconDataUrl}
+                      alt=""
+                      className="service-icon-img"
+                    />
+                  ) : (
+                    <span className="service-monogram" aria-hidden="true">
+                      {getMonogram(shortcut.name)}
+                    </span>
+                  )}
+                  <span className="service-text">
+                    <span className="service-name">{shortcut.name}</span>
+                    <span className="service-category">
+                      {t(`category.${shortcut.category}`)}
+                    </span>
+                  </span>
                 </span>
+                {!reordering && <span className="service-open-hint">→</span>}
               </button>
 
               {reordering && (

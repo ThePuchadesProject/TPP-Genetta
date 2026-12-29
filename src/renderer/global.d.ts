@@ -11,6 +11,7 @@ import type {
 
 export interface GenettaApi {
   getState: () => Promise<AppStatePayload>;
+  onAppStateChanged: (cb: (state: AppStatePayload) => void) => () => void;
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;
   createProfile: (input: CreateProfileInput) => Promise<{
     profile: ProfileSummary;

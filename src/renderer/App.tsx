@@ -5,6 +5,7 @@ import type {
   CreateProfileInput,
   LocaleCode,
   ServiceShortcut,
+  TextSize,
   WebStatePayload,
 } from '../shared/types.js';
 import { createTranslator } from './i18n';
@@ -50,6 +51,9 @@ export function App() {
       }
     });
 
+    const offApp = window.genetta.onAppStateChanged((next) => {
+      setAppState(next);
+    });
     const offWeb = window.genetta.onWebStateChanged((next) => {
       setWebState(next);
     });
@@ -60,6 +64,7 @@ export function App() {
 
     return () => {
       mounted = false;
+      offApp();
       offWeb();
       offKids();
     };
@@ -76,7 +81,7 @@ export function App() {
 
   useEffect(() => {
     if (!appState) return;
-    document.documentElement.dataset.scale = appState.settings.uiScale;
+    document.documentElement.dataset.textSize = appState.settings.textSize;
     document.documentElement.dataset.theme = appState.settings.theme;
     document.documentElement.dataset.animations = appState.settings.animationsEnabled
       ? 'on'
@@ -87,9 +92,13 @@ export function App() {
     return <div className="centered-screen">...</div>;
   }
 
-  const handleCompleteWelcome = async (chosenLocale: LocaleCode) => {
+  const handleCompleteWelcome = async (
+    chosenLocale: LocaleCode,
+    chosenTextSize: TextSize,
+  ) => {
     const updated = await window.genetta.updateSettings({
       locale: chosenLocale,
+      textSize: chosenTextSize,
       onboardingCompleted: true,
     });
     setAppState((prev) => (prev ? { ...prev, settings: updated } : prev));
@@ -227,6 +236,7 @@ export function App() {
     return (
       <WelcomeFlow
         initialLocale={appState.settings.locale}
+        initialTextSize={appState.settings.textSize}
         onComplete={handleCompleteWelcome}
       />
     );

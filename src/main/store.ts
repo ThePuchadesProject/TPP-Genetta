@@ -7,8 +7,8 @@ import type {
   LocaleCode,
   ProfileSummary,
   ServiceShortcut,
+  TextSize,
   ThemeMode,
-  UiScale,
   VideoDecodeMode,
 } from '../shared/types.js';
 import {
@@ -38,7 +38,7 @@ interface StoreFile {
 const DEFAULT_SETTINGS: AppSettings = {
   locale: 'en',
   onboardingCompleted: false,
-  uiScale: 'deck',
+  textSize: 'normal',
   theme: 'dark',
   animationsEnabled: true,
   videoDecodeMode: 'hardware',
@@ -56,9 +56,23 @@ const VALID_LOCALES = new Set<LocaleCode>([
   'ja',
 ]);
 
-const VALID_SCALES = new Set<UiScale>(['deck', 'tv-1080', 'tv-4k']);
+const VALID_TEXT_SIZES = new Set<TextSize>(['small', 'normal', 'large', 'xlarge']);
 const VALID_THEMES = new Set<ThemeMode>(['dark', 'light']);
 const VALID_DECODE = new Set<VideoDecodeMode>(['hardware', 'software']);
+
+function isValidIconDataUrl(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.startsWith('data:image/png;base64,') &&
+    value.length <= 90_000
+  );
+}
+
+function migrateLegacyUiScale(raw: unknown): TextSize {
+  if (raw === 'tv-1080') return 'large';
+  if (raw === 'tv-4k') return 'xlarge';
+  return 'normal';
+}
 
 export function getStorePath(userDataDir: string): string {
   return path.join(userDataDir, 'genetta-store.json');
@@ -110,10 +124,12 @@ export class GenettaStore {
           typeof parsed.settings?.onboardingCompleted === 'boolean'
             ? parsed.settings.onboardingCompleted
             : false,
-        uiScale:
-          parsed.settings && VALID_SCALES.has(parsed.settings.uiScale)
-            ? parsed.settings.uiScale
-            : DEFAULT_SETTINGS.uiScale,
+        textSize:
+          parsed.settings && VALID_TEXT_SIZES.has(parsed.settings.textSize)
+            ? parsed.settings.textSize
+            : migrateLegacyUiScale(
+                (parsed.settings as { uiScale?: unknown } | undefined)?.uiScale,
+              ),
         theme:
           parsed.settings && VALID_THEMES.has(parsed.settings.theme)
             ? parsed.settings.theme
@@ -155,8 +171,8 @@ export class GenettaStore {
     if (typeof patch.onboardingCompleted === 'boolean') {
       this.data.settings.onboardingCompleted = patch.onboardingCompleted;
     }
-    if (patch.uiScale && VALID_SCALES.has(patch.uiScale)) {
-      this.data.settings.uiScale = patch.uiScale;
+    if (patch.textSize && VALID_TEXT_SIZES.has(patch.textSize)) {
+      this.data.settings.textSize = patch.textSize;
     }
     if (patch.theme && VALID_THEMES.has(patch.theme)) {
       this.data.settings.theme = patch.theme;
@@ -199,6 +215,7 @@ export class GenettaStore {
         category: s.category,
         accentColor: /^#[0-9a-fA-F]{6}$/.test(s.accentColor) ? s.accentColor : '#E14C79',
         isCustom: Boolean(s.isCustom),
+        ...(isValidIconDataUrl(s.iconDataUrl) ? { iconDataUrl: s.iconDataUrl } : {}),
       });
     }
 
@@ -264,6 +281,7 @@ export class GenettaStore {
         category: s.category,
         accentColor: /^#[0-9a-fA-F]{6}$/.test(s.accentColor) ? s.accentColor : '#E14C79',
         isCustom: Boolean(s.isCustom),
+        ...(isValidIconDataUrl(s.iconDataUrl) ? { iconDataUrl: s.iconDataUrl } : {}),
       });
     }
 
@@ -271,5 +289,16 @@ export class GenettaStore {
     profile.allowedDomains = deriveAllowedDomainsFromUrls(cleanShortcuts.map((s) => s.url));
     this.save();
     return toProfileSummary(profile);
+  }
+
+  updateShortcutIcon(profileId: string, shortcutId: string, iconDataUrl: string): boolean {
+    if (!isValidIconDataUrl(iconDataUrl)) return false;
+    const profile = this.getRawProfile(profileId);
+    if (!profile) return false;
+    const shortcut = profile.shortcuts.find((s) => s.id === shortcutId);
+    if (!shortcut || shortcut.iconDataUrl === iconDataUrl) return false;
+    shortcut.iconDataUrl = iconDataUrl;
+    this.save();
+    return true;
   }
 }

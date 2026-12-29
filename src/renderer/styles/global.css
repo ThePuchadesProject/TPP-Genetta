@@ -26,7 +26,8 @@
   --radius-control: 6px;
   --radius-overlay: 10px;
   --anim-duration: 140ms;
-  --scale-font: 14px;
+  --base-font: clamp(15px, 1.1vw + 0.45vh, 24px);
+  --text-mult: 1;
 }
 
 [data-theme='light'] {
@@ -48,16 +49,20 @@
   --shadow-overlay: 0 12px 32px rgba(16, 19, 26, 0.16);
 }
 
-[data-scale='deck'] {
-  --scale-font: 14px;
+[data-text-size='small'] {
+  --text-mult: 0.88;
 }
 
-[data-scale='tv-1080'] {
-  --scale-font: 18px;
+[data-text-size='normal'] {
+  --text-mult: 1;
 }
 
-[data-scale='tv-4k'] {
-  --scale-font: 24px;
+[data-text-size='large'] {
+  --text-mult: 1.18;
+}
+
+[data-text-size='xlarge'] {
+  --text-mult: 1.36;
 }
 
 [data-animations='off'] * {
@@ -106,7 +111,7 @@ body,
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: var(--scale-font);
+  font-size: calc(var(--base-font) * var(--text-mult));
   font-weight: 400;
   overflow: hidden;
   user-select: none;
@@ -358,11 +363,11 @@ input[type='checkbox'] {
   border-bottom: 1px solid var(--hairline);
 }
 
-/* Service list (boxless rows) */
+/* Service list (boxless, adaptive large rows) */
 .service-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: var(--space-1) var(--space-6);
+  grid-template-columns: repeat(auto-fill, minmax(clamp(250px, 26vw, 360px), 1fr));
+  gap: var(--space-2) var(--space-6);
   padding-bottom: var(--space-8);
 }
 
@@ -370,18 +375,18 @@ input[type='checkbox'] {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 48px;
+  min-height: clamp(58px, 7.5vh, 88px);
 }
 
 .service-row-btn {
   flex: 1;
   min-width: 0;
-  min-height: 48px;
+  min-height: clamp(58px, 7.5vh, 88px);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
   text-align: left;
   border-radius: var(--radius-control);
 }
@@ -391,8 +396,44 @@ input[type='checkbox'] {
   background: var(--surface);
 }
 
+.service-row-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.service-icon-img {
+  width: clamp(36px, 3vw, 48px);
+  height: clamp(36px, 3vw, 48px);
+  border-radius: 8px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.service-monogram {
+  width: clamp(36px, 3vw, 48px);
+  height: clamp(36px, 3vw, 48px);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.service-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .service-name {
-  font-size: 1rem;
+  font-size: 1.12rem;
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
@@ -518,6 +559,12 @@ input[type='checkbox'] {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-1) var(--space-2);
+}
+
+.size-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
 }
 
 .lang-item {
