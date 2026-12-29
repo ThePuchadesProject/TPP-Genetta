@@ -64,7 +64,7 @@ export interface ProfileSummary {
 
 export interface AppSettings {
   locale: LocaleCode;
-  initialLanguageChosen: boolean;
+  onboardingCompleted: boolean;
   uiScale: UiScale;
   animationsEnabled: boolean;
   videoDecodeMode: VideoDecodeMode;

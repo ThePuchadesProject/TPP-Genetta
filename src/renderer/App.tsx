@@ -8,7 +8,7 @@ import type {
   WebStatePayload,
 } from '../shared/types.js';
 import { createTranslator } from './i18n';
-import { LanguagePicker } from './components/LanguagePicker';
+import { WelcomeFlow } from './components/WelcomeFlow';
 import { ProfileSelector } from './components/ProfileSelector';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { HomeScreen } from './components/HomeScreen';
@@ -31,7 +31,7 @@ export function App() {
   const [creatingProfile, setCreatingProfile] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const localeRef = useRef<LocaleCode>('es');
+  const localeRef = useRef<LocaleCode>('en');
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -45,7 +45,7 @@ export function App() {
     window.genetta.getState().then((state) => {
       if (!mounted) return;
       setAppState(state);
-      if (state.settings.initialLanguageChosen && state.profiles.length === 0) {
+      if (state.settings.onboardingCompleted && state.profiles.length === 0) {
         setCreatingProfile(true);
       }
     });
@@ -70,7 +70,7 @@ export function App() {
     return appState.profiles.find((p) => p.id === appState.activeProfileId) ?? null;
   }, [appState]);
 
-  const activeLocale: LocaleCode = activeProfile?.locale ?? appState?.settings.locale ?? 'es';
+  const activeLocale: LocaleCode = activeProfile?.locale ?? appState?.settings.locale ?? 'en';
   localeRef.current = activeLocale;
   const t = useMemo(() => createTranslator(activeLocale), [activeLocale]);
 
@@ -86,10 +86,10 @@ export function App() {
     return <div className="centered-screen">...</div>;
   }
 
-  const handleConfirmInitialLanguage = async (chosenLocale: LocaleCode) => {
+  const handleCompleteWelcome = async (chosenLocale: LocaleCode) => {
     const updated = await window.genetta.updateSettings({
       locale: chosenLocale,
-      initialLanguageChosen: true,
+      onboardingCompleted: true,
     });
     setAppState((prev) => (prev ? { ...prev, settings: updated } : prev));
     if (appState.profiles.length === 0) {
@@ -218,11 +218,11 @@ export function App() {
     );
   }
 
-  if (!appState.settings.initialLanguageChosen && appState.profiles.length === 0) {
+  if (!appState.settings.onboardingCompleted) {
     return (
-      <LanguagePicker
+      <WelcomeFlow
         initialLocale={appState.settings.locale}
-        onConfirm={handleConfirmInitialLanguage}
+        onComplete={handleCompleteWelcome}
       />
     );
   }
