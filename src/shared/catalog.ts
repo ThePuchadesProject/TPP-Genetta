@@ -4,7 +4,8 @@ export const LOCALE_OPTIONS: ReadonlyArray<{ code: LocaleCode; nativeName: strin
   { code: 'es', nativeName: 'Español' },
   { code: 'ca-valencia', nativeName: 'Valencià' },
   { code: 'ca', nativeName: 'Català' },
-  { code: 'en', nativeName: 'English' },
+  { code: 'en-US', nativeName: 'English (US)' },
+  { code: 'en-GB', nativeName: 'English (UK)' },
   { code: 'fr', nativeName: 'Français' },
   { code: 'de', nativeName: 'Deutsch' },
   { code: 'it', nativeName: 'Italiano' },
@@ -15,7 +16,8 @@ export const LOCALE_OPTIONS: ReadonlyArray<{ code: LocaleCode; nativeName: strin
 export const REGION_CODES: ReadonlyArray<RegionCode> = [
   'global',
   'es',
-  'en',
+  'en-US',
+  'en-GB',
   'fr',
   'de',
   'it',
@@ -200,7 +202,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://www.max.com',
     category: 'movies',
     accentColor: '#3B66FF',
-    regions: ['es', 'en', 'pt'],
+    regions: ['es', 'en-US', 'pt'],
   },
   {
     id: 'skyshowtime',
@@ -266,7 +268,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://www.dazn.com',
     category: 'sports',
     accentColor: '#F8F8F8',
-    regions: ['es', 'fr', 'de', 'it', 'pt', 'ja'],
+    regions: ['es', 'en-GB', 'fr', 'de', 'it', 'pt', 'ja'],
   },
   {
     id: 'laliga-plus',
@@ -290,17 +292,17 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://pluto.tv',
     category: 'live',
     accentColor: '#FFF200',
-    regions: ['es', 'en'],
+    regions: ['es', 'en-US', 'en-GB'],
   },
 
-  // EN (US/UK)
+  // US (en-US)
   {
     id: 'hulu',
     name: 'Hulu',
     url: 'https://www.hulu.com',
     category: 'movies',
     accentColor: '#1CE783',
-    regions: ['en'],
+    regions: ['en-US'],
   },
   {
     id: 'paramount-plus',
@@ -308,7 +310,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://www.paramountplus.com',
     category: 'movies',
     accentColor: '#0064FF',
-    regions: ['en', 'pt'],
+    regions: ['en-US', 'en-GB', 'pt'],
   },
   {
     id: 'peacock',
@@ -316,23 +318,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://www.peacocktv.com',
     category: 'movies',
     accentColor: '#F5C518',
-    regions: ['en'],
-  },
-  {
-    id: 'bbc-iplayer',
-    name: 'BBC iPlayer',
-    url: 'https://www.bbc.co.uk/iplayer',
-    category: 'movies',
-    accentColor: '#FF4C98',
-    regions: ['en'],
-  },
-  {
-    id: 'itvx',
-    name: 'ITVX',
-    url: 'https://www.itv.com',
-    category: 'movies',
-    accentColor: '#F8D42E',
-    regions: ['en'],
+    regions: ['en-US'],
   },
   {
     id: 'tubi',
@@ -340,7 +326,41 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://tubitv.com',
     category: 'movies',
     accentColor: '#FA382F',
-    regions: ['en'],
+    regions: ['en-US'],
+  },
+
+  // UK (en-GB)
+  {
+    id: 'bbc-iplayer',
+    name: 'BBC iPlayer',
+    url: 'https://www.bbc.co.uk/iplayer',
+    category: 'movies',
+    accentColor: '#FF4C98',
+    regions: ['en-GB'],
+  },
+  {
+    id: 'itvx',
+    name: 'ITVX',
+    url: 'https://www.itv.com',
+    category: 'movies',
+    accentColor: '#F8D42E',
+    regions: ['en-GB'],
+  },
+  {
+    id: 'channel-4',
+    name: 'Channel 4',
+    url: 'https://www.channel4.com',
+    category: 'movies',
+    accentColor: '#00E575',
+    regions: ['en-GB'],
+  },
+  {
+    id: 'now-uk',
+    name: 'NOW',
+    url: 'https://www.nowtv.com',
+    category: 'movies',
+    accentColor: '#00C2B8',
+    regions: ['en-GB'],
   },
 
   // FR

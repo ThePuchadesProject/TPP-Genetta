@@ -54,7 +54,7 @@ export function OnboardingWizard({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set(['youtube', 'netflix']));
   const [serverUrls, setServerUrls] = useState<Record<string, string>>({});
   const [showOtherRegions, setShowOtherRegions] = useState(false);
-  const [extraRegion, setExtraRegion] = useState<RegionCode>('en');
+  const [extraRegion, setExtraRegion] = useState<RegionCode>('en-US');
   const [customShortcuts, setCustomShortcuts] = useState<ServiceShortcut[]>([]);
   const [customName, setCustomName] = useState('');
   const [customUrl, setCustomUrl] = useState('');

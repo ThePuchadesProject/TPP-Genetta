@@ -167,7 +167,7 @@ function sanitizeKeyboardShortcuts(raw: unknown): KeyboardShortcuts {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  locale: 'en',
+  locale: 'en-US',
   onboardingCompleted: false,
   textSize: 'normal',
   theme: 'dark',
@@ -182,13 +182,22 @@ const VALID_LOCALES = new Set<LocaleCode>([
   'es',
   'ca-valencia',
   'ca',
-  'en',
+  'en-US',
+  'en-GB',
   'fr',
   'de',
   'it',
   'pt',
   'ja',
 ]);
+
+function normalizeLocale(raw: unknown, fallback: LocaleCode): LocaleCode {
+  if (raw === 'en') return 'en-US';
+  if (typeof raw === 'string' && VALID_LOCALES.has(raw as LocaleCode)) {
+    return raw as LocaleCode;
+  }
+  return fallback;
+}
 
 const VALID_TEXT_SIZES = new Set<TextSize>(['small', 'normal', 'large', 'xlarge']);
 const VALID_THEMES = new Set<ThemeMode>(['dark', 'light']);
@@ -248,12 +257,14 @@ export class GenettaStore {
     try {
       const raw = fs.readFileSync(this.filePath, 'utf-8');
       const parsed = JSON.parse(raw) as Partial<StoreFile>;
-      const profiles = Array.isArray(parsed.profiles) ? parsed.profiles : [];
+      const profiles = Array.isArray(parsed.profiles)
+        ? parsed.profiles.map((p) => ({
+            ...p,
+            locale: normalizeLocale(p.locale, DEFAULT_SETTINGS.locale),
+          }))
+        : [];
       const settings: AppSettings = {
-        locale:
-          parsed.settings && VALID_LOCALES.has(parsed.settings.locale)
-            ? parsed.settings.locale
-            : DEFAULT_SETTINGS.locale,
+        locale: normalizeLocale(parsed.settings?.locale, DEFAULT_SETTINGS.locale),
         onboardingCompleted:
           typeof parsed.settings?.onboardingCompleted === 'boolean'
             ? parsed.settings.onboardingCompleted
@@ -305,8 +316,8 @@ export class GenettaStore {
   }
 
   updateSettings(patch: Partial<AppSettings>): AppSettings {
-    if (patch.locale && VALID_LOCALES.has(patch.locale)) {
-      this.data.settings.locale = patch.locale;
+    if (patch.locale) {
+      this.data.settings.locale = normalizeLocale(patch.locale, this.data.settings.locale);
     }
     if (typeof patch.onboardingCompleted === 'boolean') {
       this.data.settings.onboardingCompleted = patch.onboardingCompleted;
@@ -349,9 +360,7 @@ export class GenettaStore {
     if (!cleanName) {
       throw new Error('Profile name required');
     }
-    const locale: LocaleCode = VALID_LOCALES.has(input.locale)
-      ? input.locale
-      : this.data.settings.locale;
+    const locale: LocaleCode = normalizeLocale(input.locale, this.data.settings.locale);
 
     const cleanShortcuts: ServiceShortcut[] = [];
     for (const s of input.shortcuts) {
@@ -409,8 +418,8 @@ export class GenettaStore {
 
   updateProfileLocale(profileId: string, locale: LocaleCode): ProfileSummary | null {
     const profile = this.getRawProfile(profileId);
-    if (!profile || !VALID_LOCALES.has(locale)) return null;
-    profile.locale = locale;
+    if (!profile) return null;
+    profile.locale = normalizeLocale(locale, profile.locale);
     this.save();
     return toProfileSummary(profile);
   }

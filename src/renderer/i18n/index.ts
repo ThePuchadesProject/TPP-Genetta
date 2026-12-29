@@ -2,7 +2,8 @@ import type { LocaleCode } from '../../shared/types.js';
 import es from './locales/es.json';
 import caValencia from './locales/ca-valencia.json';
 import ca from './locales/ca.json';
-import en from './locales/en.json';
+import enUs from './locales/en-US.json';
+import enGb from './locales/en-GB.json';
 import fr from './locales/fr.json';
 import de from './locales/de.json';
 import it from './locales/it.json';
@@ -15,7 +16,8 @@ const DICTIONARIES: Record<LocaleCode, Messages> = {
   es,
   'ca-valencia': caValencia,
   ca,
-  en,
+  'en-US': enUs,
+  'en-GB': enGb,
   fr,
   de,
   it,
@@ -23,7 +25,7 @@ const DICTIONARIES: Record<LocaleCode, Messages> = {
   ja,
 };
 
-const fallbackDict: Messages = en;
+const fallbackDict: Messages = enUs;
 
 export function createTranslator(locale: LocaleCode) {
   const dict = DICTIONARIES[locale] ?? fallbackDict;

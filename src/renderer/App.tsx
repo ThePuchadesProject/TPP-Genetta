@@ -43,7 +43,7 @@ export function App() {
   const [updateState, setUpdateState] = useState<UpdateStatePayload | null>(null);
   const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const localeRef = useRef<LocaleCode>('en');
+  const localeRef = useRef<LocaleCode>('en-US');
   const settingsOpenRef = useRef(false);
   const webVisibleRef = useRef(false);
 
@@ -164,7 +164,7 @@ export function App() {
     return appState.profiles.find((p) => p.id === appState.activeProfileId) ?? null;
   }, [appState]);
 
-  const activeLocale: LocaleCode = activeProfile?.locale ?? appState?.settings.locale ?? 'en';
+  const activeLocale: LocaleCode = activeProfile?.locale ?? appState?.settings.locale ?? 'en-US';
   localeRef.current = activeLocale;
   const t = useMemo(() => createTranslator(activeLocale), [activeLocale]);
 
