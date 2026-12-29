@@ -38,6 +38,61 @@ function computeSteamShortcutAppId(exePath: string, appName: string): number {
   return ((crc32(`"${exePath}"${appName}`) | 0x80000000) >>> 0);
 }
 
+function readCString(buf: Buffer, offset: number): string {
+  const end = buf.indexOf(0, offset);
+  if (end === -1) return '';
+  return buf.subarray(offset, end).toString('utf-8');
+}
+
+function findStringField(entry: Buffer, fieldName: string): string {
+  const needle = Buffer.from(`\x01${fieldName}\x00`, 'utf-8');
+  const idx = entry.indexOf(needle);
+  if (idx === -1) return '';
+  return readCString(entry, idx + needle.length);
+}
+
+function findAppIdsInShortcutsVdf(
+  vdfPath: string,
+  appName: string,
+  exePath: string,
+): number[] {
+  if (!fs.existsSync(vdfPath)) return [];
+  try {
+    const data = fs.readFileSync(vdfPath);
+    const needle = Buffer.from('\x02appid\x00', 'utf-8');
+    const results: number[] = [];
+    let pos = 0;
+
+    while (pos < data.length) {
+      const idx = data.indexOf(needle, pos);
+      if (idx === -1 || idx + needle.length + 4 > data.length) break;
+
+      const appId = data.readUInt32LE(idx + needle.length);
+      const nextIdx = data.indexOf(needle, idx + needle.length + 4);
+      const entryEnd = nextIdx === -1 ? Math.min(data.length, idx + 1024) : nextIdx;
+      const entry = data.subarray(idx, entryEnd);
+
+      const entryName = findStringField(entry, 'appname');
+      const entryExe = findStringField(entry, 'exe');
+      if (entryName === appName || (exePath && entryExe.includes(exePath))) {
+        if (!results.includes(appId)) {
+          results.push(appId);
+        }
+      }
+
+      pos = idx + needle.length + 4;
+    }
+
+    return results;
+  } catch {
+    return [];
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function installDesktopAndIcons(appImagePath: string, resourcesRoot: string): string {
   const home = os.homedir();
   const appsDir = path.join(home, '.local', 'share', 'applications');
@@ -71,12 +126,13 @@ function installDesktopAndIcons(appImagePath: string, resourcesRoot: string): st
   return desktopPath;
 }
 
-function copySteamArtwork(resourcesRoot: string, appId: number): void {
+function copySteamArtworkToUser(
+  resourcesRoot: string,
+  userDir: string,
+  appId: number,
+): void {
   const steamArtDir = path.join(resourcesRoot, 'assets', 'steam');
   if (!fs.existsSync(steamArtDir)) return;
-
-  const userdataDir = path.join(os.homedir(), '.local', 'share', 'Steam', 'userdata');
-  if (!fs.existsSync(userdataDir)) return;
 
   const artMap: Array<[string, string]> = [
     ['grid-vertical-600x900.png', `${appId}p.png`],
@@ -86,17 +142,52 @@ function copySteamArtwork(resourcesRoot: string, appId: number): void {
     ['icon-256x256.png', `${appId}_icon.png`],
   ];
 
-  const entries = fs.readdirSync(userdataDir, { withFileTypes: true });
-  for (const entry of entries) {
-    if (!entry.isDirectory() || !/^\d+$/.test(entry.name)) continue;
-    const gridDir = path.join(userdataDir, entry.name, 'config', 'grid');
-    fs.mkdirSync(gridDir, { recursive: true });
-    for (const [srcName, dstName] of artMap) {
-      const srcPath = path.join(steamArtDir, srcName);
-      if (!fs.existsSync(srcPath)) continue;
-      fs.copyFileSync(srcPath, path.join(gridDir, dstName));
-    }
+  const gridDir = path.join(userDir, 'config', 'grid');
+  fs.mkdirSync(gridDir, { recursive: true });
+  for (const [srcName, dstName] of artMap) {
+    const srcPath = path.join(steamArtDir, srcName);
+    if (!fs.existsSync(srcPath)) continue;
+    fs.copyFileSync(srcPath, path.join(gridDir, dstName));
   }
+}
+
+async function applyArtworkAcrossSteamUsers(
+  resourcesRoot: string,
+  appImagePath: string,
+): Promise<number | undefined> {
+  const userdataDir = path.join(os.homedir(), '.local', 'share', 'Steam', 'userdata');
+  if (!fs.existsSync(userdataDir)) return undefined;
+
+  const userDirs = fs
+    .readdirSync(userdataDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && /^\d+$/.test(entry.name))
+    .map((entry) => path.join(userdataDir, entry.name));
+
+  let matchedAppId: number | undefined;
+
+  for (let attempt = 0; attempt < 8; attempt++) {
+    let foundAny = false;
+    for (const userDir of userDirs) {
+      const vdfPath = path.join(userDir, 'config', 'shortcuts.vdf');
+      const ids = findAppIdsInShortcutsVdf(vdfPath, 'TPP Genetta', appImagePath);
+      if (ids.length > 0) {
+        foundAny = true;
+        matchedAppId = ids[0];
+        for (const id of ids) {
+          copySteamArtworkToUser(resourcesRoot, userDir, id);
+        }
+      }
+    }
+    if (foundAny) return matchedAppId;
+    await sleep(400);
+  }
+
+  // Fallback if shortcuts.vdf wasn't written yet
+  const fallbackAppId = computeSteamShortcutAppId(appImagePath, 'TPP Genetta');
+  for (const userDir of userDirs) {
+    copySteamArtworkToUser(resourcesRoot, userDir, fallbackAppId);
+  }
+  return fallbackAppId;
 }
 
 export async function addToSteam(
@@ -114,8 +205,7 @@ export async function addToSteam(
   try {
     const desktopPath = installDesktopAndIcons(appImagePath, resourcesRoot);
     await execFileAsync(STEAM_ADD_BIN, [desktopPath]);
-    const appId = computeSteamShortcutAppId(appImagePath, 'TPP Genetta');
-    copySteamArtwork(resourcesRoot, appId);
+    const appId = await applyArtworkAcrossSteamUsers(resourcesRoot, appImagePath);
     return { ok: true, appId };
   } catch (err) {
     return {

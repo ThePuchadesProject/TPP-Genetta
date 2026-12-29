@@ -991,6 +991,9 @@ async function createMainWindow(): Promise<void> {
   });
 
   mainWindow.on('resize', updateWebViewBounds);
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
   mainWindow.on('enter-full-screen', () => {
     webBarVisible = false;
     updateWebViewBounds();
@@ -1087,6 +1090,8 @@ app.on('will-quit', () => {
 });
 
 app.on('window-all-closed', () => {
+  gamepad?.stop();
+  gamepad = null;
   destroyAllTabs();
   app.quit();
 });

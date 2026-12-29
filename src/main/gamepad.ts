@@ -48,7 +48,7 @@ interface ControllerProfile {
 interface DeviceSlot {
   index: number;
   profile: ControllerProfile;
-  stream: fs.ReadStream;
+  fd: number;
   leftover: Buffer;
   axes: Map<number, number>;
 }
@@ -154,6 +154,7 @@ function detectProfileForDevice(jsIndex: number): ControllerProfile {
 export class LinuxGamepad {
   private readonly callbacks: LinuxGamepadCallbacks;
   private readonly slots = new Map<number, DeviceSlot>();
+  private readonly readBuf = Buffer.alloc(EVENT_SIZE * 16);
   private tickTimer: NodeJS.Timeout | null = null;
   private scanTimer: NodeJS.Timeout | null = null;
   private stopped = false;
@@ -170,6 +171,7 @@ export class LinuxGamepad {
     this.scanDevices();
     if (!this.scanTimer) {
       this.scanTimer = setInterval(() => this.scanDevices(), SCAN_INTERVAL_MS);
+      this.scanTimer.unref();
     }
   }
 
@@ -201,32 +203,22 @@ export class LinuxGamepad {
 
   private openSlot(index: number, devPath: string): void {
     try {
-      const stream = fs.createReadStream(devPath, { highWaterMark: 64 });
+      const fd = fs.openSync(devPath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
       const slot: DeviceSlot = {
         index,
         profile: detectProfileForDevice(index),
-        stream,
+        fd,
         leftover: Buffer.alloc(0),
         axes: new Map<number, number>(),
       };
       this.slots.set(index, slot);
 
-      stream.on('data', (chunk: Buffer | string) => {
-        const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
-        this.processBytes(slot, buf);
-      });
-
-      const onDisconnect = () => {
-        this.closeSlot(index);
-      };
-      stream.on('error', onDisconnect);
-      stream.on('close', onDisconnect);
-
       if (!this.tickTimer) {
         this.tickTimer = setInterval(() => this.onTick(), 16);
+        this.tickTimer.unref();
       }
     } catch {
-      this.closeSlot(index);
+      // Device not readable or busy; retry on next scan
     }
   }
 
@@ -234,8 +226,11 @@ export class LinuxGamepad {
     const slot = this.slots.get(index);
     if (!slot) return;
     this.slots.delete(index);
-    slot.stream.removeAllListeners();
-    slot.stream.destroy();
+    try {
+      fs.closeSync(slot.fd);
+    } catch {
+      // Ignore already-closed fd
+    }
     slot.axes.clear();
     slot.leftover = Buffer.alloc(0);
 
@@ -244,6 +239,23 @@ export class LinuxGamepad {
       if (this.tickTimer) {
         clearInterval(this.tickTimer);
         this.tickTimer = null;
+      }
+    }
+  }
+
+  private drainSlot(slot: DeviceSlot): void {
+    while (true) {
+      try {
+        const bytesRead = fs.readSync(slot.fd, this.readBuf, 0, this.readBuf.length, null);
+        if (bytesRead <= 0) break;
+        this.processBytes(slot, this.readBuf.subarray(0, bytesRead));
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        if (code === 'EAGAIN' || code === 'EWOULDBLOCK') {
+          break;
+        }
+        this.closeSlot(slot.index);
+        break;
       }
     }
   }
@@ -281,7 +293,7 @@ export class LinuxGamepad {
       }
     }
 
-    slot.leftover = combined.subarray(offset);
+    slot.leftover = Buffer.from(combined.subarray(offset));
   }
 
   private handleButtonPress(profile: ControllerProfile, button: number): void {
@@ -324,6 +336,12 @@ export class LinuxGamepad {
   }
 
   private onTick(): void {
+    if (this.stopped) return;
+
+    for (const slot of [...this.slots.values()]) {
+      this.drainSlot(slot);
+    }
+
     let lx = 0;
     let ly = 0;
     let ry = 0;
