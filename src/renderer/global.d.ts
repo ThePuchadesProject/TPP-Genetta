@@ -48,6 +48,10 @@ export interface GenettaApi {
   ) => Promise<{ ok: boolean; isHttps?: boolean; error?: string }>;
   switchTab: (tabId: string) => Promise<{ ok: boolean }>;
   closeTab: (tabId: string) => Promise<{ ok: boolean }>;
+  controlTabMedia: (
+    tabId: string,
+    action: 'toggle-play' | 'toggle-mute',
+  ) => Promise<boolean>;
   closeWeb: () => Promise<{ ok: boolean }>;
   navWeb: (
     action: 'back' | 'forward' | 'reload' | 'go',

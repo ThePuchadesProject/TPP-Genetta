@@ -148,6 +148,38 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     accentColor: '#FF5500',
     regions: ['global'],
   },
+  {
+    id: 'audible',
+    name: 'Audible',
+    url: 'https://www.audible.com',
+    category: 'music',
+    accentColor: '#F7991C',
+    regions: ['global'],
+  },
+  {
+    id: 'pocket-casts',
+    name: 'Pocket Casts',
+    url: 'https://play.pocketcasts.com',
+    category: 'music',
+    accentColor: '#F43E37',
+    regions: ['global'],
+  },
+  {
+    id: 'tunein',
+    name: 'TuneIn',
+    url: 'https://tunein.com',
+    category: 'music',
+    accentColor: '#14D8CC',
+    regions: ['global'],
+  },
+  {
+    id: 'ivoox',
+    name: 'iVoox',
+    url: 'https://www.ivoox.com',
+    category: 'music',
+    accentColor: '#FF6B00',
+    regions: ['es', 'pt'],
+  },
 
   // Global — Anime
   {

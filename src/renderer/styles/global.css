@@ -1194,3 +1194,50 @@ input[type='range'] {
   font-family: ui-monospace, monospace;
   font-size: 0.85rem;
 }
+
+/* Home groups & background audio strip (boxless) */
+.home-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.home-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.audio-strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-6);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.audio-strip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 40px;
+}
+
+.audio-strip-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-audio-dot {
+  color: var(--accent-ink);
+  font-weight: 600;
+}

@@ -172,6 +172,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   textSize: 'normal',
   theme: 'dark',
   animationsEnabled: true,
+  preventSleepDuringPlayback: false,
   videoDecodeMode: 'hardware',
   autoCheckUpdates: true,
   gamepad: cloneDefaultGamepadSettings(),
@@ -283,6 +284,10 @@ export class GenettaStore {
           typeof parsed.settings?.animationsEnabled === 'boolean'
             ? parsed.settings.animationsEnabled
             : DEFAULT_SETTINGS.animationsEnabled,
+        preventSleepDuringPlayback:
+          typeof parsed.settings?.preventSleepDuringPlayback === 'boolean'
+            ? parsed.settings.preventSleepDuringPlayback
+            : DEFAULT_SETTINGS.preventSleepDuringPlayback,
         videoDecodeMode:
           parsed.settings && VALID_DECODE.has(parsed.settings.videoDecodeMode)
             ? parsed.settings.videoDecodeMode
@@ -330,6 +335,9 @@ export class GenettaStore {
     }
     if (typeof patch.animationsEnabled === 'boolean') {
       this.data.settings.animationsEnabled = patch.animationsEnabled;
+    }
+    if (typeof patch.preventSleepDuringPlayback === 'boolean') {
+      this.data.settings.preventSleepDuringPlayback = patch.preventSleepDuringPlayback;
     }
     if (patch.videoDecodeMode && VALID_DECODE.has(patch.videoDecodeMode)) {
       this.data.settings.videoDecodeMode = patch.videoDecodeMode;

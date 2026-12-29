@@ -40,6 +40,8 @@ contextBridge.exposeInMainWorld('genetta', {
     ipcRenderer.invoke('web:open', url, shortcutId),
   switchTab: (tabId: string) => ipcRenderer.invoke('web:switch-tab', tabId),
   closeTab: (tabId: string) => ipcRenderer.invoke('web:close-tab', tabId),
+  controlTabMedia: (tabId: string, action: 'toggle-play' | 'toggle-mute') =>
+    ipcRenderer.invoke('web:tab-media', tabId, action),
   closeWeb: () => ipcRenderer.invoke('web:close'),
   navWeb: (action: 'back' | 'forward' | 'reload' | 'go', url?: string) =>
     ipcRenderer.invoke('web:nav', action, url),

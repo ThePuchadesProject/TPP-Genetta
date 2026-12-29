@@ -6,6 +6,7 @@ import {
   ipcMain,
   nativeImage,
   nativeTheme,
+  powerSaveBlocker,
   session,
 } from 'electron';
 import crypto from 'crypto';
@@ -80,6 +81,7 @@ let returnToPipAfterFullscreen = false;
 let keyboardCaptureMode = false;
 let sleepTimerEndsAt: number | null = null;
 let sleepTimerHandle: NodeJS.Timeout | null = null;
+let powerSaveBlockerId: number | null = null;
 let honestUserAgent = '';
 let widevineStatus: WidevineStatusInfo = { state: 'unknown' };
 let gamepad: LinuxGamepad | null = null;
@@ -332,6 +334,40 @@ function buildAppState(): AppStatePayload {
   };
 }
 
+function stopPowerSaveBlocker(): void {
+  if (powerSaveBlockerId !== null) {
+    try {
+      if (powerSaveBlocker.isStarted(powerSaveBlockerId)) {
+        powerSaveBlocker.stop(powerSaveBlockerId);
+      }
+    } catch {
+      // Ignore if already stopped
+    }
+    powerSaveBlockerId = null;
+  }
+}
+
+function updatePowerSaveBlocker(): void {
+  const enabled = Boolean(store?.getSettings().preventSleepDuringPlayback);
+  let anyAudible = false;
+  if (enabled) {
+    for (const tab of tabs.values()) {
+      const wc = tab.view.webContents;
+      if (!wc.isDestroyed() && wc.isCurrentlyAudible() && !wc.isAudioMuted()) {
+        anyAudible = true;
+        break;
+      }
+    }
+  }
+  if (enabled && anyAudible) {
+    if (powerSaveBlockerId === null || !powerSaveBlocker.isStarted(powerSaveBlockerId)) {
+      powerSaveBlockerId = powerSaveBlocker.start('prevent-display-sleep');
+    }
+  } else {
+    stopPowerSaveBlocker();
+  }
+}
+
 function getTabInfo(tab: ManagedTab): WebTabInfo {
   const wc = tab.view.webContents;
   if (wc.isDestroyed()) {
@@ -342,6 +378,8 @@ function getTabInfo(tab: ManagedTab): WebTabInfo {
       url: '',
       isHttps: true,
       isLoading: false,
+      isAudible: false,
+      isMuted: false,
       canGoBack: false,
       canGoForward: false,
     };
@@ -355,6 +393,8 @@ function getTabInfo(tab: ManagedTab): WebTabInfo {
     url,
     isHttps: url.startsWith('https://') || url === '',
     isLoading: wc.isLoading(),
+    isAudible: wc.isCurrentlyAudible(),
+    isMuted: wc.isAudioMuted(),
     canGoBack: wc.navigationHistory.canGoBack(),
     canGoForward: wc.navigationHistory.canGoForward(),
   };
@@ -615,6 +655,7 @@ function destroyTab(tabId: string): void {
     webVisible = false;
     webBarVisible = true;
   }
+  updatePowerSaveBlocker();
 }
 
 function destroyAllTabs(): void {
@@ -627,6 +668,7 @@ function destroyAllTabs(): void {
   activeTabId = null;
   webVisible = false;
   webBarVisible = true;
+  stopPowerSaveBlocker();
 }
 
 function applyPipWindow(): void {
@@ -993,6 +1035,10 @@ function createTabForProfile(
   wc.on('did-navigate-in-page', () => emitWebState());
   wc.on('did-start-loading', () => emitWebState());
   wc.on('did-stop-loading', () => emitWebState());
+  wc.on('audio-state-changed', () => {
+    updatePowerSaveBlocker();
+    emitWebState();
+  });
   wc.on('page-title-updated', () => emitWebState());
   wc.on('page-favicon-updated', (_event, favicons) => {
     if (tab.shortcutId && favicons.length > 0) {
@@ -1048,6 +1094,7 @@ function registerIpcHandlers(): void {
     const updated = store.updateSettings(obj);
     applyAppTheme(updated.theme);
     gamepad?.setSettings(updated.gamepad);
+    updatePowerSaveBlocker();
     return updated;
   });
 
@@ -1205,6 +1252,27 @@ function registerIpcHandlers(): void {
     updateWebViewBounds();
     emitWebState();
     return { ok: true };
+  });
+
+  ipcMain.handle('web:tab-media', async (event, tabId: unknown, action: unknown) => {
+    assertTrustedIpcSender(event);
+    if (typeof tabId !== 'string') return false;
+    const tab = tabs.get(tabId);
+    if (!tab || tab.view.webContents.isDestroyed()) return false;
+    const wc = tab.view.webContents;
+    if (action === 'toggle-mute') {
+      wc.setAudioMuted(!wc.isAudioMuted());
+      updatePowerSaveBlocker();
+      emitWebState();
+      return true;
+    }
+    if (action === 'toggle-play') {
+      const ok = await controlMedia(wc, 'toggle-play');
+      updatePowerSaveBlocker();
+      emitWebState();
+      return ok;
+    }
+    return false;
   });
 
   ipcMain.handle('web:close', (event) => {
@@ -1531,6 +1599,7 @@ app.whenReady().then(async () => {
 
 app.on('will-quit', () => {
   clearSleepTimer();
+  stopPowerSaveBlocker();
   gamepad?.stop();
   gamepad = null;
   void cleanupKWinPipHelper();
@@ -1538,6 +1607,7 @@ app.on('will-quit', () => {
 
 app.on('window-all-closed', () => {
   clearSleepTimer();
+  stopPowerSaveBlocker();
   gamepad?.stop();
   gamepad = null;
   destroyAllTabs();

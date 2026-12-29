@@ -232,6 +232,7 @@ export interface AppSettings {
   textSize: TextSize;
   theme: ThemeMode;
   animationsEnabled: boolean;
+  preventSleepDuringPlayback: boolean;
   videoDecodeMode: VideoDecodeMode;
   autoCheckUpdates: boolean;
   gamepad: GamepadSettings;
@@ -267,6 +268,8 @@ export interface WebTabInfo {
   url: string;
   isHttps: boolean;
   isLoading: boolean;
+  isAudible: boolean;
+  isMuted: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
 }

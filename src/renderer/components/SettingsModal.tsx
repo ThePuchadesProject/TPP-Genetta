@@ -235,6 +235,20 @@ export function SettingsModal({
               </div>
 
               <div className="setting-row">
+                <label htmlFor="set-prevent-sleep">{t('settings.preventSleep')}</label>
+                <input
+                  id="set-prevent-sleep"
+                  type="checkbox"
+                  checked={settings.preventSleepDuringPlayback}
+                  onChange={(e) => {
+                    void onUpdateSettings({
+                      preventSleepDuringPlayback: e.target.checked,
+                    });
+                  }}
+                />
+              </div>
+
+              <div className="setting-row">
                 <div className="setting-row-label">
                   <label htmlFor="set-decode">{t('settings.videoDecode')}</label>
                   {decodeChanged && (

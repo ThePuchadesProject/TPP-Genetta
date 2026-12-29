@@ -434,6 +434,9 @@ export function App() {
           onCloseTab={(tabId) => {
             void window.genetta.closeTab(tabId);
           }}
+          onControlTabMedia={(tabId, action) => {
+            void window.genetta.controlTabMedia(tabId, action);
+          }}
           onUpdateShortcuts={handleUpdateShortcuts}
           onSwitchProfile={() => {
             void handleSwitchProfile();

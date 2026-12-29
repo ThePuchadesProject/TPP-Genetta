@@ -24,6 +24,7 @@ interface HomeScreenProps {
   onOpenService: (shortcut: ServiceShortcut) => void;
   onSwitchTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
+  onControlTabMedia: (tabId: string, action: 'toggle-play' | 'toggle-mute') => void;
   onUpdateShortcuts: (shortcuts: ServiceShortcut[]) => Promise<void>;
   onSwitchProfile: () => void;
   onOpenSettings: () => void;
@@ -46,6 +47,7 @@ export function HomeScreen({
   onOpenService,
   onSwitchTab,
   onCloseTab,
+  onControlTabMedia,
   onUpdateShortcuts,
   onSwitchProfile,
   onOpenSettings,
@@ -75,14 +77,126 @@ export function HomeScreen({
     [existingIds, catalogRegion],
   );
 
-  const moveShortcut = async (index: number, delta: -1 | 1) => {
-    const target = index + delta;
-    if (target < 0 || target >= profile.shortcuts.length) return;
+  const activeAudioTabs = useMemo(
+    () => webState.tabs.filter((tab) => tab.isAudible || tab.isMuted),
+    [webState.tabs],
+  );
+
+  const { videoShortcuts, audioShortcuts } = useMemo(() => {
+    const video: Array<{ shortcut: ServiceShortcut; index: number }> = [];
+    const audio: Array<{ shortcut: ServiceShortcut; index: number }> = [];
+    profile.shortcuts.forEach((shortcut, index) => {
+      if (shortcut.category === 'music') {
+        audio.push({ shortcut, index });
+      } else {
+        video.push({ shortcut, index });
+      }
+    });
+    return { videoShortcuts: video, audioShortcuts: audio };
+  }, [profile.shortcuts]);
+
+  const showGroupedSections = videoShortcuts.length > 0 && audioShortcuts.length > 0;
+
+  const swapShortcutIndices = async (idxA: number, idxB: number) => {
+    if (
+      idxA < 0 ||
+      idxB < 0 ||
+      idxA >= profile.shortcuts.length ||
+      idxB >= profile.shortcuts.length
+    ) {
+      return;
+    }
     const next = [...profile.shortcuts];
-    const [item] = next.splice(index, 1);
-    next.splice(target, 0, item);
+    const tmp = next[idxA];
+    next[idxA] = next[idxB];
+    next[idxB] = tmp;
     await onUpdateShortcuts(next);
   };
+
+  const renderShortcutList = (
+    items: Array<{ shortcut: ServiceShortcut; index: number }>,
+  ) => (
+    <div className="service-list">
+      {items.map(({ shortcut, index }, pos) => (
+        <div key={shortcut.id} className="service-row">
+          <button
+            type="button"
+            className="service-row-btn"
+            onClick={() => {
+              if (!reordering) onOpenService(shortcut);
+            }}
+          >
+            <span className="service-row-left">
+              {shortcut.iconDataUrl ? (
+                <img
+                  src={shortcut.iconDataUrl}
+                  alt=""
+                  className="service-icon-img"
+                />
+              ) : (
+                <span className="service-monogram" aria-hidden="true">
+                  {getMonogram(shortcut.name)}
+                </span>
+              )}
+              <span className="service-text">
+                <span className="service-name">{shortcut.name}</span>
+                <span className="service-category">
+                  {t(`category.${shortcut.category}`)}
+                </span>
+              </span>
+            </span>
+            {!reordering && <span className="service-open-hint">→</span>}
+          </button>
+
+          {reordering && (
+            <div className="reorder-controls">
+              <button
+                type="button"
+                className="icon-btn"
+                disabled={pos === 0}
+                title={t('home.moveLeft')}
+                aria-label={t('home.moveLeft')}
+                onClick={() => {
+                  const prevItem = items[pos - 1];
+                  if (prevItem) {
+                    void swapShortcutIndices(index, prevItem.index);
+                  }
+                }}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                disabled={pos === items.length - 1}
+                title={t('home.moveRight')}
+                aria-label={t('home.moveRight')}
+                onClick={() => {
+                  const nextItem = items[pos + 1];
+                  if (nextItem) {
+                    void swapShortcutIndices(index, nextItem.index);
+                  }
+                }}
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                className="icon-btn danger"
+                title={t('common.delete')}
+                aria-label={t('common.delete')}
+                onClick={() => {
+                  void removeShortcut(index);
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 
   const removeShortcut = async (index: number) => {
     const next = profile.shortcuts.filter((_, i) => i !== index);
@@ -211,6 +325,42 @@ export function HomeScreen({
         </div>
       )}
 
+      {activeAudioTabs.length > 0 && (
+        <section className="audio-strip" aria-label={t('audio.nowPlaying')}>
+          {activeAudioTabs.map((tab) => (
+            <div key={tab.id} className="audio-strip-row">
+              <button
+                type="button"
+                className="audio-strip-title"
+                title={tab.url}
+                onClick={() => onSwitchTab(tab.id)}
+              >
+                <span className="tab-audio-dot" aria-hidden="true">
+                  {tab.isMuted ? '🔇' : '♪'}
+                </span>
+                <span>{tab.title}</span>
+              </button>
+              <div className="row-inline">
+                <button
+                  type="button"
+                  className="web-nav-btn"
+                  onClick={() => onControlTabMedia(tab.id, 'toggle-play')}
+                >
+                  {tab.isAudible ? t('media.pause') : t('media.play')}
+                </button>
+                <button
+                  type="button"
+                  className="web-nav-btn"
+                  onClick={() => onControlTabMedia(tab.id, 'toggle-mute')}
+                >
+                  {tab.isMuted ? t('audio.unmute') : t('audio.mute')}
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
       {profile.shortcuts.length === 0 ? (
         <div className="empty-state">
           <p className="muted-text">{t('home.empty')}</p>
@@ -222,80 +372,22 @@ export function HomeScreen({
             {t('home.openCatalog')}
           </button>
         </div>
+      ) : showGroupedSections ? (
+        <main className="home-groups">
+          <section className="home-group">
+            <h2 className="section-title">{t('home.sectionVideo')}</h2>
+            {renderShortcutList(videoShortcuts)}
+          </section>
+          <section className="home-group">
+            <h2 className="section-title">{t('home.sectionAudio')}</h2>
+            {renderShortcutList(audioShortcuts)}
+          </section>
+        </main>
       ) : (
-        <main className="service-list">
-          {profile.shortcuts.map((shortcut, index) => (
-            <div key={shortcut.id} className="service-row">
-              <button
-                type="button"
-                className="service-row-btn"
-                onClick={() => {
-                  if (!reordering) onOpenService(shortcut);
-                }}
-              >
-                <span className="service-row-left">
-                  {shortcut.iconDataUrl ? (
-                    <img
-                      src={shortcut.iconDataUrl}
-                      alt=""
-                      className="service-icon-img"
-                    />
-                  ) : (
-                    <span className="service-monogram" aria-hidden="true">
-                      {getMonogram(shortcut.name)}
-                    </span>
-                  )}
-                  <span className="service-text">
-                    <span className="service-name">{shortcut.name}</span>
-                    <span className="service-category">
-                      {t(`category.${shortcut.category}`)}
-                    </span>
-                  </span>
-                </span>
-                {!reordering && <span className="service-open-hint">→</span>}
-              </button>
-
-              {reordering && (
-                <div className="reorder-controls">
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    disabled={index === 0}
-                    title={t('home.moveLeft')}
-                    aria-label={t('home.moveLeft')}
-                    onClick={() => {
-                      void moveShortcut(index, -1);
-                    }}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    disabled={index === profile.shortcuts.length - 1}
-                    title={t('home.moveRight')}
-                    aria-label={t('home.moveRight')}
-                    onClick={() => {
-                      void moveShortcut(index, 1);
-                    }}
-                  >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn danger"
-                    title={t('common.delete')}
-                    aria-label={t('common.delete')}
-                    onClick={() => {
-                      void removeShortcut(index);
-                    }}
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
+        <main>
+          {renderShortcutList(
+            profile.shortcuts.map((shortcut, index) => ({ shortcut, index })),
+          )}
         </main>
       )}
 

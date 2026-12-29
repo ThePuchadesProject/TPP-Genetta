@@ -134,6 +134,11 @@ export function WebBar({
                 title={tab.url}
                 onClick={() => onSwitchTab(tab.id)}
               >
+                {(tab.isAudible || tab.isMuted) && (
+                  <span className="tab-audio-dot" aria-hidden="true">
+                    {tab.isMuted ? '🔇 ' : '♪ '}
+                  </span>
+                )}
                 {tab.title}
               </button>
               <button
