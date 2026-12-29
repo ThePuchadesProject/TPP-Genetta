@@ -63,8 +63,8 @@ const VALID_DECODE = new Set<VideoDecodeMode>(['hardware', 'software']);
 function isValidIconDataUrl(value: unknown): value is string {
   return (
     typeof value === 'string' &&
-    value.startsWith('data:image/png;base64,') &&
-    value.length <= 90_000
+    value.length <= 90_000 &&
+    /^data:image\/(png|jpeg|webp|x-icon);base64,[A-Za-z0-9+/=]+$/.test(value)
   );
 }
 

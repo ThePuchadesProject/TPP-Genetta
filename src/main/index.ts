@@ -170,43 +170,108 @@ function emitAppState(): void {
   }
 }
 
+type SafeIconMime = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/x-icon';
+
+function detectSafeImageMime(buf: Buffer): SafeIconMime | null {
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  if (
+    buf.length >= 4 &&
+    buf[0] === 0x00 &&
+    buf[1] === 0x00 &&
+    buf[2] === 0x01 &&
+    buf[3] === 0x00
+  ) {
+    return 'image/x-icon';
+  }
+  return null;
+}
+
+function scoreFaviconUrl(url: string): number {
+  if (/\.svg(\?|$)/i.test(url)) return -1;
+  if (/\.png(\?|$)/i.test(url)) {
+    const hasNiceSize = /(192|180|144|128|96|64)/.test(url);
+    return hasNiceSize ? 100 : 80;
+  }
+  if (/\.(jpe?g)(\?|$)/i.test(url)) return 60;
+  if (/\.webp(\?|$)/i.test(url)) return 50;
+  if (/\.ico(\?|$)/i.test(url)) return 30;
+  return 20;
+}
+
 async function cacheFaviconForShortcut(
   contentSession: Electron.Session,
   profileId: string,
   shortcutId: string,
   favicons: string[],
 ): Promise<void> {
-  const candidates = favicons.filter(
-    (u) => u.startsWith('https://') || u.startsWith('http://'),
-  );
-  if (candidates.length === 0) return;
+  const candidates = favicons
+    .filter((u) => (u.startsWith('https://') || u.startsWith('http://')) && scoreFaviconUrl(u) >= 0)
+    .sort((a, b) => scoreFaviconUrl(b) - scoreFaviconUrl(a))
+    .slice(0, 6);
 
-  const preferred =
-    candidates.find((u) => /\.(png|webp|ico)(\?|$)/i.test(u)) ??
-    candidates.find((u) => !/\.svg(\?|$)/i.test(u)) ??
-    candidates[0];
+  for (const url of candidates) {
+    try {
+      const res = await contentSession.fetch(url, {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) continue;
+      const buffer = Buffer.from(await res.arrayBuffer());
+      if (buffer.length === 0 || buffer.length > 256 * 1024) continue;
+      const mime = detectSafeImageMime(buffer);
+      if (!mime) continue;
 
-  try {
-    const res = await contentSession.fetch(preferred, {
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) return;
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength === 0 || buf.byteLength > 256 * 1024) return;
-    let img = nativeImage.createFromBuffer(Buffer.from(buf));
-    if (img.isEmpty()) return;
-    const size = img.getSize();
-    if (size.width > 64 || size.height > 64) {
-      img = img.resize({ width: 64, height: 64 });
-    }
-    const dataUrl = img.toDataURL();
-    if (dataUrl.startsWith('data:image/png;base64,') && dataUrl.length <= 90_000) {
-      if (store.updateShortcutIcon(profileId, shortcutId, dataUrl)) {
-        emitAppState();
+      let dataUrl: string | null = null;
+      const img = nativeImage.createFromBuffer(buffer);
+      if (!img.isEmpty()) {
+        const size = img.getSize();
+        const finalImg =
+          size.width > 64 || size.height > 64
+            ? img.resize({ width: 64, height: 64 })
+            : img;
+        const candidateUrl = finalImg.toDataURL();
+        if (candidateUrl.startsWith('data:image/png;base64,') && candidateUrl.length <= 90_000) {
+          dataUrl = candidateUrl;
+        }
+      } else if (buffer.length <= 64 * 1024) {
+        const rawDataUrl = `data:${mime};base64,${buffer.toString('base64')}`;
+        if (rawDataUrl.length <= 90_000) {
+          dataUrl = rawDataUrl;
+        }
       }
+
+      if (dataUrl && store.updateShortcutIcon(profileId, shortcutId, dataUrl)) {
+        emitAppState();
+        return;
+      }
+      if (dataUrl) {
+        // Icon already saved and identical
+        return;
+      }
+    } catch {
+      // Try next candidate
     }
-  } catch {
-    // Ignore icon fetch failures
   }
 }
 
@@ -448,6 +513,22 @@ function createTabForProfile(
   wc.on('page-favicon-updated', (_event, favicons) => {
     if (tab.shortcutId && favicons.length > 0) {
       void cacheFaviconForShortcut(contentSession, profileId, tab.shortcutId, favicons);
+    }
+  });
+  wc.on('did-finish-load', () => {
+    if (!tab.shortcutId) return;
+    const currentProfile = store.getRawProfile(profileId);
+    const shortcut = currentProfile?.shortcuts.find((s) => s.id === tab.shortcutId);
+    if (shortcut?.iconDataUrl) return;
+    try {
+      const origin = new URL(wc.getURL()).origin;
+      if (origin.startsWith('https://') || origin.startsWith('http://')) {
+        void cacheFaviconForShortcut(contentSession, profileId, tab.shortcutId, [
+          `${origin}/favicon.ico`,
+        ]);
+      }
+    } catch {
+      // Ignore invalid URL
     }
   });
   wc.on('enter-html-full-screen', () => {
