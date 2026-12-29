@@ -27,6 +27,7 @@ interface SettingsModalProps {
   onRemoveVpn: () => Promise<void>;
   onExportBackup: () => Promise<void>;
   onImportBackup: () => Promise<void>;
+  onReplayIntro: () => void;
   onAddToSteam: () => Promise<void>;
   onCheckUpdates: () => Promise<void>;
   onInstallUpdate: () => Promise<void>;
@@ -47,6 +48,7 @@ export function SettingsModal({
   onRemoveVpn,
   onExportBackup,
   onImportBackup,
+  onReplayIntro,
   onAddToSteam,
   onCheckUpdates,
   onInstallUpdate,
@@ -286,6 +288,23 @@ export function SettingsModal({
                   onChange={(e) => {
                     void onUpdateSettings({
                       preventSleepDuringPlayback: e.target.checked,
+                    });
+                  }}
+                />
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-row-label">
+                  <label htmlFor="set-block-trackers">{t('settings.blockTrackers')}</label>
+                  <span className="field-hint">{t('settings.blockTrackersHint')}</span>
+                </div>
+                <input
+                  id="set-block-trackers"
+                  type="checkbox"
+                  checked={settings.blockTrackers}
+                  onChange={(e) => {
+                    void onUpdateSettings({
+                      blockTrackers: e.target.checked,
                     });
                   }}
                 />
@@ -666,6 +685,9 @@ export function SettingsModal({
                   {diagnosticsCopied
                     ? t('about.diagnosticsCopied')
                     : t('about.copyDiagnostics')}
+                </button>
+                <button type="button" onClick={onReplayIntro}>
+                  {t('about.replayIntro')}
                 </button>
               </div>
             </div>

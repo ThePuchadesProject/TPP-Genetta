@@ -33,6 +33,7 @@
   - **Clear browsing data** (in Settings) wipes storage data, cache, and HTTP auth cache for the active profile while keeping its shortcuts.
   - **Deleting a profile** clears its session data and removes its `Partitions/profile-<id>/` folder from disk.
   - **Incognito mode** uses an ephemeral in-memory partition (no `persist:` prefix), sets WebRTC IP handling to `disable_non_proxied_udp`, skips writing filters/favicons/Continue watching to disk, and clears memory storage/cache when exiting or closing the app.
+  - **Optional lightweight tracker filter:** disabled by default; when enabled in Settings, blocks known third-party analytics/tracking domains via `webRequest.onBeforeRequest` without modifying video players or DRM requests.
 - **Optional per-profile WireGuard VPN (`wireproxy v1.1.3`):**
   - Users may optionally import their own WireGuard `.conf` (max `16 KB`; extra tunnel/proxy sections and shell hook keys such as `PreUp`/`PostUp`/`PreDown`/`PostDown` are stripped).
   - The configuration is encrypted at rest with `AES-256-GCM` using a key derived from the profile PIN via `scrypt` (or a local random 32-byte `.vpn-key` with mode `0600` when the profile has no PIN).
@@ -86,6 +87,7 @@ https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories
   - **Borrar datos de navegación** (en Ajustes) limpia almacenamiento, caché y caché de autenticación HTTP del perfil activo manteniendo sus accesos.
   - **Eliminar un perfil** limpia sus datos de sesión y elimina su carpeta `Partitions/profile-<id>/` del disco.
   - **Modo incógnito** usa una partición efímera en memoria (sin prefijo `persist:`), aplica la política WebRTC `disable_non_proxied_udp`, no escribe filtros/favicons/«Seguir viendo» en disco y limpia almacenamiento/caché en RAM al salir o cerrar la app.
+  - **Filtro ligero opcional de rastreadores:** desactivado por defecto; si se activa en Ajustes, bloquea dominios conocidos de analítica/rastreo de terceros mediante `webRequest.onBeforeRequest` sin tocar reproductores ni DRM.
 - **VPN WireGuard opcional por perfil (`wireproxy v1.1.3`):**
   - El usuario puede importar opcionalmente su propio archivo WireGuard `.conf` (máx. `16 KB`; se eliminan secciones extra de túnel/proxy y claves hook como `PreUp`/`PostUp`/`PreDown`/`PostDown`).
   - La configuración se guarda cifrada con `AES-256-GCM` usando una clave derivada del PIN del perfil con `scrypt` (o una clave local aleatoria de 32 bytes `.vpn-key` con permisos `0600` si el perfil no tiene PIN).

@@ -82,3 +82,52 @@ export function isHostAllowedForKids(rawUrl: string, allowedDomains: string[]): 
   }
   return false;
 }
+
+const TRACKER_DOMAINS: ReadonlyArray<string> = [
+  'google-analytics.com',
+  'googletagmanager.com',
+  'doubleclick.net',
+  'googlesyndication.com',
+  'googleadservices.com',
+  'scorecardresearch.com',
+  'hotjar.com',
+  'mixpanel.com',
+  'segment.io',
+  'segment.com',
+  'amplitude.com',
+  'newrelic.com',
+  'nr-data.net',
+  'clarity.ms',
+  'outbrain.com',
+  'taboola.com',
+  'criteo.com',
+  'criteo.net',
+  'quantserve.com',
+  'adnxs.com',
+  'rubiconproject.com',
+  'pubmatic.com',
+  'openx.net',
+  'bing.com/bat.js',
+  'bat.bing.com',
+  'chartbeat.com',
+  'chartbeat.net',
+  'branch.io',
+  'fullstory.com',
+  'mouseflow.com',
+  'crazyegg.com',
+];
+
+export function isTrackerUrl(rawUrl: string): boolean {
+  const host = extractDomain(rawUrl);
+  if (!host) return false;
+  for (const entry of TRACKER_DOMAINS) {
+    if (entry.includes('/')) {
+      if (rawUrl.toLowerCase().includes(entry)) return true;
+      continue;
+    }
+    if (host === entry || host.endsWith(`.${entry}`)) {
+      return true;
+    }
+  }
+  return false;
+}

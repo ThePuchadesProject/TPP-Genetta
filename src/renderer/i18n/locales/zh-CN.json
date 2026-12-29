@@ -289,5 +289,8 @@
   "storage.partition": "配置文件缓存",
   "onboarding.importBackupHint": "已有备份？无需先创建配置文件，直接恢复即可。",
   "welcome.videoPause": "暂停",
-  "welcome.videoPlay": "播放"
+  "welcome.videoPlay": "播放",
+  "settings.blockTrackers": "拦截基础追踪器",
+  "settings.blockTrackersHint": "可选的第三方分析过滤（不影响视频播放与 DRM）。",
+  "about.replayIntro": "重新查看介绍"
 }

@@ -30,7 +30,12 @@ import {
   type WebTabInfo,
   type WidevineStatusInfo,
 } from '../shared/types.js';
-import { extractDomain, isHostAllowedForKids, validateServiceUrl } from './security.js';
+import {
+  extractDomain,
+  isHostAllowedForKids,
+  isTrackerUrl,
+  validateServiceUrl,
+} from './security.js';
 import { GenettaStore, readVideoDecodeModeSync } from './store.js';
 import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
 import { addToSteam, isAddedToSteam, isSteamOS } from './steam.js';
@@ -118,6 +123,51 @@ let gamepad: LinuxGamepad | null = null;
 let updater: GenettaUpdater | null = null;
 const tabCursorPos = new Map<string, { x: number; y: number }>();
 let lastCursorOverlayAt = 0;
+const trackerConfiguredSessions = new WeakSet<Electron.Session>();
+let windowBoundsTimer: NodeJS.Timeout | null = null;
+
+function isHeadlessCaptureMode(): boolean {
+  return Boolean(
+    process.env.GENETTA_CAPTURE_SCREENSHOTS ||
+      process.env.GENETTA_RECORD_DEMO ||
+      process.env.GENETTA_CAPTURE_WELCOME,
+  );
+}
+
+function scheduleSaveWindowBounds(): void {
+  if (isHeadlessCaptureMode() || !mainWindow || mainWindow.isDestroyed()) return;
+  if (pipMode || mainWindow.isFullScreen()) return;
+  if (windowBoundsTimer) clearTimeout(windowBoundsTimer);
+  windowBoundsTimer = setTimeout(() => {
+    windowBoundsTimer = null;
+    if (!mainWindow || mainWindow.isDestroyed() || pipMode || mainWindow.isFullScreen()) {
+      return;
+    }
+    const maximized = mainWindow.isMaximized();
+    const normal = mainWindow.getNormalBounds();
+    store.setWindowBounds({
+      width: normal.width,
+      height: normal.height,
+      maximized,
+    });
+  }, 400);
+  windowBoundsTimer.unref();
+}
+
+function ensureTrackerFilter(contentSession: Electron.Session): void {
+  if (trackerConfiguredSessions.has(contentSession)) return;
+  trackerConfiguredSessions.add(contentSession);
+  contentSession.webRequest.onBeforeRequest(
+    { urls: ['http://*/*', 'https://*/*'] },
+    (details, callback) => {
+      if (store?.getSettings().blockTrackers && isTrackerUrl(details.url)) {
+        callback({ cancel: true });
+        return;
+      }
+      callback({});
+    },
+  );
+}
 
 function buildHonestUserAgent(defaultUA: string): string {
   return defaultUA
@@ -1321,6 +1371,7 @@ function createTabForProfile(
   contentSession.setPermissionCheckHandler((_wc, permission) => {
     return permission === 'mediaKeySystem' || permission === 'fullscreen';
   });
+  ensureTrackerFilter(contentSession);
 
   const view = new WebContentsView({
     webPreferences: {
@@ -2135,9 +2186,10 @@ function registerIpcHandlers(): void {
 }
 
 async function createMainWindow(): Promise<void> {
+  const savedBounds = isHeadlessCaptureMode() ? null : store.getWindowBounds();
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    width: savedBounds?.width ?? 1280,
+    height: savedBounds?.height ?? 800,
     minWidth: 960,
     minHeight: 600,
     backgroundColor: store.getSettings().theme === 'light' ? '#F2F0F4' : '#10131A',
@@ -2151,7 +2203,16 @@ async function createMainWindow(): Promise<void> {
     },
   });
 
-  mainWindow.on('resize', updateWebViewBounds);
+  if (savedBounds?.maximized) {
+    mainWindow.maximize();
+  }
+
+  mainWindow.on('resize', () => {
+    updateWebViewBounds();
+    scheduleSaveWindowBounds();
+  });
+  mainWindow.on('maximize', scheduleSaveWindowBounds);
+  mainWindow.on('unmaximize', scheduleSaveWindowBounds);
   mainWindow.on('closed', () => {
     mainWindow = null;
   });

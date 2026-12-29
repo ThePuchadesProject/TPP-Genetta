@@ -289,5 +289,8 @@
   "storage.partition": "Memòria cau",
   "onboarding.importBackupHint": "Ja tens una còpia? Restaura perfils i ajustos sense crear-ne un abans.",
   "welcome.videoPause": "Pausa",
-  "welcome.videoPlay": "Reproduir"
+  "welcome.videoPlay": "Reproduir",
+  "settings.blockTrackers": "Bloquejar rastrejadors bàsics",
+  "settings.blockTrackersHint": "Filtre opcional d'analítica de tercers (no toca reproductors ni DRM).",
+  "about.replayIntro": "Veure introducció de nou"
 }

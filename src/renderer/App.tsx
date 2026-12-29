@@ -44,6 +44,7 @@ export function App() {
   const [appState, setAppState] = useState<AppStatePayload | null>(null);
   const [webState, setWebState] = useState<WebStatePayload>(EMPTY_WEB_STATE);
   const [creatingProfile, setCreatingProfile] = useState(false);
+  const [replayingIntro, setReplayingIntro] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateStatePayload | null>(null);
   const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null);
@@ -249,6 +250,10 @@ export function App() {
       onboardingCompleted: true,
     });
     setAppState((prev) => (prev ? { ...prev, settings: updated } : prev));
+    if (replayingIntro) {
+      setReplayingIntro(false);
+      return;
+    }
     if (appState.profiles.length === 0) {
       setCreatingProfile(true);
     }
@@ -600,7 +605,7 @@ export function App() {
       </div>
     ) : null;
 
-  if (!appState.settings.onboardingCompleted) {
+  if (!appState.settings.onboardingCompleted || replayingIntro) {
     return (
       <>
         <WelcomeFlow
@@ -703,6 +708,10 @@ export function App() {
           onRemoveVpn={handleRemoveVpn}
           onExportBackup={handleExportBackup}
           onImportBackup={handleImportBackup}
+          onReplayIntro={() => {
+            setSettingsOpen(false);
+            setReplayingIntro(true);
+          }}
           onAddToSteam={handleAddToSteam}
           onCheckUpdates={handleCheckUpdates}
           onInstallUpdate={handleInstallUpdate}

@@ -289,5 +289,8 @@
   "storage.partition": "Profile cache",
   "onboarding.importBackupHint": "Already have a backup? Restore profiles and settings without creating one first.",
   "welcome.videoPause": "Pause",
-  "welcome.videoPlay": "Play"
+  "welcome.videoPlay": "Play",
+  "settings.blockTrackers": "Block basic trackers",
+  "settings.blockTrackersHint": "Optional third-party analytics filter (leaves video players and DRM untouched).",
+  "about.replayIntro": "View introduction again"
 }

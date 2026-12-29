@@ -289,5 +289,8 @@
   "storage.partition": "Profilaren cachea",
   "onboarding.importBackupHint": "Baduzu babeskopia? Berreskuratu profilak eta ezarpenak aurretik bat sortu gabe.",
   "welcome.videoPause": "Pausatu",
-  "welcome.videoPlay": "Erreproduzitu"
+  "welcome.videoPlay": "Erreproduzitu",
+  "settings.blockTrackers": "Blokeatu oinarrizko jarraitzaileak",
+  "settings.blockTrackersHint": "Hirugarrenen analitika iragazki aukerakoa (ez du DRM ukitzen).",
+  "about.replayIntro": "Ikusi sarrera berriro"
 }

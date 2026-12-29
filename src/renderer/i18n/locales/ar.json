@@ -289,5 +289,8 @@
   "storage.partition": "ذاكرة الملف المؤقتة",
   "onboarding.importBackupHint": "لديك نسخة احتياطية؟ استعد الملفات والإعدادات دون إنشاء ملف جديد أولاً.",
   "welcome.videoPause": "إيقاف مؤقت",
-  "welcome.videoPlay": "تشغيل"
+  "welcome.videoPlay": "تشغيل",
+  "settings.blockTrackers": "حظر أدوات التتبع الأساسية",
+  "settings.blockTrackersHint": "مرشح اختياري لتحليلات الطرف الثالث (لا يؤثر على المشغلات أو DRM).",
+  "about.replayIntro": "مشاهدة المقدمة مجدداً"
 }

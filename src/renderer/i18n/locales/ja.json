@@ -289,5 +289,8 @@
   "storage.partition": "プロファイルキャッシュ",
   "onboarding.importBackupHint": "バックアップがありますか？先にプロファイルを作らず復元できます。",
   "welcome.videoPause": "一時停止",
-  "welcome.videoPlay": "再生"
+  "welcome.videoPlay": "再生",
+  "settings.blockTrackers": "基本トラッカーをブロック",
+  "settings.blockTrackersHint": "任意のサードパーティ分析フィルター（動画再生・DRM には影響しません）。",
+  "about.replayIntro": "紹介をもう一度見る"
 }

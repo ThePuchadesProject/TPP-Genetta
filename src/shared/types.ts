@@ -255,6 +255,7 @@ export interface AppSettings {
   theme: ThemeMode;
   animationsEnabled: boolean;
   preventSleepDuringPlayback: boolean;
+  blockTrackers: boolean;
   videoDecodeMode: VideoDecodeMode;
   autoCheckUpdates: boolean;
   gamepad: GamepadSettings;

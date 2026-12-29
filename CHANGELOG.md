@@ -4,6 +4,16 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.4] - 2026-12-29
+
+### Fixed
+- **Proven AppImage auto-relaunch `SIGTRAP` fix:** spawn the updated AppImage via `systemd-run --user --collect` (transient user service without `--scope`, falling back to `app.relaunch()` on non-systemd Linux) so the child zygote starts with clean signal dispositions, file descriptors, and cgroup instead of inheriting Electron process state (`zygote_host_impl_linux.cc:251`).
+
+### Added
+- **Optional lightweight tracker filter** in **Settings → General** (off by default): blocks common third-party analytics/tracking domains without touching video players, CDNs, or DRM.
+- **Remember window size & maximised state:** restores your last window dimensions or maximised state across launches (ideal for `1080p`, `1440p`, and TV displays).
+- **View introduction again** button in **Settings → About** so anyone can replay the intro video and overview without resetting profiles.
+
 ## [0.1.3] - 2026-12-29
 
 ### Fixed

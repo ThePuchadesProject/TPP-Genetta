@@ -75,10 +75,17 @@ function isDefaultFilter(f: ImageFilterProfile): boolean {
   );
 }
 
+interface WindowBoundsRecord {
+  width: number;
+  height: number;
+  maximized: boolean;
+}
+
 interface StoreFile {
   version: 1;
   settings: AppSettings;
   profiles: StoredProfile[];
+  windowBounds?: WindowBoundsRecord;
 }
 
 const VALID_LOGICAL_BUTTONS = new Set<LogicalButton>([
@@ -187,6 +194,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
   animationsEnabled: true,
   preventSleepDuringPlayback: false,
+  blockTrackers: false,
   videoDecodeMode: 'hardware',
   autoCheckUpdates: true,
   gamepad: cloneDefaultGamepadSettings(),
@@ -312,6 +320,10 @@ export class GenettaStore {
           typeof parsed.settings?.preventSleepDuringPlayback === 'boolean'
             ? parsed.settings.preventSleepDuringPlayback
             : DEFAULT_SETTINGS.preventSleepDuringPlayback,
+        blockTrackers:
+          typeof parsed.settings?.blockTrackers === 'boolean'
+            ? parsed.settings.blockTrackers
+            : DEFAULT_SETTINGS.blockTrackers,
         videoDecodeMode:
           parsed.settings && VALID_DECODE.has(parsed.settings.videoDecodeMode)
             ? parsed.settings.videoDecodeMode
@@ -323,7 +335,14 @@ export class GenettaStore {
         gamepad: sanitizeGamepadSettings(parsed.settings?.gamepad),
         shortcuts: sanitizeKeyboardShortcuts(parsed.settings?.shortcuts),
       };
-      return { version: 1, settings, profiles };
+      return {
+        version: 1,
+        settings,
+        profiles,
+        ...(parsed.windowBounds && typeof parsed.windowBounds === 'object'
+          ? { windowBounds: parsed.windowBounds }
+          : {}),
+      };
     } catch {
       return { version: 1, settings: { ...DEFAULT_SETTINGS }, profiles: [] };
     }
@@ -344,6 +363,27 @@ export class GenettaStore {
     return { ...this.data.settings };
   }
 
+  getWindowBounds(): WindowBoundsRecord | null {
+    const raw = this.data.windowBounds;
+    if (!raw || typeof raw.width !== 'number' || typeof raw.height !== 'number') {
+      return null;
+    }
+    return {
+      width: Math.max(960, Math.min(7680, Math.round(raw.width))),
+      height: Math.max(600, Math.min(4320, Math.round(raw.height))),
+      maximized: Boolean(raw.maximized),
+    };
+  }
+
+  setWindowBounds(bounds: WindowBoundsRecord): void {
+    this.data.windowBounds = {
+      width: Math.max(960, Math.min(7680, Math.round(bounds.width))),
+      height: Math.max(600, Math.min(4320, Math.round(bounds.height))),
+      maximized: Boolean(bounds.maximized),
+    };
+    this.save();
+  }
+
   updateSettings(patch: Partial<AppSettings>): AppSettings {
     if (patch.locale) {
       this.data.settings.locale = normalizeLocale(patch.locale, this.data.settings.locale);
@@ -362,6 +402,9 @@ export class GenettaStore {
     }
     if (typeof patch.preventSleepDuringPlayback === 'boolean') {
       this.data.settings.preventSleepDuringPlayback = patch.preventSleepDuringPlayback;
+    }
+    if (typeof patch.blockTrackers === 'boolean') {
+      this.data.settings.blockTrackers = patch.blockTrackers;
     }
     if (patch.videoDecodeMode && VALID_DECODE.has(patch.videoDecodeMode)) {
       this.data.settings.videoDecodeMode = patch.videoDecodeMode;

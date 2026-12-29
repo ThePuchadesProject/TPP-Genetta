@@ -289,5 +289,8 @@
   "storage.partition": "프로필 캐시",
   "onboarding.importBackupHint": "백업이 있나요? 새 프로필을 만들지 않고 바로 복원할 수 있습니다.",
   "welcome.videoPause": "일시정지",
-  "welcome.videoPlay": "재생"
+  "welcome.videoPlay": "재생",
+  "settings.blockTrackers": "기본 추적기 차단",
+  "settings.blockTrackersHint": "선택적 타사 분석 필터 (동영상 재생 및 DRM에는 영향 없음).",
+  "about.replayIntro": "소개 다시 보기"
 }

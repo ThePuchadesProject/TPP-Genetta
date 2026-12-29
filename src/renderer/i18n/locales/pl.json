@@ -289,5 +289,8 @@
   "storage.partition": "Cache profilu",
   "onboarding.importBackupHint": "Masz już kopię? Przywróć profile i ustawienia bez tworzenia nowego.",
   "welcome.videoPause": "Pauza",
-  "welcome.videoPlay": "Odtwórz"
+  "welcome.videoPlay": "Odtwórz",
+  "settings.blockTrackers": "Blokuj podstawowe trackery",
+  "settings.blockTrackersHint": "Opcjonalny filtr analityki firm trzecich (nie wpływa na odtwarzacze i DRM).",
+  "about.replayIntro": "Zobacz wprowadzenie ponownie"
 }
