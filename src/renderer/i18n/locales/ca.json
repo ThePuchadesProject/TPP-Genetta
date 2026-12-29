@@ -79,6 +79,8 @@
   "onboarding.selectedCount": "{count} seleccionades",
   "onboarding.create": "Crear i entrar",
   "region.global": "Globals",
+  "catalog.searchPlaceholder": "Cerca plataformes de qualsevol país...",
+  "catalog.noResults": "No hi ha plataformes coincidents al catàleg.",
   "region.es": "Espanya",
   "region.en-US": "Estats Units (EN)",
   "region.en-GB": "Regne Unit (EN)",

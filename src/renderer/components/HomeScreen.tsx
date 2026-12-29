@@ -37,6 +37,10 @@ function getMonogram(name: string): string {
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
+function normalizeSearch(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 export function HomeScreen({
   profile,
   hasMultipleProfiles,
@@ -60,6 +64,7 @@ export function HomeScreen({
   const [catalogRegion, setCatalogRegion] = useState<RegionCode>(() =>
     localeToDefaultRegion(profile.locale),
   );
+  const [catalogQuery, setCatalogQuery] = useState('');
 
   const existingIds = useMemo(
     () => new Set(profile.shortcuts.map((s) => s.id)),
@@ -92,6 +97,23 @@ export function HomeScreen({
       }),
     [existingIds, catalogRegion, profile.locale],
   );
+
+  const normalizedQuery = normalizeSearch(catalogQuery.trim());
+  const searchResults = useMemo(() => {
+    if (!normalizedQuery) return [];
+    return SERVICE_CATALOG.filter((e) => {
+      if (existingIds.has(e.id) || e.needsUserUrl) return false;
+      const haystack = normalizeSearch(
+        [
+          e.name,
+          e.url,
+          t(`category.${e.category}`),
+          ...e.regions.map((r) => t(`region.${r}`)),
+        ].join(' '),
+      );
+      return haystack.includes(normalizedQuery);
+    });
+  }, [normalizedQuery, existingIds, t]);
 
   const activeAudioTabs = useMemo(
     () => webState.tabs.filter((tab) => tab.isAudible || tab.isMuted || tab.hasPlayedMedia),
@@ -412,7 +434,13 @@ export function HomeScreen({
           <div className="modal-panel">
             <div className="modal-header">
               <h2>{t('home.addUrlTitle')}</h2>
-              <button type="button" onClick={() => setAddModalOpen(false)}>
+              <button
+                type="button"
+                onClick={() => {
+                  setCatalogQuery('');
+                  setAddModalOpen(false);
+                }}
+              >
                 {t('common.close')}
               </button>
             </div>
@@ -441,62 +469,102 @@ export function HomeScreen({
               {addError && <p className="error-text">{addError}</p>}
             </form>
 
-            {globalCatalogOptions.length > 0 && (
-              <div className="section-block">
-                <h3 className="catalog-section-title">{t('region.global')}</h3>
-                <div className="catalog-list">
-                  {globalCatalogOptions.map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      className="catalog-item"
-                      onClick={() => {
-                        void handleQuickCatalogAdd(entry);
-                      }}
-                    >
-                      <strong>{entry.name}</strong>
-                      <span className="service-category">{t(`category.${entry.category}`)}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
             <div className="section-block">
-              <div className="row-inline" style={{ justifyContent: 'space-between' }}>
-                <h3 className="catalog-section-title">{t(`region.${catalogRegion}`)}</h3>
-                <select
-                  style={{ width: 'auto' }}
-                  aria-label={t('onboarding.regionFilterLabel')}
-                  value={catalogRegion}
-                  onChange={(e) => setCatalogRegion(e.target.value as RegionCode)}
-                >
-                  {REGION_CODES.filter((r) => r !== 'global').map((r) => (
-                    <option key={r} value={r}>
-                      {t(`region.${r}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {regionalCatalogOptions.length > 0 && (
-                <div className="catalog-list">
-                  {regionalCatalogOptions.map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      className="catalog-item"
-                      onClick={() => {
-                        void handleQuickCatalogAdd(entry);
-                      }}
-                    >
-                      <strong>{entry.name}</strong>
-                      <span className="service-category">{t(`category.${entry.category}`)}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              <input
+                type="search"
+                value={catalogQuery}
+                onChange={(e) => setCatalogQuery(e.target.value)}
+                placeholder={t('catalog.searchPlaceholder')}
+                aria-label={t('catalog.searchPlaceholder')}
+              />
             </div>
+
+            {normalizedQuery ? (
+              <div className="section-block">
+                {searchResults.length === 0 ? (
+                  <p className="field-hint" style={{ margin: 0 }}>
+                    {t('catalog.noResults')}
+                  </p>
+                ) : (
+                  <div className="catalog-list">
+                    {searchResults.map((entry) => (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        className="catalog-item"
+                        onClick={() => {
+                          void handleQuickCatalogAdd(entry);
+                        }}
+                      >
+                        <strong>{entry.name}</strong>
+                        <span className="service-category">
+                          {t(`category.${entry.category}`)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                {globalCatalogOptions.length > 0 && (
+                  <div className="section-block">
+                    <h3 className="catalog-section-title">{t('region.global')}</h3>
+                    <div className="catalog-list">
+                      {globalCatalogOptions.map((entry) => (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          className="catalog-item"
+                          onClick={() => {
+                            void handleQuickCatalogAdd(entry);
+                          }}
+                        >
+                          <strong>{entry.name}</strong>
+                          <span className="service-category">{t(`category.${entry.category}`)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="section-block">
+                  <div className="row-inline" style={{ justifyContent: 'space-between' }}>
+                    <h3 className="catalog-section-title">{t(`region.${catalogRegion}`)}</h3>
+                    <select
+                      style={{ width: 'auto' }}
+                      aria-label={t('onboarding.regionFilterLabel')}
+                      value={catalogRegion}
+                      onChange={(e) => setCatalogRegion(e.target.value as RegionCode)}
+                    >
+                      {REGION_CODES.filter((r) => r !== 'global').map((r) => (
+                        <option key={r} value={r}>
+                          {t(`region.${r}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {regionalCatalogOptions.length > 0 && (
+                    <div className="catalog-list">
+                      {regionalCatalogOptions.map((entry) => (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          className="catalog-item"
+                          onClick={() => {
+                            void handleQuickCatalogAdd(entry);
+                          }}
+                        >
+                          <strong>{entry.name}</strong>
+                          <span className="service-category">{t(`category.${entry.category}`)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

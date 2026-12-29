@@ -79,6 +79,8 @@
   "onboarding.selectedCount": "{count} 件選択中",
   "onboarding.create": "作成して開く",
   "region.global": "グローバル",
+  "catalog.searchPlaceholder": "すべての地域のプラットフォームを検索...",
+  "catalog.noResults": "カタログに一致するプラットフォームがありません。",
   "region.es": "スペイン",
   "region.en-US": "アメリカ (EN)",
   "region.en-GB": "イギリス (EN)",

@@ -36,6 +36,10 @@ function makeCustomShortcut(name: string, url: string): ServiceShortcut {
   };
 }
 
+function normalizeSearch(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 export function OnboardingWizard({
   initialLocale,
   theme,
@@ -55,6 +59,7 @@ export function OnboardingWizard({
   const [serverUrls, setServerUrls] = useState<Record<string, string>>({});
   const [showOtherRegions, setShowOtherRegions] = useState(false);
   const [extraRegion, setExtraRegion] = useState<RegionCode>('en-US');
+  const [catalogQuery, setCatalogQuery] = useState('');
   const [customShortcuts, setCustomShortcuts] = useState<ServiceShortcut[]>([]);
   const [customName, setCustomName] = useState('');
   const [customUrl, setCustomUrl] = useState('');
@@ -100,6 +105,22 @@ export function OnboardingWizard({
         e.regions.includes(effectiveExtraRegion),
     );
   }, [showOtherRegions, effectiveExtraRegion, regionalEntries]);
+
+  const normalizedQuery = normalizeSearch(catalogQuery.trim());
+  const searchResults = useMemo(() => {
+    if (!normalizedQuery) return [];
+    return SERVICE_CATALOG.filter((e) => {
+      const haystack = normalizeSearch(
+        [
+          e.name,
+          e.url,
+          t(`category.${e.category}`),
+          ...e.regions.map((r) => t(`region.${r}`)),
+        ].join(' '),
+      );
+      return haystack.includes(normalizedQuery);
+    });
+  }, [normalizedQuery, t]);
 
   const toggleCatalogEntry = (entry: CatalogEntry) => {
     setSelectedIds((prev) => {
@@ -297,80 +318,119 @@ export function OnboardingWizard({
             </div>
           </div>
 
-          <div className="field">
-            <h3 className="catalog-section-title">{t('region.global')}</h3>
-            <div className="catalog-list">
-              {globalEntries.map((entry) => {
-                const selected = selectedIds.has(entry.id);
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className={`catalog-item ${selected ? 'selected' : ''}`}
-                    onClick={() => toggleCatalogEntry(entry)}
-                  >
-                    <strong>{entry.name}</strong>
-                    <span className="service-category">{t(`category.${entry.category}`)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <input
+            type="search"
+            value={catalogQuery}
+            onChange={(e) => setCatalogQuery(e.target.value)}
+            placeholder={t('catalog.searchPlaceholder')}
+            aria-label={t('catalog.searchPlaceholder')}
+          />
 
-          <div className="section-block">
-            <h3 className="catalog-section-title">{t(`region.${defaultRegion}`)}</h3>
-            <div className="catalog-list">
-              {regionalEntries.map((entry) => {
-                const selected = selectedIds.has(entry.id);
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className={`catalog-item ${selected ? 'selected' : ''}`}
-                    onClick={() => toggleCatalogEntry(entry)}
-                  >
-                    <strong>{entry.name}</strong>
-                    <span className="service-category">{t(`category.${entry.category}`)}</span>
-                  </button>
-                );
-              })}
+          {normalizedQuery ? (
+            <div className="field">
+              {searchResults.length === 0 ? (
+                <p className="field-hint" style={{ margin: 0 }}>
+                  {t('catalog.noResults')}
+                </p>
+              ) : (
+                <div className="catalog-list">
+                  {searchResults.map((entry) => {
+                    const selected = selectedIds.has(entry.id);
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        className={`catalog-item ${selected ? 'selected' : ''}`}
+                        onClick={() => toggleCatalogEntry(entry)}
+                      >
+                        <strong>{entry.name}</strong>
+                        <span className="service-category">
+                          {t(`category.${entry.category}`)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          </div>
-
-          {showOtherRegions && (
-            <div className="section-block">
-              <div className="row-inline">
-                <label htmlFor="region-select">{t('onboarding.regionFilterLabel')}</label>
-                <select
-                  id="region-select"
-                  style={{ width: 'auto' }}
-                  value={effectiveExtraRegion}
-                  onChange={(e) => setExtraRegion(e.target.value as RegionCode)}
-                >
-                  {availableOtherRegions.map((r) => (
-                    <option key={r} value={r}>
-                      {t(`region.${r}`)}
-                    </option>
-                  ))}
-                </select>
+          ) : (
+            <>
+              <div className="field">
+                <h3 className="catalog-section-title">{t('region.global')}</h3>
+                <div className="catalog-list">
+                  {globalEntries.map((entry) => {
+                    const selected = selectedIds.has(entry.id);
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        className={`catalog-item ${selected ? 'selected' : ''}`}
+                        onClick={() => toggleCatalogEntry(entry)}
+                      >
+                        <strong>{entry.name}</strong>
+                        <span className="service-category">{t(`category.${entry.category}`)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="catalog-list">
-                {otherRegionEntries.map((entry) => {
-                  const selected = selectedIds.has(entry.id);
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      className={`catalog-item ${selected ? 'selected' : ''}`}
-                      onClick={() => toggleCatalogEntry(entry)}
+
+              <div className="section-block">
+                <h3 className="catalog-section-title">{t(`region.${defaultRegion}`)}</h3>
+                <div className="catalog-list">
+                  {regionalEntries.map((entry) => {
+                    const selected = selectedIds.has(entry.id);
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        className={`catalog-item ${selected ? 'selected' : ''}`}
+                        onClick={() => toggleCatalogEntry(entry)}
+                      >
+                        <strong>{entry.name}</strong>
+                        <span className="service-category">{t(`category.${entry.category}`)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {showOtherRegions && (
+                <div className="section-block">
+                  <div className="row-inline">
+                    <label htmlFor="region-select">{t('onboarding.regionFilterLabel')}</label>
+                    <select
+                      id="region-select"
+                      style={{ width: 'auto' }}
+                      value={effectiveExtraRegion}
+                      onChange={(e) => setExtraRegion(e.target.value as RegionCode)}
                     >
-                      <strong>{entry.name}</strong>
-                      <span className="service-category">{t(`category.${entry.category}`)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                      {availableOtherRegions.map((r) => (
+                        <option key={r} value={r}>
+                          {t(`region.${r}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="catalog-list">
+                    {otherRegionEntries.map((entry) => {
+                      const selected = selectedIds.has(entry.id);
+                      return (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          className={`catalog-item ${selected ? 'selected' : ''}`}
+                          onClick={() => toggleCatalogEntry(entry)}
+                        >
+                          <strong>{entry.name}</strong>
+                          <span className="service-category">{t(`category.${entry.category}`)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           {selectedServerEntries.length > 0 && (

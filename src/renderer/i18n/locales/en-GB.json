@@ -79,6 +79,8 @@
   "onboarding.selectedCount": "{count} selected",
   "onboarding.create": "Create & launch",
   "region.global": "Global",
+  "catalog.searchPlaceholder": "Search platforms across all regions...",
+  "catalog.noResults": "No matching platforms in the catalogue.",
   "region.es": "Spain",
   "region.en-US": "United States (EN)",
   "region.en-GB": "United Kingdom (EN)",
