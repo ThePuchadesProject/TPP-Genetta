@@ -220,20 +220,20 @@ export function HomeScreen({
               <button
                 type="button"
                 className="service-card card-focusable"
+                style={
+                  {
+                    '--card-accent': shortcut.accentColor,
+                  } as React.CSSProperties
+                }
                 onClick={() => {
                   if (!reordering) onOpenService(shortcut);
                 }}
               >
-                <span
-                  className="service-accent-bar"
-                  style={{ background: shortcut.accentColor }}
-                />
-                <span
-                  className="service-monogram"
-                  style={{ background: shortcut.accentColor }}
-                >
-                  {getMonogram(shortcut.name)}
-                </span>
+                <span className="service-accent-bar" />
+                <div className="service-card-top">
+                  <span className="service-monogram">{getMonogram(shortcut.name)}</span>
+                  <span className="service-open-hint">{t('home.openHint')} →</span>
+                </div>
                 <div>
                   <div className="service-name">{shortcut.name}</div>
                   <div className="service-category">{t(`category.${shortcut.category}`)}</div>
