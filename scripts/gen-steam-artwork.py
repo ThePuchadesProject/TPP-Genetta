@@ -191,8 +191,7 @@ def build_logo(logo: Image.Image) -> Image.Image:
 
     draw = ImageDraw.Draw(canvas)
     draw_tracked_text(draw, (text_x, icon_y + 12), "TPP", kicker_font, ACCENT, tracking=12)
-    tw = draw_tracked_text(draw, (text_x, icon_y + 46), "GENETTA", title_font, TEXT, tracking=8)
-    draw.rectangle((text_x, icon_y + 206, text_x + min(int(tw), 240), icon_y + 214), fill=ACCENT)
+    draw_tracked_text(draw, (text_x, icon_y + 46), "GENETTA", title_font, TEXT, tracking=8)
     return canvas
 
 
