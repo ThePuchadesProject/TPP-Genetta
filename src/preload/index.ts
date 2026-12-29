@@ -17,6 +17,7 @@ import type {
 
 contextBridge.exposeInMainWorld('genetta', {
   getState: () => ipcRenderer.invoke('app:get-state'),
+  setIncognito: (enabled: boolean) => ipcRenderer.invoke('app:set-incognito', enabled),
   onAppStateChanged: (cb: (state: AppStatePayload) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: AppStatePayload) => cb(state);
     ipcRenderer.on('app:state-changed', listener);

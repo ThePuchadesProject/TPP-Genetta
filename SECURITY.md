@@ -32,6 +32,7 @@
   - Inactive/locked profiles cannot be modified (locale, shortcuts) or wiped.
   - **Clear browsing data** (in Settings) wipes storage data, cache, and HTTP auth cache for the active profile while keeping its shortcuts.
   - **Deleting a profile** clears its session data and removes its `Partitions/profile-<id>/` folder from disk.
+  - **Incognito mode** uses an ephemeral in-memory partition (no `persist:` prefix), sets WebRTC IP handling to `disable_non_proxied_udp`, skips writing filters/favicons/Continue watching to disk, and clears memory storage/cache when exiting or closing the app.
 
 ### Honest Threat Model (Profile PIN)
 
@@ -79,6 +80,7 @@ https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories
   - Los perfiles inactivos o bloqueados no pueden modificarse (idioma, accesos) ni vaciarse.
   - **Borrar datos de navegación** (en Ajustes) limpia almacenamiento, caché y caché de autenticación HTTP del perfil activo manteniendo sus accesos.
   - **Eliminar un perfil** limpia sus datos de sesión y elimina su carpeta `Partitions/profile-<id>/` del disco.
+  - **Modo incógnito** usa una partición efímera en memoria (sin prefijo `persist:`), aplica la política WebRTC `disable_non_proxied_udp`, no escribe filtros/favicons/«Seguir viendo» en disco y limpia almacenamiento/caché en RAM al salir o cerrar la app.
 
 ### Modelo de amenaza honesto (PIN de perfil)
 

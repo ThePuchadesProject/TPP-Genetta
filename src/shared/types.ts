@@ -269,6 +269,7 @@ export interface AppStatePayload {
   gpuFeatureStatus: Record<string, string>;
   isSteamOS: boolean;
   isAddedToSteam: boolean;
+  isIncognito: boolean;
 }
 
 export interface WebTabInfo {
@@ -293,6 +294,7 @@ export interface WebStatePayload {
   barVisible: boolean;
   isFullscreen: boolean;
   isPip: boolean;
+  isIncognito: boolean;
   warning: 'http' | null;
   panelOpen: boolean;
   sleepTimerEndsAt: number | null;

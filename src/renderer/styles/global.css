@@ -1354,3 +1354,21 @@ input[type='range'] {
   height: 100%;
   background: var(--accent);
 }
+
+/* Incognito mode (boxless) */
+.incognito-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-6);
+  border-bottom: 1px solid var(--accent);
+}
+
+.incognito-badge {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  padding: 0 var(--space-2);
+  white-space: nowrap;
+}

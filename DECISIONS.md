@@ -140,3 +140,8 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** Guardar localmente por perfil en `genetta-store.json` (máximo 8 elementos, cero telemetría) el progreso de vídeos `>= 2 min` entre el `2 %` y el `95 %` (muestreo cada `15 s`, al volver a Inicio y al cerrar pestaña), eliminándose al superar el `95 %`, pulsar `✕` o usar **Borrar datos de navegación**. Al reabrir desde Inicio, `seekVideoIfNearStart()` solo adelanta si el reproductor sigue en `< 5 s` para no interferir con servicios que ya recuerdan la posición.
 - **Motivo:** Añadir memoria de posición útil para webs sin historial propio (p. ej. canales autonómicos o sin cuenta) sin romper las plataformas que gestionan su propio progreso.
 - **Estado:** Aprobada (2026-12-29).
+
+### Fase 3A: modo incógnito en memoria con protección WebRTC
+- **Decisión:** Implementar un modo incógnito accesible desde el selector de perfiles y desde Inicio usando una partición efímera sin prefijo `persist:` (`incognito-<uuid>`, 100 % en RAM). Bloquear fugas de IP local por WebRTC (`disable_non_proxied_udp`), omitir guardado de progreso («Seguir viendo»), filtros y favicons en disco, permitir abrir cualquier URL al vuelo sin añadirla al perfil y vaciar almacenamiento/caché al salir o cerrar la app. Permitir `mediaKeySystem` en memoria para poder verificar compatibilidad real de Widevine DRM en incógnito.
+- **Motivo:** Permitir ver contenido sin dejar rastro en disco ni tocar sesiones del perfil, y preparar la política WebRTC que también exigirá la VPN WireGuard (`wireproxy`).
+- **Estado:** Aprobada (2026-12-29).

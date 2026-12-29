@@ -158,6 +158,10 @@ export function WebBar({
         </span>
       </div>
 
+      {webState.isIncognito && (
+        <span className="incognito-badge">{t('incognito.label')}</span>
+      )}
+
       {webState.warning === 'http' && (
         <span className="http-warning" title={t('common.warningHttp')}>
           HTTP

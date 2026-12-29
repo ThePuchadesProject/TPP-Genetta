@@ -17,12 +17,15 @@ import genettaLogo from '../../../assets/brand/genetta-2048.png';
 
 interface HomeScreenProps {
   profile: ProfileSummary;
+  isIncognito: boolean;
   hasMultipleProfiles: boolean;
   webState: WebStatePayload;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  onToggleIncognito: (next: boolean) => void;
   t: (key: string, params?: Record<string, string | number>) => string;
   onOpenService: (shortcut: ServiceShortcut) => void;
+  onOpenRawUrl: (url: string) => void;
   onResumeWatching: (item: ContinueWatchingItem) => void;
   onRemoveContinueWatching: (url: string) => void;
   onSwitchTab: (tabId: string) => void;
@@ -57,12 +60,15 @@ function formatDuration(sec: number): string {
 
 export function HomeScreen({
   profile,
+  isIncognito,
   hasMultipleProfiles,
   webState,
   theme,
   onToggleTheme,
+  onToggleIncognito,
   t,
   onOpenService,
+  onOpenRawUrl,
   onResumeWatching,
   onRemoveContinueWatching,
   onSwitchTab,
@@ -81,6 +87,7 @@ export function HomeScreen({
     localeToDefaultRegion(profile.locale),
   );
   const [catalogQuery, setCatalogQuery] = useState('');
+  const [incognitoUrl, setIncognitoUrl] = useState('');
 
   const existingIds = useMemo(
     () => new Set(profile.shortcuts.map((s) => s.id)),
@@ -308,27 +315,40 @@ export function HomeScreen({
           <img src={genettaLogo} alt="TPP Genetta" className="brand-logo" />
           <h1 className="app-title">{t('app.name')}</h1>
           <span className="profile-label">
-            {profile.name}
-            {profile.isKids && <span className="kids-label">{t('profile.kidsBadge')}</span>}
+            {isIncognito ? t('incognito.label') : profile.name}
+            {!isIncognito && profile.isKids && (
+              <span className="kids-label">{t('profile.kidsBadge')}</span>
+            )}
           </span>
         </div>
 
         <div className="topbar-actions">
+          {!isIncognito && (
+            <>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  setAddError('');
+                  setAddModalOpen(true);
+                }}
+              >
+                + {t('home.addUrl')}
+              </button>
+              <button type="button" onClick={() => setReordering((v) => !v)}>
+                {reordering ? t('common.done') : t('home.reorder')}
+              </button>
+              <button type="button" onClick={onSwitchProfile}>
+                {hasMultipleProfiles ? t('profile.switch') : t('profile.new')}
+              </button>
+            </>
+          )}
           <button
             type="button"
-            className="primary"
-            onClick={() => {
-              setAddError('');
-              setAddModalOpen(true);
-            }}
+            className={isIncognito ? 'primary' : ''}
+            onClick={() => onToggleIncognito(!isIncognito)}
           >
-            + {t('home.addUrl')}
-          </button>
-          <button type="button" onClick={() => setReordering((v) => !v)}>
-            {reordering ? t('common.done') : t('home.reorder')}
-          </button>
-          <button type="button" onClick={onSwitchProfile}>
-            {hasMultipleProfiles ? t('profile.switch') : t('profile.new')}
+            {isIncognito ? t('incognito.exit') : t('incognito.enter')}
           </button>
           <button type="button" onClick={onOpenSettings}>
             {t('home.settings')}
@@ -415,7 +435,34 @@ export function HomeScreen({
         </section>
       )}
 
-      {profile.continueWatching.length > 0 && !reordering && (
+      {isIncognito && (
+        <section className="incognito-banner">
+          <span className="field-hint">{t('incognito.notice')}</span>
+          <form
+            className="row-inline"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!incognitoUrl.trim()) return;
+              onOpenRawUrl(incognitoUrl);
+              setIncognitoUrl('');
+            }}
+          >
+            <input
+              type="text"
+              style={{ flex: '1 1 260px' }}
+              value={incognitoUrl}
+              onChange={(e) => setIncognitoUrl(e.target.value)}
+              placeholder={t('incognito.openUrlPlaceholder')}
+              aria-label={t('incognito.openUrlPlaceholder')}
+            />
+            <button type="submit" className="primary">
+              {t('home.openHint')}
+            </button>
+          </form>
+        </section>
+      )}
+
+      {!isIncognito && profile.continueWatching.length > 0 && !reordering && (
         <section className="continue-section" aria-label={t('home.continueWatching')}>
           <h2 className="section-title">{t('home.continueWatching')}</h2>
           <div className="service-list">

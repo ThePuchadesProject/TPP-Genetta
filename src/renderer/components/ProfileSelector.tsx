@@ -7,6 +7,7 @@ interface ProfileSelectorProps {
   profiles: ProfileSummary[];
   theme: ThemeMode;
   onToggleTheme: () => void;
+  onEnterIncognito: () => void;
   t: (key: string, params?: Record<string, string | number>) => string;
   onSelect: (profileId: string, pin?: string) => Promise<{ ok: boolean; error?: string }>;
   onDelete: (profileId: string, pin?: string) => Promise<{ ok: boolean; error?: string }>;
@@ -18,6 +19,7 @@ export function ProfileSelector({
   profiles,
   theme,
   onToggleTheme,
+  onEnterIncognito,
   t,
   onSelect,
   onDelete,
@@ -137,6 +139,9 @@ export function ProfileSelector({
             {managing ? t('common.done') : t('profile.manage')}
           </button>
         )}
+        <button type="button" onClick={onEnterIncognito}>
+          {t('incognito.enter')}
+        </button>
         <button type="button" onClick={onOpenSettings}>
           {t('home.settings')}
         </button>

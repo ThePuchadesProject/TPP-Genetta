@@ -83,6 +83,9 @@ const tabs = new Map<string, ManagedTab>();
 let tabOrder: string[] = [];
 let activeTabId: string | null = null;
 let activeProfileId: string | null = null;
+let incognitoActive = false;
+let incognitoPartition: string | null = null;
+const incognitoFilters = new Map<string, ImageFilterProfile>();
 let webVisible = false;
 let webBarVisible = true;
 let mediaPanelOpen = false;
@@ -345,6 +348,7 @@ function buildAppState(): AppStatePayload {
     gpuFeatureStatus: app.getGPUFeatureStatus() as unknown as Record<string, string>,
     isSteamOS: isSteamOS(),
     isAddedToSteam: isSteamOS() ? isAddedToSteam() : false,
+    isIncognito: incognitoActive,
   };
 }
 
@@ -365,7 +369,7 @@ function getLiveWebContents(
 }
 
 async function saveTabProgress(tab: ManagedTab): Promise<void> {
-  if (!activeProfileId) return;
+  if (incognitoActive || !activeProfileId) return;
   const wc = getLiveWebContents(tab);
   if (!wc) return;
   const url = wc.getURL();
@@ -526,16 +530,22 @@ function getActiveDomain(): string | null {
 
 function getActiveFilter(): ImageFilterProfile {
   const domain = getActiveDomain();
-  if (!activeProfileId || !domain) return { ...DEFAULT_IMAGE_FILTER };
+  if (!domain) return { ...DEFAULT_IMAGE_FILTER };
+  if (incognitoActive) {
+    return incognitoFilters.get(domain) ?? { ...DEFAULT_IMAGE_FILTER };
+  }
+  if (!activeProfileId) return { ...DEFAULT_IMAGE_FILTER };
   return store.getServiceFilter(activeProfileId, domain);
 }
 
 function applySavedFilterToTab(tab: ManagedTab): void {
-  if (!activeProfileId || tab.view.webContents.isDestroyed()) return;
-  const domain = extractDomain(tab.view.webContents.getURL());
+  if (incognitoActive || !activeProfileId) return;
+  const wc = getLiveWebContents(tab);
+  if (!wc) return;
+  const domain = extractDomain(wc.getURL());
   if (!domain) return;
   const filter = store.getServiceFilter(activeProfileId, domain);
-  enqueueFilterUpdate(tab.view.webContents, filter);
+  enqueueFilterUpdate(wc, filter);
 }
 
 function clearSleepTimer(): void {
@@ -579,10 +589,13 @@ function getWebState(): WebStatePayload {
       ? activeTab.view.webContents.getURL()
       : '';
   const activeDomain = activeUrl ? extractDomain(activeUrl) : null;
-  const activeFilter =
-    activeProfileId && activeDomain
-      ? store.getServiceFilter(activeProfileId, activeDomain)
-      : { ...DEFAULT_IMAGE_FILTER };
+  const activeFilter = activeDomain
+    ? incognitoActive
+      ? incognitoFilters.get(activeDomain) ?? { ...DEFAULT_IMAGE_FILTER }
+      : activeProfileId
+        ? store.getServiceFilter(activeProfileId, activeDomain)
+        : { ...DEFAULT_IMAGE_FILTER }
+    : { ...DEFAULT_IMAGE_FILTER };
   return {
     visible: webVisible && Boolean(activeTab),
     tabs: tabInfos,
@@ -591,6 +604,7 @@ function getWebState(): WebStatePayload {
     barVisible: webBarVisible,
     isFullscreen: mainWindow ? mainWindow.isFullScreen() : false,
     isPip: pipMode,
+    isIncognito: incognitoActive,
     warning: activeUrl.startsWith('http://') ? 'http' : activeTab?.warning ?? null,
     panelOpen: mediaPanelOpen,
     sleepTimerEndsAt,
@@ -1079,13 +1093,56 @@ async function clearProfilePartition(profileId: string, removeDir: boolean): Pro
   }
 }
 
+async function clearIncognitoSession(partitionName: string | null): Promise<void> {
+  if (!partitionName) return;
+  const incSession = session.fromPartition(partitionName);
+  try {
+    await incSession.clearStorageData();
+  } catch {
+    // Ignore cleanup errors
+  }
+  try {
+    await incSession.clearCache();
+  } catch {
+    // Ignore cleanup errors
+  }
+  try {
+    await incSession.clearAuthCache();
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
+function enterIncognito(): void {
+  destroyAllTabs();
+  incognitoFilters.clear();
+  incognitoPartition = `incognito-${crypto.randomUUID()}`;
+  incognitoActive = true;
+  emitAppState();
+  emitWebState();
+}
+
+async function exitIncognito(): Promise<void> {
+  destroyAllTabs();
+  incognitoFilters.clear();
+  const part = incognitoPartition;
+  incognitoPartition = null;
+  incognitoActive = false;
+  await clearIncognitoSession(part);
+  emitAppState();
+  emitWebState();
+}
+
 function createTabForProfile(
-  profileId: string,
+  profileId: string | null,
   url: string,
   isHttps: boolean,
   shortcutId?: string,
 ): ManagedTab {
-  const partition = `persist:profile-${profileId}`;
+  const isInc = incognitoActive && Boolean(incognitoPartition);
+  const partition = isInc
+    ? (incognitoPartition as string)
+    : `persist:profile-${profileId}`;
   const contentSession = session.fromPartition(partition);
   const ua = buildHonestUserAgent(contentSession.getUserAgent());
   honestUserAgent = ua;
@@ -1111,7 +1168,7 @@ function createTabForProfile(
   });
 
   const tabId = crypto.randomUUID();
-  const profile = store.getRawProfile(profileId);
+  const profile = !isInc && profileId ? store.getRawProfile(profileId) : undefined;
   const shortcutName = shortcutId
     ? profile?.shortcuts.find((s) => s.id === shortcutId)?.name
     : undefined;
@@ -1126,8 +1183,12 @@ function createTabForProfile(
   };
 
   const wc = view.webContents;
+  if (isInc) {
+    wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
+  }
 
   const checkAllowed = (targetUrl: string): boolean => {
+    if (isInc || !profileId) return true;
     const currentProfile = store.getRawProfile(profileId);
     if (!currentProfile || !currentProfile.isKids) return true;
     return isHostAllowedForKids(targetUrl, currentProfile.allowedDomains);
@@ -1171,14 +1232,14 @@ function createTabForProfile(
   });
   wc.on('page-title-updated', () => emitWebState());
   wc.on('page-favicon-updated', (_event, favicons) => {
-    if (tab.shortcutId && favicons.length > 0) {
+    if (!isInc && profileId && tab.shortcutId && favicons.length > 0) {
       void cacheFaviconForShortcut(contentSession, profileId, tab.shortcutId, favicons);
     }
   });
   wc.on('did-finish-load', () => {
     applySavedFilterToTab(tab);
     scheduleResumeSeek(tab);
-    if (!tab.shortcutId) return;
+    if (isInc || !profileId || !tab.shortcutId) return;
     const currentProfile = store.getRawProfile(profileId);
     const shortcut = currentProfile?.shortcuts.find((s) => s.id === tab.shortcutId);
     if (shortcut?.iconDataUrl) return;
@@ -1220,6 +1281,16 @@ function registerIpcHandlers(): void {
     return buildAppState();
   });
 
+  ipcMain.handle('app:set-incognito', async (event, enabled: unknown) => {
+    assertTrustedIpcSender(event);
+    if (Boolean(enabled)) {
+      enterIncognito();
+    } else {
+      await exitIncognito();
+    }
+    return buildAppState();
+  });
+
   ipcMain.handle('settings:update', (event, patch: unknown) => {
     assertTrustedIpcSender(event);
     const obj = (patch && typeof patch === 'object' ? patch : {}) as Partial<AppSettings>;
@@ -1230,8 +1301,11 @@ function registerIpcHandlers(): void {
     return updated;
   });
 
-  ipcMain.handle('profile:create', (event, input: unknown) => {
+  ipcMain.handle('profile:create', async (event, input: unknown) => {
     assertTrustedIpcSender(event);
+    if (incognitoActive) {
+      await exitIncognito();
+    }
     const payload = (input && typeof input === 'object' ? input : {}) as CreateProfileInput;
     const summary = store.createProfile(payload);
     destroyAllTabs();
@@ -1246,8 +1320,11 @@ function registerIpcHandlers(): void {
     return store.verifyProfilePin(profileId, pin);
   });
 
-  ipcMain.handle('profile:select', (event, profileId: unknown, pin: unknown) => {
+  ipcMain.handle('profile:select', async (event, profileId: unknown, pin: unknown) => {
     assertTrustedIpcSender(event);
+    if (incognitoActive) {
+      await exitIncognito();
+    }
     if (profileId === null) {
       destroyAllTabs();
       activeProfileId = null;
@@ -1273,6 +1350,9 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('profile:delete', async (event, profileId: unknown, pin?: unknown) => {
     assertTrustedIpcSender(event);
+    if (incognitoActive) {
+      await exitIncognito();
+    }
     if (typeof profileId !== 'string') return { ok: false, error: 'invalid' };
     const profile = store.getRawProfile(profileId);
     if (!profile) return { ok: false, error: 'not-found' };
@@ -1343,12 +1423,15 @@ function registerIpcHandlers(): void {
     'web:open',
     (event, rawUrl: unknown, shortcutId?: unknown, resumeAtSec?: unknown) => {
       assertTrustedIpcSender(event);
-      if (!activeProfileId) return { ok: false, error: 'no-profile' };
+      if (!incognitoActive && !activeProfileId) return { ok: false, error: 'no-profile' };
       if (typeof rawUrl !== 'string') return { ok: false, error: 'invalid' };
       const checked = validateServiceUrl(rawUrl);
       if (!checked.ok || !checked.url) return { ok: false, error: checked.error ?? 'invalid' };
 
-      const profile = store.getRawProfile(activeProfileId);
+      const profile =
+        !incognitoActive && activeProfileId
+          ? store.getRawProfile(activeProfileId)
+          : undefined;
       if (profile?.isKids && !isHostAllowedForKids(checked.url, profile.allowedDomains)) {
         emitBlockedKids(checked.url);
         return { ok: false, error: 'kids-blocked' };
@@ -1356,7 +1439,10 @@ function registerIpcHandlers(): void {
 
       const sId = typeof shortcutId === 'string' ? shortcutId : undefined;
       const resumePos =
-        typeof resumeAtSec === 'number' && Number.isFinite(resumeAtSec) && resumeAtSec >= 5
+        !incognitoActive &&
+        typeof resumeAtSec === 'number' &&
+        Number.isFinite(resumeAtSec) &&
+        resumeAtSec >= 5
           ? resumeAtSec
           : undefined;
       const launchUrl = buildResumeUrl(checked.url, resumePos);
@@ -1365,10 +1451,11 @@ function registerIpcHandlers(): void {
       // Reuse existing tab if matching shortcutId or origin+path+query.
       for (const id of tabOrder) {
         const tab = tabs.get(id);
-        if (!tab || tab.view.webContents.isDestroyed()) continue;
+        const wc = getLiveWebContents(tab);
+        if (!tab || !wc) continue;
         if (
           (sId && tab.shortcutId === sId) ||
-          normalizeUrlForMatch(tab.view.webContents.getURL()) === normTarget
+          normalizeUrlForMatch(wc.getURL()) === normTarget
         ) {
           activeTabId = tab.id;
           webVisible = true;
@@ -1387,7 +1474,12 @@ function registerIpcHandlers(): void {
         return { ok: false, error: 'max-tabs' };
       }
 
-      const tab = createTabForProfile(activeProfileId, launchUrl, Boolean(checked.isHttps), sId);
+      const tab = createTabForProfile(
+        incognitoActive ? null : activeProfileId,
+        launchUrl,
+        Boolean(checked.isHttps),
+        sId,
+      );
       if (resumePos) {
         tab.pendingResumePos = resumePos;
       }
@@ -1483,10 +1575,13 @@ function registerIpcHandlers(): void {
       wc.reload();
       return { ok: true };
     }
-    if (action === 'go' && typeof url === 'string' && activeProfileId) {
+    if (action === 'go' && typeof url === 'string' && (incognitoActive || activeProfileId)) {
       const checked = validateServiceUrl(url);
       if (!checked.ok || !checked.url) return { ok: false, error: checked.error ?? 'invalid' };
-      const profile = store.getRawProfile(activeProfileId);
+      const profile =
+        !incognitoActive && activeProfileId
+          ? store.getRawProfile(activeProfileId)
+          : undefined;
       if (profile?.isKids && !isHostAllowedForKids(checked.url, profile.allowedDomains)) {
         emitBlockedKids(checked.url);
         return { ok: false, error: 'kids-blocked' };
@@ -1566,12 +1661,26 @@ function registerIpcHandlers(): void {
     assertTrustedIpcSender(event);
     const domain = getActiveDomain();
     const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
-    if (!activeProfileId || !domain || !activeTab || activeTab.view.webContents.isDestroyed()) {
+    const wc = getLiveWebContents(activeTab);
+    if (!domain || !wc) {
       return getActiveFilter();
     }
     const patch = (rawFilter && typeof rawFilter === 'object' ? rawFilter : {}) as Partial<ImageFilterProfile>;
+    if (incognitoActive) {
+      const clamped: ImageFilterProfile = {
+        brightness: Math.max(0.5, Math.min(1.5, Number(patch.brightness ?? 1))),
+        contrast: Math.max(0.5, Math.min(1.5, Number(patch.contrast ?? 1))),
+        saturate: Math.max(0, Math.min(2, Number(patch.saturate ?? 1))),
+        sharpness: Math.max(0, Math.min(1, Number(patch.sharpness ?? 0))),
+      };
+      incognitoFilters.set(domain, clamped);
+      enqueueFilterUpdate(wc, clamped);
+      emitWebState();
+      return clamped;
+    }
+    if (!activeProfileId) return getActiveFilter();
     const saved = store.setServiceFilter(activeProfileId, domain, patch);
-    enqueueFilterUpdate(activeTab.view.webContents, saved);
+    enqueueFilterUpdate(wc, saved);
     emitWebState();
     return saved;
   });
@@ -1788,6 +1897,8 @@ app.on('will-quit', () => {
   stopPowerSaveBlocker();
   gamepad?.stop();
   gamepad = null;
+  incognitoFilters.clear();
+  void clearIncognitoSession(incognitoPartition);
   void cleanupKWinPipHelper();
 });
 
@@ -1798,6 +1909,8 @@ app.on('window-all-closed', () => {
   gamepad?.stop();
   gamepad = null;
   destroyAllTabs();
+  incognitoFilters.clear();
+  void clearIncognitoSession(incognitoPartition);
   void cleanupKWinPipHelper();
   app.quit();
 });

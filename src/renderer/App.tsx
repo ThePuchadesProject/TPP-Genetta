@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SERVICE_CATALOG } from '../shared/catalog.js';
 import {
   DEFAULT_IMAGE_FILTER,
   type AppSettings,
@@ -6,6 +7,7 @@ import {
   type ContinueWatchingItem,
   type CreateProfileInput,
   type LocaleCode,
+  type ProfileSummary,
   type ServiceShortcut,
   type TextSize,
   type UpdateStatePayload,
@@ -29,6 +31,7 @@ const EMPTY_WEB_STATE: WebStatePayload = {
   barVisible: true,
   isFullscreen: false,
   isPip: false,
+  isIncognito: false,
   warning: null,
   panelOpen: false,
   sleepTimerEndsAt: null,
@@ -177,6 +180,54 @@ export function App() {
       ? 'on'
       : 'off';
   }, [appState]);
+
+  const incognitoProfile = useMemo<ProfileSummary>(
+    () => ({
+      id: 'incognito',
+      name: t('incognito.label'),
+      isKids: false,
+      hasPin: false,
+      locale: activeLocale,
+      allowedDomains: [],
+      continueWatching: [],
+      shortcuts: SERVICE_CATALOG.filter(
+        (e) => e.regions.includes('global') && !e.needsUserUrl,
+      ).map((e) => ({
+        id: e.id,
+        name: e.name,
+        url: e.url,
+        category: e.category,
+        accentColor: e.accentColor,
+      })),
+    }),
+    [activeLocale, t],
+  );
+
+  const handleToggleIncognito = async (next: boolean) => {
+    const updated = await window.genetta.setIncognito(next);
+    setAppState(updated);
+  };
+
+  const handleOpenRawUrl = async (rawUrl: string) => {
+    const candidate = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawUrl.trim())
+      ? rawUrl.trim()
+      : `https://${rawUrl.trim()}`;
+    const res = await window.genetta.openWeb(candidate);
+    if (!res.ok) {
+      if (res.error === 'kids-blocked') return;
+      if (res.error === 'max-tabs') {
+        showToast(t('tabs.maxReached', { max: webState.maxTabs }));
+        return;
+      }
+      showToast(
+        res.error === 'protocol' ? t('common.errorProtocol') : t('common.errorInvalidUrl'),
+      );
+      return;
+    }
+    if (res.isHttps === false) {
+      showToast(t('common.warningHttp'));
+    }
+  };
 
   if (!appState) {
     return <div className="centered-screen">...</div>;
@@ -449,16 +500,29 @@ export function App() {
           onCancel={() => setCreatingProfile(false)}
           onComplete={handleCreateProfile}
         />
-      ) : activeProfile ? (
+      ) : appState.isIncognito || activeProfile ? (
         <HomeScreen
-          profile={activeProfile}
+          profile={
+            appState.isIncognito
+              ? activeProfile
+                ? { ...activeProfile, continueWatching: [] }
+                : incognitoProfile
+              : (activeProfile as ProfileSummary)
+          }
+          isIncognito={appState.isIncognito}
           hasMultipleProfiles={appState.profiles.length > 1}
           webState={webState}
           theme={appState.settings.theme}
           onToggleTheme={handleToggleTheme}
+          onToggleIncognito={(next) => {
+            void handleToggleIncognito(next);
+          }}
           t={t}
           onOpenService={(s) => {
             void handleOpenService(s);
+          }}
+          onOpenRawUrl={(url) => {
+            void handleOpenRawUrl(url);
           }}
           onResumeWatching={(item) => {
             void handleResumeWatching(item);
@@ -486,6 +550,9 @@ export function App() {
           profiles={appState.profiles}
           theme={appState.settings.theme}
           onToggleTheme={handleToggleTheme}
+          onEnterIncognito={() => {
+            void handleToggleIncognito(true);
+          }}
           t={t}
           onSelect={handleSelectProfile}
           onDelete={handleDeleteProfile}
