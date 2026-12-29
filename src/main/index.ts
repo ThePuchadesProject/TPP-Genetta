@@ -2266,6 +2266,152 @@ app.whenReady().then(async () => {
   await createMainWindow();
 
   const captureDir = process.env.GENETTA_CAPTURE_SCREENSHOTS;
+  const recordDir = process.env.GENETTA_RECORD_DEMO;
+  if (recordDir && mainWindow) {
+    const win = mainWindow;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    try {
+      fs.mkdirSync(recordDir, { recursive: true });
+      let frameIdx = 0;
+      let recording = true;
+      const grab = async () => {
+        if (!recording || win.isDestroyed()) return;
+        const img = await win.webContents.capturePage();
+        const file = path.join(recordDir, `frame-${String(frameIdx++).padStart(4, '0')}.png`);
+        fs.writeFileSync(file, img.toPNG());
+      };
+      const loop = (async () => {
+        while (recording) {
+          const t0 = Date.now();
+          await grab();
+          const wait = Math.max(0, 100 - (Date.now() - t0));
+          if (wait > 0) await sleep(wait);
+        }
+      })();
+
+      await sleep(700);
+      // 1. Move real mouse across service rows on Home (hover + arrow hints)
+      const moveMouseSmooth = async (x1: number, y1: number, x2: number, y2: number, steps: number) => {
+        for (let i = 0; i <= steps; i++) {
+          const x = Math.round(x1 + ((x2 - x1) * i) / steps);
+          const y = Math.round(y1 + ((y2 - y1) * i) / steps);
+          win.webContents.sendInputEvent({ type: 'mouseMove', x, y });
+          await sleep(45);
+        }
+      };
+      await moveMouseSmooth(180, 310, 560, 310, 8);
+      await sleep(300);
+      await moveMouseSmooth(560, 310, 960, 310, 8);
+      await sleep(300);
+      await moveMouseSmooth(960, 310, 200, 560, 10);
+      await sleep(350);
+
+      // 2. Click "+ Add website" modal and type "spot" live into search
+      await win.webContents.executeJavaScript(`
+        document.querySelector('.topbar-actions button.primary')?.click();
+      `);
+      await sleep(550);
+      const focusSearch = async () =>
+        win.webContents.executeJavaScript(`(() => {
+          const el = document.querySelector('.modal-panel input[type="search"]');
+          if (el) { el.focus(); }
+          return Boolean(el);
+        })();`);
+      await focusSearch();
+      for (const ch of 'spot') {
+        win.webContents.sendInputEvent({ type: 'char', keyCode: ch });
+        await sleep(220);
+      }
+      await sleep(700);
+      // Close Add website modal
+      await win.webContents.executeJavaScript(`
+        document.querySelector('.modal-panel .modal-header button')?.click();
+      `);
+      await sleep(450);
+
+      // 3. Toggle Light theme briefly, then back to Dark
+      await win.webContents.executeJavaScript(
+        `document.querySelector('.topbar-actions button.icon-btn')?.click();`,
+      );
+      await sleep(1100);
+      await win.webContents.executeJavaScript(
+        `document.querySelector('.topbar-actions button.icon-btn')?.click();`,
+      );
+      await sleep(500);
+
+      // 4. Open Settings -> scroll down to show VPN & Backup -> switch to Controls tab
+      await win.webContents.executeJavaScript(`(() => {
+        const btns = Array.from(document.querySelectorAll('.topbar-actions button'));
+        const idx = btns.findIndex((b) => b.classList.contains('icon-btn'));
+        if (idx > 0) btns[idx - 1].click();
+      })();`);
+      await sleep(600);
+      await win.webContents.executeJavaScript(`(() => {
+        const panel = document.querySelector('.modal-panel');
+        if (panel) panel.scrollTo({ top: 380, behavior: 'smooth' });
+      })();`);
+      await sleep(800);
+      await win.webContents.executeJavaScript(
+        `document.querySelectorAll('.modal-panel .tab-switch')[1]?.click();`,
+      );
+      await sleep(600);
+      // Simulate real Steam Deck button highlights via IPC event to renderer
+      for (const button of ['a', 'y', 'r3', 'lb', 'rb']) {
+        win.webContents.send('gamepad:logical-button', {
+          button,
+          info: { connected: true, style: 'steamdeck', name: 'Steam Deck' },
+        });
+        await sleep(320);
+      }
+      await sleep(250);
+      await win.webContents.executeJavaScript(
+        `document.querySelector('.modal-panel .modal-header button')?.click();`,
+      );
+      await sleep(450);
+
+      // 5. Enter Incognito mode briefly, then exit
+      await win.webContents.executeJavaScript(`(() => {
+        const btns = Array.from(document.querySelectorAll('.topbar-actions button'));
+        const idx = btns.findIndex((b) => b.classList.contains('icon-btn'));
+        if (idx > 1) btns[idx - 2].click();
+      })();`);
+      await sleep(1100);
+      await win.webContents.executeJavaScript(`(() => {
+        const btns = Array.from(document.querySelectorAll('.topbar-actions button'));
+        const idx = btns.findIndex((b) => b.classList.contains('icon-btn'));
+        if (idx > 1) btns[idx - 2].click();
+      })();`);
+      await sleep(500);
+
+      recording = false;
+      await loop;
+    } catch (err) {
+      process.stderr.write(`Demo recording failed: ${String(err)}\n`);
+      app.exit(1);
+      return;
+    }
+    app.exit(0);
+    return;
+  }
+
+  if (process.env.GENETTA_CAPTURE_WELCOME && mainWindow) {
+    const win = mainWindow;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    try {
+      const outPath = process.env.GENETTA_CAPTURE_WELCOME;
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      await sleep(1200);
+      const img = await win.webContents.capturePage();
+      fs.writeFileSync(outPath, img.toPNG());
+    } catch (err) {
+      process.stderr.write(`Welcome capture failed: ${String(err)}\n`);
+      app.exit(1);
+      return;
+    }
+    app.exit(0);
+    return;
+  }
+
   if (captureDir && mainWindow) {
     const win = mainWindow;
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

@@ -4,6 +4,16 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.3] - 2026-12-29
+
+### Fixed
+- **Welcome intro layout at `1280×800`:** redesigned Step 1 into a balanced 2-column layout (`intro-grid`) with no vertical clipping (`.centered-screen` uses `justify-content: flex-start` + `margin: auto` on column containers). Language and text size selectors sit once in the top bar; removed the duplicate language step (back to 3 clean steps).
+- **Update banner during onboarding:** available/downloading updates now appear even before completing the welcome tutorial.
+- **Hardened AppImage relaunch on SteamOS/KDE:** spawns the relaunched AppImage inside its own `systemd-run --user --scope` unit (with non-systemd `/bin/sh` fallback) so cgroup teardown cannot terminate the newly launched instance.
+
+### Changed
+- **Real interactive intro demo video (`assets/brand/intro-demo.webm`, `427 KB` VP9 `1280×800`):** replaced the static screenshot slideshow with a real live-recorded walkthrough of TPP Genetta in action (Home hover states, Add website live search, Light/Dark theme switch, Settings, Steam Deck SVG controller highlights, and Incognito mode).
+
 ## [0.1.2] - 2026-12-29
 
 ### Fixed

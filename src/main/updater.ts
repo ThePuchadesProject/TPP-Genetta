@@ -266,15 +266,38 @@ export class GenettaUpdater {
       delete childEnv.APPIMAGE_EXTRACT_AND_RUN;
 
       beforeRelaunch();
-      const child = spawn(
-        '/bin/sh',
-        ['-c', 'sleep 1.2; exec "$1"', '_', appImagePath],
-        {
-          detached: true,
-          stdio: 'ignore',
-          env: childEnv,
-        },
-      );
+      const systemdRun = ['/usr/bin/systemd-run', '/bin/systemd-run'].find((p) => {
+        try {
+          fs.accessSync(p, fs.constants.X_OK);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      const child = systemdRun
+        ? spawn(
+            systemdRun,
+            [
+              '--user',
+              '--scope',
+              '--',
+              '/bin/sh',
+              '-c',
+              'sleep 1.2; exec "$1"',
+              '_',
+              appImagePath,
+            ],
+            {
+              detached: true,
+              stdio: 'ignore',
+              env: childEnv,
+            },
+          )
+        : spawn('/bin/sh', ['-c', 'sleep 1.2; exec "$1"', '_', appImagePath], {
+            detached: true,
+            stdio: 'ignore',
+            env: childEnv,
+          });
       child.unref();
 
       app.quit();

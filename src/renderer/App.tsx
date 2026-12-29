@@ -550,15 +550,69 @@ export function App() {
     );
   }
 
+  const updateBannerNode =
+    showUpdateBanner && updateState ? (
+      <div
+        className={`update-banner ${updateState.isSecurityUpdate ? 'security' : ''}`}
+        role="status"
+      >
+        <div className="update-banner-text">
+          <strong>
+            {updateState.isSecurityUpdate
+              ? t('updates.securityAvailable', { version: updateState.latestVersion ?? '' })
+              : t('updates.available', { version: updateState.latestVersion ?? '' })}
+          </strong>
+          {updateState.status === 'downloading' && (
+            <span className="field-hint">
+              {t('updates.downloading', { percent: updateState.progressPercent ?? 0 })}
+            </span>
+          )}
+          {updateState.status === 'verifying' && (
+            <span className="field-hint">{t('updates.verifying')}</span>
+          )}
+          {updateState.status === 'installing' && (
+            <span className="field-hint">{t('updates.installing')}</span>
+          )}
+        </div>
+        <div className="row-inline">
+          {updateState.status === 'available' && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setDismissedUpdateVersion(updateState.latestVersion ?? null)
+                }
+              >
+                {t('updates.later')}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  void handleInstallUpdate();
+                }}
+              >
+                {t('updates.updateNow')}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    ) : null;
+
   if (!appState.settings.onboardingCompleted) {
     return (
-      <WelcomeFlow
-        initialLocale={appState.settings.locale}
-        initialTextSize={appState.settings.textSize}
-        theme={appState.settings.theme}
-        onToggleTheme={handleToggleTheme}
-        onComplete={handleCompleteWelcome}
-      />
+      <>
+        <WelcomeFlow
+          initialLocale={appState.settings.locale}
+          initialTextSize={appState.settings.textSize}
+          theme={appState.settings.theme}
+          onToggleTheme={handleToggleTheme}
+          onComplete={handleCompleteWelcome}
+        />
+        {updateBannerNode}
+        {toast && <div className="toast">{toast}</div>}
+      </>
     );
   }
 
@@ -659,54 +713,7 @@ export function App() {
         />
       )}
 
-      {showUpdateBanner && updateState && (
-        <div
-          className={`update-banner ${updateState.isSecurityUpdate ? 'security' : ''}`}
-          role="status"
-        >
-          <div className="update-banner-text">
-            <strong>
-              {updateState.isSecurityUpdate
-                ? t('updates.securityAvailable', { version: updateState.latestVersion ?? '' })
-                : t('updates.available', { version: updateState.latestVersion ?? '' })}
-            </strong>
-            {updateState.status === 'downloading' && (
-              <span className="field-hint">
-                {t('updates.downloading', { percent: updateState.progressPercent ?? 0 })}
-              </span>
-            )}
-            {updateState.status === 'verifying' && (
-              <span className="field-hint">{t('updates.verifying')}</span>
-            )}
-            {updateState.status === 'installing' && (
-              <span className="field-hint">{t('updates.installing')}</span>
-            )}
-          </div>
-          <div className="row-inline">
-            {updateState.status === 'available' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDismissedUpdateVersion(updateState.latestVersion ?? null)
-                  }
-                >
-                  {t('updates.later')}
-                </button>
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => {
-                    void handleInstallUpdate();
-                  }}
-                >
-                  {t('updates.updateNow')}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      {updateBannerNode}
 
       {toast && <div className="toast">{toast}</div>}
     </>

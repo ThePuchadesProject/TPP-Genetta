@@ -29,7 +29,7 @@ export function WelcomeFlow({
   onToggleTheme,
   onComplete,
 }: WelcomeFlowProps) {
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedLocale, setSelectedLocale] = useState<LocaleCode>(initialLocale);
   const [selectedTextSize, setSelectedTextSize] = useState<TextSize>(initialTextSize);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -63,36 +63,44 @@ export function WelcomeFlow({
   return (
     <div className="centered-screen">
       <div className={step === 1 ? 'intro-column' : 'page-column'}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
-          <div className="step-dots" aria-label={`${step} / 4`}>
-            {[1, 2, 3, 4].map((n) => (
+        <div className="intro-topbar">
+          <div className="step-dots" aria-label={`${step} / 3`}>
+            {[1, 2, 3].map((n) => (
               <span
                 key={n}
                 className={`step-dot ${n === step ? 'active' : n < step ? 'done' : ''}`}
               />
             ))}
           </div>
-          <div className="row-inline" style={{ flexWrap: 'nowrap' }}>
+
+          <div className="intro-controls">
             {step === 1 && (
-              <select
-                className="intro-lang-select"
-                aria-label={t('welcome.step1Subtitle')}
-                value={selectedLocale}
-                onChange={(e) => setSelectedLocale(e.target.value as LocaleCode)}
-              >
-                {LOCALE_OPTIONS.map((opt) => (
-                  <option key={opt.code} value={opt.code}>
-                    {opt.nativeName}
-                  </option>
-                ))}
-              </select>
+              <>
+                <select
+                  className="intro-select"
+                  aria-label={t('welcome.step1Subtitle')}
+                  value={selectedLocale}
+                  onChange={(e) => setSelectedLocale(e.target.value as LocaleCode)}
+                >
+                  {LOCALE_OPTIONS.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.nativeName}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="intro-select"
+                  aria-label={t('settings.textSize')}
+                  value={selectedTextSize}
+                  onChange={(e) => setSelectedTextSize(e.target.value as TextSize)}
+                >
+                  {TEXT_SIZE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {t('settings.textSize')}: {t(opt.key)}
+                    </option>
+                  ))}
+                </select>
+              </>
             )}
             <ThemeToggle
               theme={theme}
@@ -104,53 +112,52 @@ export function WelcomeFlow({
 
         {step === 1 && (
           <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <img src={genettaLogo} alt="TPP Genetta" className="hero-logo" />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <h1 className="hero-title">{t('welcome.step1Title')}</h1>
-                <p className="muted-text">{t('welcome.tagline')}</p>
+            <div className="intro-grid">
+              <div className="intro-video-wrap">
+                <video
+                  ref={videoRef}
+                  className="intro-video"
+                  src={introDemoVideo}
+                  muted
+                  loop
+                  playsInline
+                  autoPlay={videoPlaying}
+                />
+                <button
+                  type="button"
+                  className="intro-video-toggle"
+                  aria-label={videoPlaying ? t('welcome.videoPause') : t('welcome.videoPlay')}
+                  onClick={() => setVideoPlaying((p) => !p)}
+                >
+                  {videoPlaying ? t('welcome.videoPause') : t('welcome.videoPlay')}
+                </button>
+              </div>
+
+              <div className="intro-copy">
+                <div className="intro-brand">
+                  <img src={genettaLogo} alt="TPP Genetta" className="intro-logo" />
+                  <div>
+                    <h1 className="hero-title">{t('welcome.step1Title')}</h1>
+                    <p className="muted-text">{t('welcome.tagline')}</p>
+                  </div>
+                </div>
+
+                <div className="tutorial-item">
+                  <h3>{t('about.whatIsTitle')}</h3>
+                  <p>{t('about.whatIsBody')}</p>
+                </div>
+                <div className="tutorial-item">
+                  <h3>{t('about.highlightsTitle')}</h3>
+                  <p>{t('about.highlightsBody')}</p>
+                </div>
+                <div className="tutorial-item">
+                  <h3>{t('about.basedOnTitle')}</h3>
+                  <p>{t('about.basedOnBody')}</p>
+                </div>
               </div>
             </div>
 
-            <div className="intro-video-wrap">
-              <video
-                ref={videoRef}
-                className="intro-video"
-                src={introDemoVideo}
-                muted
-                loop
-                playsInline
-                autoPlay={videoPlaying}
-              />
-              <button
-                type="button"
-                className="intro-video-toggle"
-                aria-label={videoPlaying ? t('welcome.videoPause') : t('welcome.videoPlay')}
-                onClick={() => setVideoPlaying((p) => !p)}
-              >
-                {videoPlaying ? t('welcome.videoPause') : t('welcome.videoPlay')}
-              </button>
-            </div>
-
-            <div className="intro-points">
-              <div className="tutorial-item">
-                <h3>{t('about.whatIsTitle')}</h3>
-                <p>{t('about.whatIsBody')}</p>
-              </div>
-              <div className="tutorial-item">
-                <h3>{t('about.highlightsTitle')}</h3>
-                <p>{t('about.highlightsBody')}</p>
-              </div>
-              <div className="tutorial-item">
-                <h3>{t('about.basedOnTitle')}</h3>
-                <p>{t('about.basedOnBody')}</p>
-              </div>
-            </div>
-
-            <div
-              className="actions-row"
-              style={{ justifyContent: 'space-between', alignItems: 'center' }}
-            >
+            <div className="intro-footer">
               <div className="welcome-footer-brand">
                 <img src={logotpp} alt="ThePuchadesProject" className="welcome-tpp-logo" />
                 <span>{t('welcome.byAuthor')}</span>
@@ -167,60 +174,6 @@ export function WelcomeFlow({
         )}
 
         {step === 2 && (
-          <>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <h1 className="hero-title">{t('welcome.step1Subtitle')}</h1>
-              <p className="muted-text">{t('settings.textSize')}</p>
-            </div>
-
-            <div className="field">
-              <div className="lang-grid">
-                {LOCALE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    className={`lang-item ${selectedLocale === opt.code ? 'selected' : ''}`}
-                    onClick={() => setSelectedLocale(opt.code)}
-                  >
-                    {opt.nativeName}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="field">
-              <span className="section-title">{t('settings.textSize')}</span>
-              <div className="size-row">
-                {TEXT_SIZE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`lang-item ${selectedTextSize === opt.value ? 'selected' : ''}`}
-                    style={{ textAlign: 'center' }}
-                    onClick={() => setSelectedTextSize(opt.value)}
-                  >
-                    {t(opt.key)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="actions-row" style={{ justifyContent: 'space-between' }}>
-              <button type="button" onClick={() => setStep(1)}>
-                ← {t('common.back')}
-              </button>
-              <button
-                type="button"
-                className="primary"
-                onClick={() => setStep(3)}
-              >
-                {t('common.next')} →
-              </button>
-            </div>
-          </>
-        )}
-
-        {step === 3 && (
           <>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <h1 className="hero-title">{t('welcome.step2Title')}</h1>
@@ -248,14 +201,14 @@ export function WelcomeFlow({
             </label>
 
             <div className="actions-row" style={{ justifyContent: 'space-between' }}>
-              <button type="button" onClick={() => setStep(2)}>
+              <button type="button" onClick={() => setStep(1)}>
                 ← {t('common.back')}
               </button>
               <button
                 type="button"
                 className="primary"
                 disabled={!acceptedTerms}
-                onClick={() => setStep(4)}
+                onClick={() => setStep(3)}
               >
                 {t('common.next')} →
               </button>
@@ -263,7 +216,7 @@ export function WelcomeFlow({
           </>
         )}
 
-        {step === 4 && (
+        {step === 3 && (
           <>
             <h1 className="hero-title">{t('welcome.step3Title')}</h1>
 
@@ -287,7 +240,7 @@ export function WelcomeFlow({
             </div>
 
             <div className="actions-row" style={{ justifyContent: 'space-between' }}>
-              <button type="button" onClick={() => setStep(3)}>
+              <button type="button" onClick={() => setStep(2)}>
                 ← {t('common.back')}
               </button>
               <button
