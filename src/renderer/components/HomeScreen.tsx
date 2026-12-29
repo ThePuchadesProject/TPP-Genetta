@@ -78,7 +78,7 @@ export function HomeScreen({
   );
 
   const activeAudioTabs = useMemo(
-    () => webState.tabs.filter((tab) => tab.isAudible || tab.isMuted),
+    () => webState.tabs.filter((tab) => tab.isAudible || tab.isMuted || tab.hasPlayedMedia),
     [webState.tabs],
   );
 
@@ -336,7 +336,7 @@ export function HomeScreen({
                 onClick={() => onSwitchTab(tab.id)}
               >
                 <span className="tab-audio-dot" aria-hidden="true">
-                  {tab.isMuted ? '🔇' : '♪'}
+                  {tab.isMuted ? '🔇' : tab.isAudible ? '♪' : '⏸'}
                 </span>
                 <span>{tab.title}</span>
               </button>

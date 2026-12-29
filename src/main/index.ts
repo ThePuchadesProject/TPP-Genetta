@@ -49,6 +49,7 @@ interface ManagedTab {
   fallbackTitle: string;
   view: WebContentsView;
   warning: 'http' | null;
+  hasPlayedMedia: boolean;
 }
 
 const videoDecodeMode = readVideoDecodeModeSync(app.getPath('userData'));
@@ -380,6 +381,7 @@ function getTabInfo(tab: ManagedTab): WebTabInfo {
       isLoading: false,
       isAudible: false,
       isMuted: false,
+      hasPlayedMedia: false,
       canGoBack: false,
       canGoForward: false,
     };
@@ -395,6 +397,7 @@ function getTabInfo(tab: ManagedTab): WebTabInfo {
     isLoading: wc.isLoading(),
     isAudible: wc.isCurrentlyAudible(),
     isMuted: wc.isAudioMuted(),
+    hasPlayedMedia: tab.hasPlayedMedia,
     canGoBack: wc.navigationHistory.canGoBack(),
     canGoForward: wc.navigationHistory.canGoForward(),
   };
@@ -996,6 +999,7 @@ function createTabForProfile(
     fallbackTitle: shortcutName ?? extractDomain(url) ?? url,
     view,
     warning: isHttps ? null : 'http',
+    hasPlayedMedia: false,
   };
 
   const wc = view.webContents;
@@ -1036,6 +1040,9 @@ function createTabForProfile(
   wc.on('did-start-loading', () => emitWebState());
   wc.on('did-stop-loading', () => emitWebState());
   wc.on('audio-state-changed', () => {
+    if (!wc.isDestroyed() && wc.isCurrentlyAudible()) {
+      tab.hasPlayedMedia = true;
+    }
     updatePowerSaveBlocker();
     emitWebState();
   });
@@ -1261,15 +1268,26 @@ function registerIpcHandlers(): void {
     if (!tab || tab.view.webContents.isDestroyed()) return false;
     const wc = tab.view.webContents;
     if (action === 'toggle-mute') {
+      tab.hasPlayedMedia = true;
       wc.setAudioMuted(!wc.isAudioMuted());
       updatePowerSaveBlocker();
       emitWebState();
       return true;
     }
     if (action === 'toggle-play') {
+      tab.hasPlayedMedia = true;
       const ok = await controlMedia(wc, 'toggle-play');
+      if (!ok && !wc.isDestroyed()) {
+        wc.sendInputEvent({ type: 'keyDown', keyCode: 'MediaPlayPause' });
+        wc.sendInputEvent({ type: 'keyUp', keyCode: 'MediaPlayPause' });
+      }
       updatePowerSaveBlocker();
       emitWebState();
+      const timer = setTimeout(() => {
+        updatePowerSaveBlocker();
+        emitWebState();
+      }, 180);
+      timer.unref();
       return ok;
     }
     return false;

@@ -161,15 +161,47 @@ export async function controlMedia(
     typeof value === 'number' && Number.isFinite(value) ? value : null;
 
   const script = `(() => {
-    const videos = Array.from(document.querySelectorAll('video'));
-    const audios = Array.from(document.querySelectorAll('audio'));
-    let el = videos.find(v => !v.paused && v.readyState >= 2)
-      || videos.sort((a, b) => (b.videoWidth * b.videoHeight) - (a.videoWidth * a.videoHeight))[0]
-      || audios.find(a => !a.paused)
-      || audios[0];
-    if (!el) return false;
+    const videos = [];
+    const audios = [];
+    const collect = (root) => {
+      if (!root) return;
+      if (typeof root.querySelectorAll === 'function') {
+        for (const v of root.querySelectorAll('video')) videos.push(v);
+        for (const a of root.querySelectorAll('audio')) audios.push(a);
+        for (const node of root.querySelectorAll('*')) {
+          if (node.shadowRoot) collect(node.shadowRoot);
+        }
+      }
+    };
+    collect(document);
+
     const action = ${JSON.stringify(action)};
     const val = ${safeVal === null ? 'null' : String(safeVal)};
+
+    let el = videos.find(v => !v.paused && v.readyState >= 2)
+      || audios.find(a => !a.paused && a.readyState >= 2)
+      || videos.filter(v => v.readyState >= 1).sort((a, b) => (b.videoWidth * b.videoHeight) - (a.videoWidth * a.videoHeight))[0]
+      || videos.sort((a, b) => (b.videoWidth * b.videoHeight) - (a.videoWidth * a.videoHeight))[0]
+      || audios[0];
+
+    if (!el) {
+      if (action === 'toggle-play') {
+        const spotifyBtn = document.querySelector('[data-testid="control-button-playpause"]');
+        if (spotifyBtn && typeof spotifyBtn.click === 'function') {
+          spotifyBtn.click();
+          return true;
+        }
+        const fallbackBtn = document.querySelector(
+          'button[aria-label*="Pause" i], button[aria-label*="Pausa" i], button[aria-label*="Play" i], button[aria-label*="Reproducir" i], button[title*="Pause" i], button[title*="Pausa" i], button[title*="Play" i], button[title*="Reproducir" i]',
+        );
+        if (fallbackBtn && typeof fallbackBtn.click === 'function') {
+          fallbackBtn.click();
+          return true;
+        }
+      }
+      return false;
+    }
+
     if (action === 'toggle-play') {
       if (el.paused) el.play().catch(() => {});
       else el.pause();

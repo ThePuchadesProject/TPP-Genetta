@@ -270,6 +270,7 @@ export interface WebTabInfo {
   isLoading: boolean;
   isAudible: boolean;
   isMuted: boolean;
+  hasPlayedMedia: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
 }
