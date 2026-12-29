@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "افتح علامتي تبويب على الأقل لاستخدام تعدد العرض.",
   "multiview.backgroundTitle": "الخلفية والتباعد",
   "multiview.customColor": "لون مخصص",
-  "multiview.gapLabel": "المسافة"
+  "multiview.gapLabel": "المسافة",
+  "multiview.layoutSplitH7030": "70 / 30 يسار",
+  "multiview.layoutSplitH3070": "30 / 70 يمين",
+  "multiview.layoutSplitV7030": "70 / 30 أعلى",
+  "multiview.layoutFocusBottom": "رئيسية بالأعلى + صف",
+  "multiview.hue": "الدرجة اللونية",
+  "multiview.saturation": "التشبع",
+  "multiview.lightness": "الإضاءة",
+  "multiview.controllingSlot": "يتم التحكم في",
+  "multiview.pauseAll": "إيقاف الكل مؤقتًا",
+  "multiview.applyFiltersAll": "تطبيق على الكل"
 }

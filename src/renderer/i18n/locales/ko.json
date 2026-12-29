@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "멀티뷰를 사용하려면 탭을 2개 이상 여세요.",
   "multiview.backgroundTitle": "배경 및 간격",
   "multiview.customColor": "사용자 색상",
-  "multiview.gapLabel": "간격"
+  "multiview.gapLabel": "간격",
+  "multiview.layoutSplitH7030": "왼쪽 70 / 30",
+  "multiview.layoutSplitH3070": "오른쪽 30 / 70",
+  "multiview.layoutSplitV7030": "위 70 / 30",
+  "multiview.layoutFocusBottom": "상단 메인 + 하단",
+  "multiview.hue": "색조",
+  "multiview.saturation": "채도",
+  "multiview.lightness": "명도",
+  "multiview.controllingSlot": "제어 중",
+  "multiview.pauseAll": "모두 일시정지",
+  "multiview.applyFiltersAll": "모두에 적용"
 }

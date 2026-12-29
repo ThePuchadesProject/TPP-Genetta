@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "Abre polo menos 2 lapelas para usar multipantalla.",
   "multiview.backgroundTitle": "Fondo e marxe",
   "multiview.customColor": "Cor libre",
-  "multiview.gapLabel": "Separación"
+  "multiview.gapLabel": "Separación",
+  "multiview.layoutSplitH7030": "70 / 30 esquerda",
+  "multiview.layoutSplitH3070": "30 / 70 dereita",
+  "multiview.layoutSplitV7030": "70 / 30 arriba",
+  "multiview.layoutFocusBottom": "Principal + fila",
+  "multiview.hue": "Ton",
+  "multiview.saturation": "Saturación",
+  "multiview.lightness": "Luminosidade",
+  "multiview.controllingSlot": "Controlando",
+  "multiview.pauseAll": "Pausar todas",
+  "multiview.applyFiltersAll": "Aplicar a todas"
 }

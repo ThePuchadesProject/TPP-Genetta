@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "Otwórz co najmniej 2 karty, aby włączyć podział ekranu.",
   "multiview.backgroundTitle": "Tło i odstęp",
   "multiview.customColor": "Własny kolor",
-  "multiview.gapLabel": "Odstęp"
+  "multiview.gapLabel": "Odstęp",
+  "multiview.layoutSplitH7030": "70 / 30 lewo",
+  "multiview.layoutSplitH3070": "30 / 70 prawo",
+  "multiview.layoutSplitV7030": "70 / 30 góra",
+  "multiview.layoutFocusBottom": "Góra + rząd",
+  "multiview.hue": "Odcień",
+  "multiview.saturation": "Nasycenie",
+  "multiview.lightness": "Jasność",
+  "multiview.controllingSlot": "Sterujesz",
+  "multiview.pauseAll": "Wstrzymaj wszystkie",
+  "multiview.applyFiltersAll": "Zastosuj do wszystkich"
 }

@@ -135,7 +135,7 @@ let multiViewLayout: MultiViewLayout = 'single';
 let multiViewPanelOpen = false;
 let multiViewSlotTabIds: string[] = [];
 let lastMultiViewRects: MultiViewSlotRect[] = [];
-let htmlFullscreenTabId: string | null = null;
+let windowFullscreenTransition = false;
 let pipMode = false;
 let normalBoundsBeforePip: Electron.Rectangle | null = null;
 let wasMaximizedBeforePip = false;
@@ -1086,16 +1086,21 @@ function syncMultiViewSlots(): void {
   multiViewSlotTabIds = valid;
 }
 
+function syncWindowFullScreenable(): void {
+  if (!mainWindow || mainWindow.isDestroyed() || windowFullscreenTransition) return;
+  const lockWindowFs = pipMode || (webVisible && multiViewLayout !== 'single');
+  mainWindow.setFullScreenable(!lockWindowFs);
+}
+
 function updateWebViewBounds(): void {
   if (!mainWindow) return;
   syncMultiViewSlots();
+  syncWindowFullScreenable();
   const [width, height] = mainWindow.getContentSize();
   const isFs = mainWindow.isFullScreen();
-  const hasHtmlFs = Boolean(htmlFullscreenTabId && tabs.has(htmlFullscreenTabId));
-  const topOffset =
-    isFs || hasHtmlFs ? 0 : pipMode ? PIP_BAR_HEIGHT : webBarVisible ? WEB_BAR_HEIGHT : 0;
+  const topOffset = isFs ? 0 : pipMode ? PIP_BAR_HEIGHT : webBarVisible ? WEB_BAR_HEIGHT : 0;
   const rightOffset =
-    !pipMode && !hasHtmlFs && (mediaPanelOpen || multiViewPanelOpen) ? MEDIA_PANEL_WIDTH : 0;
+    !pipMode && (mediaPanelOpen || multiViewPanelOpen) ? MEDIA_PANEL_WIDTH : 0;
   const availW = Math.max(0, width - rightOffset);
   const availH = Math.max(0, height - topOffset);
 
@@ -1109,12 +1114,11 @@ function updateWebViewBounds(): void {
     return;
   }
 
-  if (pipMode || multiViewLayout === 'single' || hasHtmlFs) {
+  if (pipMode || multiViewLayout === 'single') {
     lastMultiViewRects = [];
-    const targetId = hasHtmlFs ? htmlFullscreenTabId : activeTabId;
     for (const [id, tab] of tabs.entries()) {
       if (!getLiveWebContents(tab)) continue;
-      if (id === targetId) {
+      if (id === activeTabId) {
         tab.view.setBounds({ x: 0, y: topOffset, width: availW, height: availH });
       } else {
         tab.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
@@ -1178,9 +1182,6 @@ function destroyTab(tabId: string): void {
   }
   tabs.delete(tabId);
   tabCursorPos.delete(tabId);
-  if (htmlFullscreenTabId === tabId) {
-    htmlFullscreenTabId = null;
-  }
   tabOrder = tabOrder.filter((id) => id !== tabId);
   multiViewSlotTabIds = multiViewSlotTabIds.filter((id) => id !== tabId);
   if (activeTabId === tabId) {
@@ -1213,8 +1214,8 @@ function destroyAllTabs(): void {
   multiViewPanelOpen = false;
   multiViewSlotTabIds = [];
   lastMultiViewRects = [];
-  htmlFullscreenTabId = null;
   stopPowerSaveBlocker();
+  syncWindowFullScreenable();
 }
 
 function applyPipWindow(): void {
@@ -1309,7 +1310,6 @@ function returnToHome(): void {
   }
   mediaPanelOpen = false;
   multiViewPanelOpen = false;
-  htmlFullscreenTabId = null;
   webVisible = false;
   webBarVisible = true;
   updateWebViewBounds();
@@ -1319,19 +1319,25 @@ function returnToHome(): void {
 
 function setFullscreenMode(next: boolean): void {
   if (!mainWindow) return;
+  windowFullscreenTransition = true;
   if (next && pipMode) {
     lastPipBounds = mainWindow.getBounds();
     returnToPipAfterFullscreen = true;
     pipMode = false;
     mainWindow.setAlwaysOnTop(false);
     mainWindow.setVisibleOnAllWorkspaces(false);
-    mainWindow.setFullScreenable(true);
     mainWindow.setTitle('TPP Genetta · Fullscreen');
   }
+  mainWindow.setFullScreenable(true);
   mainWindow.setFullScreen(next);
   webBarVisible = !next;
   updateWebViewBounds();
   emitWebState();
+  const timer = setTimeout(() => {
+    windowFullscreenTransition = false;
+    syncWindowFullScreenable();
+  }, 150);
+  timer.unref();
 }
 
 const PURE_MODIFIER_KEYS = new Set([
@@ -1839,16 +1845,18 @@ function createTabForProfile(
     }
   });
   wc.on('enter-html-full-screen', () => {
-    htmlFullscreenTabId = tab.id;
-    webBarVisible = pipMode ? true : false;
+    if (pipMode || multiViewLayout !== 'single') {
+      return;
+    }
+    webBarVisible = false;
     updateWebViewBounds();
     emitWebState();
   });
   wc.on('leave-html-full-screen', () => {
-    if (htmlFullscreenTabId === tab.id) {
-      htmlFullscreenTabId = null;
+    if (pipMode || multiViewLayout !== 'single') {
+      return;
     }
-    webBarVisible = pipMode ? true : !mainWindow?.isFullScreen();
+    webBarVisible = !mainWindow?.isFullScreen();
     updateWebViewBounds();
     emitWebState();
   });
@@ -2653,6 +2661,18 @@ function registerIpcHandlers(): void {
     return true;
   });
 
+  ipcMain.handle('multiview:pause-all', (event) => {
+    assertTrustedIpcSender(event);
+    for (const tab of tabs.values()) {
+      const wc = getLiveWebContents(tab);
+      if (!wc) continue;
+      void controlMedia(wc, 'pause');
+    }
+    updatePowerSaveBlocker();
+    emitWebState();
+    return true;
+  });
+
   ipcMain.handle('multiview:set-style', (event, patch: unknown) => {
     assertTrustedIpcSender(event);
     if (!patch || typeof patch !== 'object') return false;
@@ -2683,23 +2703,55 @@ function registerIpcHandlers(): void {
       return getActiveFilter();
     }
     const patch = (rawFilter && typeof rawFilter === 'object' ? rawFilter : {}) as Partial<ImageFilterProfile>;
+    const applyToSameDomainTabs = (filterVal: ImageFilterProfile) => {
+      for (const tab of tabs.values()) {
+        const tabWc = getLiveWebContents(tab);
+        if (!tabWc) continue;
+        if (extractDomain(tabWc.getURL()) === domain) {
+          enqueueFilterUpdate(tabWc, filterVal);
+        }
+      }
+    };
     if (incognitoActive) {
-      const clamped: ImageFilterProfile = {
-        brightness: Math.max(0.5, Math.min(1.5, Number(patch.brightness ?? 1))),
-        contrast: Math.max(0.5, Math.min(1.5, Number(patch.contrast ?? 1))),
-        saturate: Math.max(0, Math.min(2, Number(patch.saturate ?? 1))),
-        sharpness: Math.max(0, Math.min(1, Number(patch.sharpness ?? 0))),
-      };
+      const clamped = clampImageFilter(patch);
       incognitoFilters.set(domain, clamped);
-      enqueueFilterUpdate(wc, clamped);
+      applyToSameDomainTabs(clamped);
       emitWebState();
       return clamped;
     }
     if (!activeProfileId) return getActiveFilter();
     const saved = store.setServiceFilter(activeProfileId, domain, patch);
-    enqueueFilterUpdate(wc, saved);
+    applyToSameDomainTabs(saved);
     emitWebState();
     return saved;
+  });
+
+  ipcMain.handle('media:apply-filter-all', (event, rawFilter: unknown) => {
+    assertTrustedIpcSender(event);
+    const patch = (rawFilter && typeof rawFilter === 'object' ? rawFilter : {}) as Partial<ImageFilterProfile>;
+    const clamped = clampImageFilter(patch);
+    const targets: ManagedTab[] =
+      multiViewLayout !== 'single' && lastMultiViewRects.length > 0
+        ? lastMultiViewRects
+            .map((r) => (r.tabId ? tabs.get(r.tabId) : undefined))
+            .filter((t): t is ManagedTab => Boolean(t))
+        : Array.from(tabs.values());
+
+    for (const tab of targets) {
+      const tabWc = getLiveWebContents(tab);
+      if (!tabWc) continue;
+      const dom = extractDomain(tabWc.getURL());
+      if (dom) {
+        if (incognitoActive) {
+          incognitoFilters.set(dom, clamped);
+        } else if (activeProfileId) {
+          store.setServiceFilter(activeProfileId, dom, clamped);
+        }
+      }
+      enqueueFilterUpdate(tabWc, clamped);
+    }
+    emitWebState();
+    return clamped;
   });
 
   ipcMain.handle('media:control', async (event, action: unknown, value?: unknown) => {

@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "Abra pelo menos 2 abas para usar a multitela.",
   "multiview.backgroundTitle": "Fundo e margem",
   "multiview.customColor": "Cor livre",
-  "multiview.gapLabel": "Espaçamento"
+  "multiview.gapLabel": "Espaçamento",
+  "multiview.layoutSplitH7030": "70 / 30 esquerda",
+  "multiview.layoutSplitH3070": "30 / 70 direita",
+  "multiview.layoutSplitV7030": "70 / 30 topo",
+  "multiview.layoutFocusBottom": "Topo + linha",
+  "multiview.hue": "Matiz",
+  "multiview.saturation": "Saturação",
+  "multiview.lightness": "Luminosidade",
+  "multiview.controllingSlot": "Controlando",
+  "multiview.pauseAll": "Pausar todas",
+  "multiview.applyFiltersAll": "Aplicar a todas"
 }

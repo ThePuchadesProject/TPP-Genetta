@@ -12,6 +12,10 @@ interface MediaPanelProps {
   t: (key: string, params?: Record<string, string | number>) => string;
   onControl: (action: MediaControlAction, value?: number) => Promise<void>;
   onFilterChange: (filter: ImageFilterProfile) => void;
+  onApplyFilterAll: (filter: ImageFilterProfile) => void;
+  onSwitchTab: (tabId: string) => void;
+  onPauseAll: () => void;
+  onSoloAudio: () => void;
   onSetSleepTimer: (minutes: number | null) => void;
   onEnterPip: () => void;
   onClose: () => void;
@@ -32,6 +36,10 @@ export function MediaPanel({
   t,
   onControl,
   onFilterChange,
+  onApplyFilterAll,
+  onSwitchTab,
+  onPauseAll,
+  onSoloAudio,
   onSetSleepTimer,
   onEnterPip,
   onClose,
@@ -78,6 +86,9 @@ export function MediaPanel({
   };
 
   const mediaDisabled = !stats?.hasMedia;
+  const isMultiView = webState.multiView.layout !== 'single';
+  const assignedSlots = webState.multiView.slots.filter((s) => Boolean(s.tabId));
+  const activeTab = webState.tabs.find((x) => x.id === webState.activeTabId);
 
   return (
     <aside
@@ -105,6 +116,35 @@ export function MediaPanel({
           </button>
         </div>
       </div>
+
+      {isMultiView && assignedSlots.length > 0 && (
+        <section className="media-section">
+          <div className="slider-label">
+            <span className="section-title">{t('multiview.controllingSlot')}</span>
+            <span className="field-hint" style={{ maxWidth: '150px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {activeTab?.title ?? ''}
+            </span>
+          </div>
+          <div className="panel-slot-pills">
+            {assignedSlots.map((slot, idx) => {
+              const id = slot.tabId as string;
+              const tab = webState.tabs.find((x) => x.id === id);
+              const isSelected = id === webState.activeTabId;
+              return (
+                <button
+                  key={slot.slotIndex}
+                  type="button"
+                  className={isSelected ? 'option-active' : ''}
+                  title={tab?.title}
+                  onClick={() => onSwitchTab(id)}
+                >
+                  {idx + 1}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Controls */}
       <section className="media-section">
@@ -139,6 +179,17 @@ export function MediaPanel({
             +10s
           </button>
         </div>
+
+        {isMultiView && (
+          <div className="row-inline">
+            <button type="button" style={{ flex: 1 }} onClick={onPauseAll}>
+              {t('multiview.pauseAll')}
+            </button>
+            <button type="button" style={{ flex: 1 }} onClick={onSoloAudio}>
+              {t('multiview.soloAudioShort')}
+            </button>
+          </div>
+        )}
 
         <div className="slider-field">
           <div className="slider-label">
@@ -194,9 +245,20 @@ export function MediaPanel({
       <section className="media-section">
         <div className="slider-label">
           <span className="section-title">{t('media.filters')}</span>
-          <button type="button" className="tab-item-main" onClick={resetFilters}>
-            {t('media.reset')}
-          </button>
+          <div className="row-inline">
+            {isMultiView && (
+              <button
+                type="button"
+                className="tab-item-main"
+                onClick={() => onApplyFilterAll(filter)}
+              >
+                {t('multiview.applyFiltersAll')}
+              </button>
+            )}
+            <button type="button" className="tab-item-main" onClick={resetFilters}>
+              {t('media.reset')}
+            </button>
+          </div>
         </div>
         {webState.activeDomain && (
           <span className="field-hint">{webState.activeDomain}</span>

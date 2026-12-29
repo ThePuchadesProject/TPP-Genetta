@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "Ireki gutxienez 2 fitxa pantaila anitza erabiltzeko.",
   "multiview.backgroundTitle": "Atzeko planoa eta tartea",
   "multiview.customColor": "Kolore pertsonalizatua",
-  "multiview.gapLabel": "Tartea"
+  "multiview.gapLabel": "Tartea",
+  "multiview.layoutSplitH7030": "70 / 30 ezkerra",
+  "multiview.layoutSplitH3070": "30 / 70 eskuina",
+  "multiview.layoutSplitV7030": "70 / 30 goian",
+  "multiview.layoutFocusBottom": "Nagusia + errenkada",
+  "multiview.hue": "Tonua",
+  "multiview.saturation": "Saturazioa",
+  "multiview.lightness": "Argitasuna",
+  "multiview.controllingSlot": "Kontrolatzen",
+  "multiview.pauseAll": "Pausatu denak",
+  "multiview.applyFiltersAll": "Aplikatu denei"
 }

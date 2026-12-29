@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "Open minstens 2 tabbladen voor multischerm.",
   "multiview.backgroundTitle": "Achtergrond & ruimte",
   "multiview.customColor": "Eigen kleur",
-  "multiview.gapLabel": "Tussenruimte"
+  "multiview.gapLabel": "Tussenruimte",
+  "multiview.layoutSplitH7030": "70 / 30 links",
+  "multiview.layoutSplitH3070": "30 / 70 rechts",
+  "multiview.layoutSplitV7030": "70 / 30 boven",
+  "multiview.layoutFocusBottom": "Boven + rij",
+  "multiview.hue": "Tint",
+  "multiview.saturation": "Verzadiging",
+  "multiview.lightness": "Helderheid",
+  "multiview.controllingSlot": "Bedient",
+  "multiview.pauseAll": "Alles pauzeren",
+  "multiview.applyFiltersAll": "Op alles toepassen"
 }

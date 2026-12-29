@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { MultiViewLayout, WebStatePayload } from '../../shared/types.js';
 
 interface MultiViewPanelProps {
@@ -18,8 +19,14 @@ const PRESET_COLORS = [
   '#000000',
   '#10131A',
   '#1C2230',
+  '#2B2F3A',
   '#0B1628',
+  '#0E1F1A',
+  '#240E17',
   '#1A1412',
+  '#1B1429',
+  '#3F4552',
+  '#D8D4CC',
   '#ECEAEF',
 ];
 
@@ -29,10 +36,70 @@ const LAYOUT_OPTIONS: ReadonlyArray<{ id: MultiViewLayout; labelKey: string }> =
   { id: 'single', labelKey: 'multiview.layoutSingle' },
   { id: 'split-h', labelKey: 'multiview.layoutSplitH' },
   { id: 'split-h-16x9', labelKey: 'multiview.layoutSplitH169' },
+  { id: 'split-h-70-30', labelKey: 'multiview.layoutSplitH7030' },
+  { id: 'split-h-30-70', labelKey: 'multiview.layoutSplitH3070' },
   { id: 'split-v', labelKey: 'multiview.layoutSplitV' },
+  { id: 'split-v-70-30', labelKey: 'multiview.layoutSplitV7030' },
   { id: 'focus-side', labelKey: 'multiview.layoutFocusSide' },
+  { id: 'focus-bottom', labelKey: 'multiview.layoutFocusBottom' },
   { id: 'quad', labelKey: 'multiview.layoutQuad' },
 ];
+
+function hexToHsl(hex: string): { h: number; s: number; l: number } {
+  const clean = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.slice(1) : '000000';
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (d !== 0) {
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r:
+        h = (g - b) / d + (g < b ? 6 : 0);
+        break;
+      case g:
+        h = (b - r) / d + 2;
+        break;
+      default:
+        h = (r - g) / d + 4;
+        break;
+    }
+    h *= 60;
+  }
+  return {
+    h: Math.round(h),
+    s: Math.round(s * 100),
+    l: Math.round(l * 100),
+  };
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const hh = ((h % 360) + 360) % 360;
+  const ss = Math.max(0, Math.min(100, s)) / 100;
+  const ll = Math.max(0, Math.min(100, l)) / 100;
+  const c = (1 - Math.abs(2 * ll - 1)) * ss;
+  const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
+  const m = ll - c / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (hh < 60) [r, g, b] = [c, x, 0];
+  else if (hh < 120) [r, g, b] = [x, c, 0];
+  else if (hh < 180) [r, g, b] = [0, c, x];
+  else if (hh < 240) [r, g, b] = [0, x, c];
+  else if (hh < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  const toHex = (v: number) =>
+    Math.round((v + m) * 255)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+}
 
 function LayoutIcon({ layout }: { layout: MultiViewLayout }) {
   const stroke = 'currentColor';
@@ -58,6 +125,20 @@ function LayoutIcon({ layout }: { layout: MultiViewLayout }) {
           <rect x="19" y="6.5" width="14" height="9" rx="1" fill="currentColor" fillOpacity="0.22" />
         </svg>
       );
+    case 'split-h-70-30':
+      return (
+        <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
+          <rect x="2" y="2" width="22" height="18" rx="1.5" fill="currentColor" fillOpacity="0.22" />
+          <rect x="26" y="2" width="8" height="18" rx="1.5" fill="currentColor" fillOpacity="0.12" />
+        </svg>
+      );
+    case 'split-h-30-70':
+      return (
+        <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
+          <rect x="2" y="2" width="8" height="18" rx="1.5" fill="currentColor" fillOpacity="0.12" />
+          <rect x="12" y="2" width="22" height="18" rx="1.5" fill="currentColor" fillOpacity="0.22" />
+        </svg>
+      );
     case 'split-v':
       return (
         <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
@@ -65,12 +146,27 @@ function LayoutIcon({ layout }: { layout: MultiViewLayout }) {
           <rect x="2" y="12" width="32" height="8" rx="1.5" fill="currentColor" fillOpacity="0.16" />
         </svg>
       );
+    case 'split-v-70-30':
+      return (
+        <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="12" rx="1.5" fill="currentColor" fillOpacity="0.22" />
+          <rect x="2" y="16" width="32" height="4" rx="1" fill="currentColor" fillOpacity="0.12" />
+        </svg>
+      );
     case 'focus-side':
       return (
         <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
-          <rect x="2" y="2" width="21" height="18" rx="1.5" fill="currentColor" fillOpacity="0.2" />
+          <rect x="2" y="2" width="21" height="18" rx="1.5" fill="currentColor" fillOpacity="0.22" />
           <rect x="25" y="2" width="9" height="8" rx="1.5" fill="currentColor" fillOpacity="0.14" />
           <rect x="25" y="12" width="9" height="8" rx="1.5" fill="currentColor" fillOpacity="0.14" />
+        </svg>
+      );
+    case 'focus-bottom':
+      return (
+        <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="11" rx="1.5" fill="currentColor" fillOpacity="0.22" />
+          <rect x="2" y="15" width="15" height="5" rx="1" fill="currentColor" fillOpacity="0.14" />
+          <rect x="19" y="15" width="15" height="5" rx="1" fill="currentColor" fillOpacity="0.14" />
         </svg>
       );
     case 'quad':
@@ -100,6 +196,23 @@ export function MultiViewPanel({
 }: MultiViewPanelProps) {
   const { multiView, tabs, activeTabId, maxTabs } = webState;
   const needMoreTabs = tabs.length < 2;
+  const [customColorOpen, setCustomColorOpen] = useState(false);
+  const [hsl, setHsl] = useState(() => hexToHsl(multiView.backgroundColor));
+
+  useEffect(() => {
+    const currentFromHsl = hslToHex(hsl.h, hsl.s, hsl.l);
+    if (currentFromHsl !== multiView.backgroundColor.toUpperCase()) {
+      setHsl(hexToHsl(multiView.backgroundColor));
+    }
+    // Sync only when external color prop changes (e.g. clicking a preset swatch).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [multiView.backgroundColor]);
+
+  const updateHsl = (key: 'h' | 's' | 'l', val: number) => {
+    const next = { ...hsl, [key]: val };
+    setHsl(next);
+    onStyleChange({ backgroundColor: hslToHex(next.h, next.s, next.l) });
+  };
 
   return (
     <aside
@@ -257,20 +370,82 @@ export function MultiViewPanel({
           })}
         </div>
 
-        <label className="multiview-color-row">
-          <span className="field-hint">{t('multiview.customColor')}</span>
-          <div className="row-inline">
-            <input
-              type="color"
-              className="multiview-color-input"
-              value={multiView.backgroundColor}
-              onChange={(e) =>
-                onStyleChange({ backgroundColor: e.target.value.toUpperCase() })
-              }
+        <button
+          type="button"
+          className={`multiview-color-toggle ${customColorOpen ? 'option-active' : ''}`}
+          onClick={() => setCustomColorOpen((v) => !v)}
+        >
+          <span className="row-inline">
+            <span
+              className="color-preview-dot"
+              style={{ backgroundColor: multiView.backgroundColor }}
             />
-            <code className="field-hint">{multiView.backgroundColor.toUpperCase()}</code>
+            <span>{t('multiview.customColor')}</span>
+          </span>
+          <code className="field-hint">{multiView.backgroundColor.toUpperCase()}</code>
+        </button>
+
+        {customColorOpen && (
+          <div className="multiview-hsl-box">
+            <div className="slider-field">
+              <div className="slider-label">
+                <span className="field-hint">{t('multiview.hue')}</span>
+                <span className="field-hint">{hsl.h}°</span>
+              </div>
+              <input
+                type="range"
+                className="hsl-slider"
+                min={0}
+                max={360}
+                step={1}
+                value={hsl.h}
+                style={{
+                  background:
+                    'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)',
+                }}
+                onChange={(e) => updateHsl('h', Number(e.target.value))}
+              />
+            </div>
+
+            <div className="slider-field">
+              <div className="slider-label">
+                <span className="field-hint">{t('multiview.saturation')}</span>
+                <span className="field-hint">{hsl.s}%</span>
+              </div>
+              <input
+                type="range"
+                className="hsl-slider"
+                min={0}
+                max={100}
+                step={1}
+                value={hsl.s}
+                style={{
+                  background: `linear-gradient(to right, hsl(${hsl.h}, 0%, ${hsl.l}%), hsl(${hsl.h}, 100%, ${hsl.l}%))`,
+                }}
+                onChange={(e) => updateHsl('s', Number(e.target.value))}
+              />
+            </div>
+
+            <div className="slider-field">
+              <div className="slider-label">
+                <span className="field-hint">{t('multiview.lightness')}</span>
+                <span className="field-hint">{hsl.l}%</span>
+              </div>
+              <input
+                type="range"
+                className="hsl-slider"
+                min={0}
+                max={100}
+                step={1}
+                value={hsl.l}
+                style={{
+                  background: `linear-gradient(to right, #000, hsl(${hsl.h}, ${hsl.s}%, 50%), #fff)`,
+                }}
+                onChange={(e) => updateHsl('l', Number(e.target.value))}
+              />
+            </div>
           </div>
-        </label>
+        )}
 
         <div className="slider-field">
           <span className="field-hint">{t('multiview.gapLabel')}</span>

@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "Open at least 2 tabs to use split-screen layouts.",
   "multiview.backgroundTitle": "Background & spacing",
   "multiview.customColor": "Custom color",
-  "multiview.gapLabel": "Spacing"
+  "multiview.gapLabel": "Spacing",
+  "multiview.layoutSplitH7030": "70 / 30 left",
+  "multiview.layoutSplitH3070": "30 / 70 right",
+  "multiview.layoutSplitV7030": "70 / 30 top",
+  "multiview.layoutFocusBottom": "Top + row",
+  "multiview.hue": "Hue",
+  "multiview.saturation": "Saturation",
+  "multiview.lightness": "Lightness",
+  "multiview.controllingSlot": "Controlling",
+  "multiview.pauseAll": "Pause all",
+  "multiview.applyFiltersAll": "Apply to all"
 }

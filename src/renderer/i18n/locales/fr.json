@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "Ouvrez au moins 2 onglets pour utiliser le multi-vues.",
   "multiview.backgroundTitle": "Arrière-plan et marge",
   "multiview.customColor": "Couleur libre",
-  "multiview.gapLabel": "Espacement"
+  "multiview.gapLabel": "Espacement",
+  "multiview.layoutSplitH7030": "70 / 30 gauche",
+  "multiview.layoutSplitH3070": "30 / 70 droite",
+  "multiview.layoutSplitV7030": "70 / 30 haut",
+  "multiview.layoutFocusBottom": "Haut + rangée",
+  "multiview.hue": "Teinte",
+  "multiview.saturation": "Saturation",
+  "multiview.lightness": "Luminosité",
+  "multiview.controllingSlot": "Contrôle",
+  "multiview.pauseAll": "Tout mettre en pause",
+  "multiview.applyFiltersAll": "Appliquer à tous"
 }

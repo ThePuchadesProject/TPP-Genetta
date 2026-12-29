@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "Obre almenys 2 pestanyes per utilitzar multipantalla.",
   "multiview.backgroundTitle": "Fons i marge",
   "multiview.customColor": "Color lliure",
-  "multiview.gapLabel": "Separació"
+  "multiview.gapLabel": "Separació",
+  "multiview.layoutSplitH7030": "70 / 30 esquerra",
+  "multiview.layoutSplitH3070": "30 / 70 dreta",
+  "multiview.layoutSplitV7030": "70 / 30 dalt",
+  "multiview.layoutFocusBottom": "Principal + fila",
+  "multiview.hue": "To",
+  "multiview.saturation": "Saturació",
+  "multiview.lightness": "Lluminositat",
+  "multiview.controllingSlot": "Controlant",
+  "multiview.pauseAll": "Pausa totes",
+  "multiview.applyFiltersAll": "Aplica a totes"
 }

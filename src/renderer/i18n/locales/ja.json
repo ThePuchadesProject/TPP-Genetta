@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "マルチビューを使うには2つ以上のタブを開いてください。",
   "multiview.backgroundTitle": "背景と余白",
   "multiview.customColor": "カスタムカラー",
-  "multiview.gapLabel": "間隔"
+  "multiview.gapLabel": "間隔",
+  "multiview.layoutSplitH7030": "左 70 / 右 30",
+  "multiview.layoutSplitH3070": "左 30 / 右 70",
+  "multiview.layoutSplitV7030": "上 70 / 下 30",
+  "multiview.layoutFocusBottom": "上メイン + 下段",
+  "multiview.hue": "色相",
+  "multiview.saturation": "彩度",
+  "multiview.lightness": "明度",
+  "multiview.controllingSlot": "操作対象",
+  "multiview.pauseAll": "すべて一時停止",
+  "multiview.applyFiltersAll": "すべてに適用"
 }

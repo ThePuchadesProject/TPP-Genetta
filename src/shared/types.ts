@@ -344,8 +344,12 @@ export type MultiViewLayout =
   | 'single'
   | 'split-h'
   | 'split-h-16x9'
+  | 'split-h-70-30'
+  | 'split-h-30-70'
   | 'split-v'
+  | 'split-v-70-30'
   | 'focus-side'
+  | 'focus-bottom'
   | 'quad';
 
 export interface MultiViewSlotRect {

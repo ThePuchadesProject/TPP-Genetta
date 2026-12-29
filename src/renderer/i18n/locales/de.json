@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "Öffne mindestens 2 Tabs für die Multi-Ansicht.",
   "multiview.backgroundTitle": "Hintergrund & Abstand",
   "multiview.customColor": "Eigene Farbe",
-  "multiview.gapLabel": "Abstand"
+  "multiview.gapLabel": "Abstand",
+  "multiview.layoutSplitH7030": "70 / 30 links",
+  "multiview.layoutSplitH3070": "30 / 70 rechts",
+  "multiview.layoutSplitV7030": "70 / 30 oben",
+  "multiview.layoutFocusBottom": "Oben + Reihe",
+  "multiview.hue": "Farbton",
+  "multiview.saturation": "Sättigung",
+  "multiview.lightness": "Helligkeit",
+  "multiview.controllingSlot": "Steuerung",
+  "multiview.pauseAll": "Alle pausieren",
+  "multiview.applyFiltersAll": "Auf alle anwenden"
 }

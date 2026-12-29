@@ -570,7 +570,7 @@ export function App() {
       <>
         {!webState.isPip && webState.multiView.layout !== 'single' && (
           <div
-            className="multiview-backdrop"
+            className={`multiview-backdrop ${webState.barVisible && !webState.isFullscreen ? 'below-bar' : ''}`}
             style={{ backgroundColor: webState.multiView.backgroundColor }}
           >
             {webState.multiView.slots.map((slot) => {
@@ -683,6 +683,18 @@ export function App() {
             }}
             onFilterChange={(filter) => {
               void window.genetta.setMediaFilter(filter);
+            }}
+            onApplyFilterAll={(filter) => {
+              void window.genetta.applyFilterToAllVisible(filter);
+            }}
+            onSwitchTab={(tabId) => {
+              void window.genetta.switchTab(tabId);
+            }}
+            onPauseAll={() => {
+              void window.genetta.pauseAllTabs();
+            }}
+            onSoloAudio={() => {
+              void window.genetta.soloMultiViewAudio();
             }}
             onSetSleepTimer={(mins) => {
               void window.genetta.setSleepTimer(mins);

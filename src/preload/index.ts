@@ -70,10 +70,13 @@ contextBridge.exposeInMainWorld('genetta', {
   soloMultiViewAudio: (targetTabId?: string) =>
     ipcRenderer.invoke('multiview:solo-audio', targetTabId),
   unmuteAllTabs: () => ipcRenderer.invoke('multiview:unmute-all'),
+  pauseAllTabs: () => ipcRenderer.invoke('multiview:pause-all'),
   setMultiViewStyle: (patch: { backgroundColor?: string; gap?: number }) =>
     ipcRenderer.invoke('multiview:set-style', patch),
   setMediaFilter: (filter: Partial<ImageFilterProfile>) =>
     ipcRenderer.invoke('media:set-filter', filter),
+  applyFilterToAllVisible: (filter: Partial<ImageFilterProfile>) =>
+    ipcRenderer.invoke('media:apply-filter-all', filter),
   controlMedia: (action: MediaControlAction, value?: number) =>
     ipcRenderer.invoke('media:control', action, value),
   getMediaStats: () => ipcRenderer.invoke('media:get-stats'),

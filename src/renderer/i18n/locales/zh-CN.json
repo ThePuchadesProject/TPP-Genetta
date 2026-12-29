@@ -368,5 +368,15 @@
   "multiview.needMoreTabs": "请至少打开 2 个标签页以使用多分屏。",
   "multiview.backgroundTitle": "背景与间距",
   "multiview.customColor": "自定义颜色",
-  "multiview.gapLabel": "间距"
+  "multiview.gapLabel": "间距",
+  "multiview.layoutSplitH7030": "左大 70 / 30",
+  "multiview.layoutSplitH3070": "右大 30 / 70",
+  "multiview.layoutSplitV7030": "上大 70 / 30",
+  "multiview.layoutFocusBottom": "上主屏 + 底栏",
+  "multiview.hue": "色相",
+  "multiview.saturation": "饱和度",
+  "multiview.lightness": "亮度",
+  "multiview.controllingSlot": "当前控制",
+  "multiview.pauseAll": "全部暂停",
+  "multiview.applyFiltersAll": "应用到全部"
 }

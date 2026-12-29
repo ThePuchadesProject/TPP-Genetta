@@ -4,6 +4,18 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-30
+
+### Fixed
+- **Top `WebBar` staying visible in Multi-View:** elevated `.web-bar`/`.pip-bar` (`z-index: 25`) and anchored `.multiview-backdrop` at `top: 40px` below the bar so PiP, Multi-View, Panel, and tabs never disappear behind the backdrop.
+- **Slot-confined HTML5 video fullscreen in Multi-View:** locks `setFullScreenable(false)` while in Multi-View and skips `WebContentsView` expansion on `enter-html-full-screen`, so clicking fullscreen inside a video player fills strictly its own slot without hiding `WebBar` or covering other streams (`F11` / `Fullscreen` still expands the entire grid).
+
+### Added
+- **4 asymmetric Multi-View layouts (10 total):** `70/30` (left focus), `30/70` (right focus), `70/30 stacked` (top focus), and `Top + row` (68% top main with 1–3 side-by-side underneath).
+- **In-app gamepad-friendly background colour picker:** 12 curated cinema swatches (6×2 grid) + collapsible custom HSL sliders (**Hue**, **Saturation**, **Lightness**) with live gradient tracks replacing the OS colour dialog.
+- **Multi-View-aware `MediaPanel` & filters:** numbered slot switcher (`1–4`), **Pause all** / **Solo** shortcuts, automatic filter sync across all open tabs sharing the same domain, and **Apply to all** (`media:apply-filter-all`).
+- **18-locale parity:** added 10 new `multiview.*` keys (`380` keys each).
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

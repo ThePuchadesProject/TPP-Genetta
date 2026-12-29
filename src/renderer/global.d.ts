@@ -103,8 +103,12 @@ export interface GenettaApi {
   swapMultiViewSlots: (a: number, b: number) => Promise<boolean>;
   soloMultiViewAudio: (targetTabId?: string) => Promise<boolean>;
   unmuteAllTabs: () => Promise<boolean>;
+  pauseAllTabs: () => Promise<boolean>;
   setMultiViewStyle: (patch: { backgroundColor?: string; gap?: number }) => Promise<boolean>;
   setMediaFilter: (filter: Partial<ImageFilterProfile>) => Promise<ImageFilterProfile>;
+  applyFilterToAllVisible: (
+    filter: Partial<ImageFilterProfile>,
+  ) => Promise<ImageFilterProfile>;
   controlMedia: (action: MediaControlAction, value?: number) => Promise<boolean>;
   getMediaStats: () => Promise<VideoStatsPayload>;
   setSleepTimer: (minutes: number | null) => Promise<number | null>;

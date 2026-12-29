@@ -4,8 +4,12 @@ export const VALID_MULTIVIEW_LAYOUTS = new Set<MultiViewLayout>([
   'single',
   'split-h',
   'split-h-16x9',
+  'split-h-70-30',
+  'split-h-30-70',
   'split-v',
+  'split-v-70-30',
   'focus-side',
+  'focus-bottom',
   'quad',
 ]);
 
@@ -18,9 +22,13 @@ export function getSlotCountForLayout(
       return 1;
     case 'split-h':
     case 'split-h-16x9':
+    case 'split-h-70-30':
+    case 'split-h-30-70':
     case 'split-v':
+    case 'split-v-70-30':
       return 2;
     case 'focus-side':
+    case 'focus-bottom':
       return Math.max(2, Math.min(4, openTabCount));
     case 'quad':
       return 4;
@@ -109,6 +117,32 @@ export function computeMultiViewRects(
     ];
   }
 
+  if (layout === 'split-h-70-30' || layout === 'split-h-30-70') {
+    const ratio = layout === 'split-h-70-30' ? 0.7 : 0.3;
+    const availW = clampDim(w0 - gap * 3);
+    const leftW = clampDim(availW * ratio);
+    const rightW = clampDim(availW - leftW);
+    const cellH = clampDim(h0 - gap * 2);
+    return [
+      {
+        slotIndex: 0,
+        tabId: slotTabIds[0] ?? null,
+        x: x0 + gap,
+        y: y0 + gap,
+        width: leftW,
+        height: cellH,
+      },
+      {
+        slotIndex: 1,
+        tabId: slotTabIds[1] ?? null,
+        x: x0 + gap * 2 + leftW,
+        y: y0 + gap,
+        width: rightW,
+        height: cellH,
+      },
+    ];
+  }
+
   if (layout === 'split-v') {
     const cellW = clampDim(w0 - gap * 2);
     const cellH = clampDim((h0 - gap * 3) / 2);
@@ -131,6 +165,67 @@ export function computeMultiViewRects(
         height: botH,
       },
     ];
+  }
+
+  if (layout === 'split-v-70-30') {
+    const cellW = clampDim(w0 - gap * 2);
+    const availH = clampDim(h0 - gap * 3);
+    const topH = clampDim(availH * 0.7);
+    const botH = clampDim(availH - topH);
+    return [
+      {
+        slotIndex: 0,
+        tabId: slotTabIds[0] ?? null,
+        x: x0 + gap,
+        y: y0 + gap,
+        width: cellW,
+        height: topH,
+      },
+      {
+        slotIndex: 1,
+        tabId: slotTabIds[1] ?? null,
+        x: x0 + gap,
+        y: y0 + gap * 2 + topH,
+        width: cellW,
+        height: botH,
+      },
+    ];
+  }
+
+  if (layout === 'focus-bottom') {
+    const totalSlots = Math.max(2, Math.min(4, slotTabIds.length || 2));
+    const sideCount = totalSlots - 1;
+    const mainW = clampDim(w0 - gap * 2);
+    const availH = clampDim(h0 - gap * 3);
+    const mainH = clampDim(availH * 0.68);
+    const botH = clampDim(availH - mainH);
+    const rects: MultiViewSlotRect[] = [
+      {
+        slotIndex: 0,
+        tabId: slotTabIds[0] ?? null,
+        x: x0 + gap,
+        y: y0 + gap,
+        width: mainW,
+        height: mainH,
+      },
+    ];
+
+    const sideTotalW = clampDim(w0 - gap * (sideCount + 1));
+    const baseSideW = Math.floor(sideTotalW / sideCount);
+    let curX = x0 + gap;
+    for (let i = 0; i < sideCount; i++) {
+      const w = i === sideCount - 1 ? clampDim(sideTotalW - baseSideW * i) : baseSideW;
+      rects.push({
+        slotIndex: i + 1,
+        tabId: slotTabIds[i + 1] ?? null,
+        x: curX,
+        y: y0 + gap * 2 + mainH,
+        width: w,
+        height: botH,
+      });
+      curX += w + gap;
+    }
+    return rects;
   }
 
   if (layout === 'focus-side') {

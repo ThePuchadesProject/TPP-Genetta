@@ -909,6 +909,8 @@ button.catalog-item.selected:hover:not(:disabled) {
 
 /* Web top bar (40px flat, edge-to-edge page below) */
 .web-bar {
+  position: relative;
+  z-index: 25;
   width: 100%;
   height: 40px;
   background: var(--bg);
@@ -928,6 +930,8 @@ button.catalog-item.selected:hover:not(:disabled) {
 }
 
 .pip-bar {
+  position: relative;
+  z-index: 25;
   width: 100%;
   height: 40px;
   background: var(--bg);
@@ -2092,6 +2096,11 @@ video.livetv-video::cue {
   position: fixed;
   inset: 0;
   z-index: 0;
+  pointer-events: auto;
+}
+
+.multiview-backdrop.below-bar {
+  top: 40px;
 }
 
 .multiview-slot-frame {
@@ -2150,16 +2159,15 @@ video.livetv-video::cue {
 }
 
 .multiview-swatches {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
 }
 
 .multiview-swatch {
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 0;
   min-height: 28px;
   padding: 0;
   border-radius: 999px;
@@ -2171,21 +2179,67 @@ video.livetv-video::cue {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
-.multiview-color-row {
+.multiview-color-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
 }
 
-.multiview-color-input {
-  width: 34px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--hairline);
-  border-radius: 6px;
-  background: transparent;
+.color-preview-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  flex-shrink: 0;
+}
+
+.multiview-hsl-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 10px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.hsl-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  outline: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.hsl-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #10131a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
   cursor: pointer;
+}
+
+.panel-slot-pills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-1);
+}
+
+.panel-slot-pills button {
+  min-height: 32px;
+  font-weight: 700;
+  background: var(--surface);
 }
 
 .tour-header {
