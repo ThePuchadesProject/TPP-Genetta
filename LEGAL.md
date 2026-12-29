@@ -118,7 +118,7 @@ Al empaquetar cualquier versión distribuible se incluirá un inventario con los
 - **Transparencia obligatoria:** documentar en «Acerca de» y en la documentación pública que la aplicación realiza conexiones directas de red hacia:
   1. Los sitios web y plataformas que el usuario decida abrir.
   2. Los servidores de Google para descargar o actualizar el CDM Widevine (si está activado).
-  3. Los servidores de GitHub si el usuario habilita la comprobación de actualizaciones.
+  3. Los servidores de GitHub para comprobar y descargar lanzamientos publicados (activado por defecto, desactivable en Ajustes).
 
   Cada tercero aplica su propia política de privacidad.
 

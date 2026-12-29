@@ -5,7 +5,6 @@ export type GamepadWebButton =
   | 'click'
   | 'back'
   | 'play-pause'
-  | 'keyboard'
   | 'prev-tab'
   | 'next-tab'
   | 'home'
@@ -29,7 +28,6 @@ interface ControllerProfile {
     confirm: number;
     back: number;
     playPause: number;
-    keyboard: number;
     prevTab: number;
     nextTab: number;
     fullscreen: number;
@@ -59,7 +57,6 @@ const XBOX_PROFILE: ControllerProfile = {
     confirm: 0,
     back: 1,
     playPause: 2,
-    keyboard: 3,
     prevTab: 4,
     nextTab: 5,
     fullscreen: 6,
@@ -80,7 +77,6 @@ const PLAYSTATION_PROFILE: ControllerProfile = {
   buttons: {
     confirm: 0, // Cross
     back: 1, // Circle
-    keyboard: 2, // Triangle (hid-playstation BTN_NORTH)
     playPause: 3, // Square (hid-playstation BTN_WEST)
     prevTab: 4, // L1
     nextTab: 5, // R1
@@ -103,7 +99,6 @@ const NINTENDO_PROFILE: ControllerProfile = {
     back: 0, // B
     confirm: 1, // A
     playPause: 2, // Y
-    keyboard: 3, // X
     prevTab: 4, // L
     nextTab: 5, // R
     fullscreen: 8, // Minus
@@ -306,8 +301,6 @@ export class LinuxGamepad {
         this.callbacks.onWebButton('back');
       } else if (button === b.playPause) {
         this.callbacks.onWebButton('play-pause');
-      } else if (button === b.keyboard) {
-        this.callbacks.onWebButton('keyboard');
       } else if (button === b.prevTab) {
         this.callbacks.onWebButton('prev-tab');
       } else if (button === b.nextTab) {
@@ -324,8 +317,6 @@ export class LinuxGamepad {
       this.callbacks.onUiAction('confirm');
     } else if (button === b.back) {
       this.callbacks.onUiAction('back');
-    } else if (button === b.keyboard) {
-      this.callbacks.onUiAction('keyboard');
     } else if (button === b.prevTab) {
       this.callbacks.onUiAction('prev-tab');
     } else if (button === b.nextTab) {

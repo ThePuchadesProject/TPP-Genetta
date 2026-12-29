@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LOCALE_OPTIONS } from '../../shared/catalog.js';
 import type {
   AppSettings,
@@ -7,6 +7,7 @@ import type {
   ProfileSummary,
   TextSize,
   ThemeMode,
+  UpdateStatePayload,
   VideoDecodeMode,
 } from '../../shared/types.js';
 import logotpp from '../../../assets/brand/logotpp.png';
@@ -14,11 +15,14 @@ import logotpp from '../../../assets/brand/logotpp.png';
 interface SettingsModalProps {
   appState: AppStatePayload;
   activeProfile: ProfileSummary | null;
+  updateState: UpdateStatePayload | null;
   t: (key: string, params?: Record<string, string | number>) => string;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onUpdateProfileLocale: (profileId: string, locale: LocaleCode) => Promise<void>;
   onClearProfileData: (profileId: string) => Promise<void>;
   onAddToSteam: () => Promise<void>;
+  onCheckUpdates: () => Promise<void>;
+  onInstallUpdate: () => Promise<void>;
   onDeleteProfile: (profileId: string) => Promise<void>;
   onClose: () => void;
 }
@@ -26,11 +30,14 @@ interface SettingsModalProps {
 export function SettingsModal({
   appState,
   activeProfile,
+  updateState,
   t,
   onUpdateSettings,
   onUpdateProfileLocale,
   onClearProfileData,
   onAddToSteam,
+  onCheckUpdates,
+  onInstallUpdate,
   onDeleteProfile,
   onClose,
 }: SettingsModalProps) {
@@ -39,8 +46,43 @@ export function SettingsModal({
   const [addingToSteam, setAddingToSteam] = useState(false);
   const [confirmingClearData, setConfirmingClearData] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const { settings, versions, widevineStatus } = appState;
+  const cooldownSeconds = updateState
+    ? Math.max(0, Math.ceil((updateState.cooldownUntil - nowMs) / 1000))
+    : 0;
+
+  useEffect(() => {
+    if (!updateState || updateState.cooldownUntil <= Date.now()) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (current >= updateState.cooldownUntil) {
+        window.clearInterval(timer);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [updateState]);
+
+  const updateStatusText = (() => {
+    if (!updateState || updateState.status === 'idle') return '';
+    if (updateState.status === 'checking') return t('updates.checking');
+    if (updateState.status === 'up-to-date') return t('updates.upToDate');
+    if (updateState.status === 'available') {
+      return updateState.isSecurityUpdate
+        ? t('updates.securityAvailable', { version: updateState.latestVersion ?? '' })
+        : t('updates.available', { version: updateState.latestVersion ?? '' });
+    }
+    if (updateState.status === 'downloading') {
+      return t('updates.downloading', { percent: updateState.progressPercent ?? 0 });
+    }
+    if (updateState.status === 'verifying') return t('updates.verifying');
+    if (updateState.status === 'installing') return t('updates.installing');
+    if (updateState.error === 'appimage-required') return t('updates.needAppImage');
+    if (updateState.error === 'checksum-mismatch') return t('updates.checksumError');
+    return t('updates.error');
+  })();
 
   const handleDecodeChange = async (mode: VideoDecodeMode) => {
     await onUpdateSettings({ videoDecodeMode: mode });
@@ -189,6 +231,60 @@ export function SettingsModal({
                   <option value="hardware">{t('settings.decodeHardware')}</option>
                   <option value="software">{t('settings.decodeSoftware')}</option>
                 </select>
+              </div>
+            </section>
+
+            <section className="setting-section">
+              <div className="setting-row">
+                <div className="setting-row-label">
+                  <span>{t('updates.title')} (v{versions.app})</span>
+                  {updateStatusText && (
+                    <span className="field-hint">{updateStatusText}</span>
+                  )}
+                </div>
+                <div className="row-inline">
+                  {updateState?.status === 'available' && (
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => {
+                        void onInstallUpdate();
+                      }}
+                    >
+                      {t('updates.updateNow')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={
+                      cooldownSeconds > 0 ||
+                      updateState?.status === 'checking' ||
+                      updateState?.status === 'downloading' ||
+                      updateState?.status === 'verifying' ||
+                      updateState?.status === 'installing'
+                    }
+                    onClick={() => {
+                      setNowMs(Date.now());
+                      void onCheckUpdates();
+                    }}
+                  >
+                    {cooldownSeconds > 0
+                      ? t('updates.checkCooldown', { seconds: cooldownSeconds })
+                      : t('updates.checkNow')}
+                  </button>
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <label htmlFor="set-auto-updates">{t('updates.autoCheck')}</label>
+                <input
+                  id="set-auto-updates"
+                  type="checkbox"
+                  checked={settings.autoCheckUpdates}
+                  onChange={(e) => {
+                    void onUpdateSettings({ autoCheckUpdates: e.target.checked });
+                  }}
+                />
               </div>
             </section>
 

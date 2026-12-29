@@ -42,6 +42,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
   animationsEnabled: true,
   videoDecodeMode: 'hardware',
+  autoCheckUpdates: true,
 };
 
 const VALID_LOCALES = new Set<LocaleCode>([
@@ -142,6 +143,10 @@ export class GenettaStore {
           parsed.settings && VALID_DECODE.has(parsed.settings.videoDecodeMode)
             ? parsed.settings.videoDecodeMode
             : DEFAULT_SETTINGS.videoDecodeMode,
+        autoCheckUpdates:
+          typeof parsed.settings?.autoCheckUpdates === 'boolean'
+            ? parsed.settings.autoCheckUpdates
+            : DEFAULT_SETTINGS.autoCheckUpdates,
       };
       return { version: 1, settings, profiles };
     } catch {
@@ -182,6 +187,9 @@ export class GenettaStore {
     }
     if (patch.videoDecodeMode && VALID_DECODE.has(patch.videoDecodeMode)) {
       this.data.settings.videoDecodeMode = patch.videoDecodeMode;
+    }
+    if (typeof patch.autoCheckUpdates === 'boolean') {
+      this.data.settings.autoCheckUpdates = patch.autoCheckUpdates;
     }
     this.save();
     return this.getSettings();

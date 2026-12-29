@@ -6,6 +6,7 @@ import type {
   LocaleCode,
   ServiceShortcut,
   TextSize,
+  UpdateStatePayload,
   WebStatePayload,
 } from '../shared/types.js';
 import { createTranslator } from './i18n';
@@ -32,15 +33,15 @@ export function App() {
   const [webState, setWebState] = useState<WebStatePayload>(EMPTY_WEB_STATE);
   const [creatingProfile, setCreatingProfile] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [updateState, setUpdateState] = useState<UpdateStatePayload | null>(null);
+  const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const localeRef = useRef<LocaleCode>('en');
   const settingsOpenRef = useRef(false);
   const webVisibleRef = useRef(false);
-  const isSteamOSRef = useRef(false);
 
   settingsOpenRef.current = settingsOpen;
   webVisibleRef.current = webState.visible;
-  isSteamOSRef.current = Boolean(appState?.isSteamOS);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -59,8 +60,15 @@ export function App() {
       }
     });
 
+    window.genetta.getUpdateState().then((uState) => {
+      if (mounted && uState) setUpdateState(uState);
+    });
+
     const offApp = window.genetta.onAppStateChanged((next) => {
       setAppState(next);
+    });
+    const offUpdate = window.genetta.onUpdateStateChanged((next) => {
+      setUpdateState(next);
     });
     const offWeb = window.genetta.onWebStateChanged((next) => {
       setWebState(next);
@@ -81,7 +89,7 @@ export function App() {
         return;
       }
       if (action === 'confirm') {
-        activateFocused(isSteamOSRef.current);
+        activateFocused();
         return;
       }
       if (action === 'back') {
@@ -100,10 +108,6 @@ export function App() {
       }
       if (action === 'menu') {
         setSettingsOpen((prev) => !prev);
-        return;
-      }
-      if (action === 'keyboard') {
-        void window.genetta.openSteamKeyboard();
       }
     });
 
@@ -134,6 +138,7 @@ export function App() {
     return () => {
       mounted = false;
       offApp();
+      offUpdate();
       offWeb();
       offKids();
       offGamepad();
@@ -299,12 +304,31 @@ export function App() {
     }
   };
 
+  const handleCheckUpdates = async () => {
+    const res = await window.genetta.checkForUpdates();
+    if (res) setUpdateState(res);
+  };
+
+  const handleInstallUpdate = async () => {
+    const res = await window.genetta.installUpdate();
+    if (res) setUpdateState(res);
+  };
+
+  const showUpdateBanner =
+    !webState.visible &&
+    updateState &&
+    (updateState.status === 'available' ||
+      updateState.status === 'downloading' ||
+      updateState.status === 'verifying' ||
+      updateState.status === 'installing') &&
+    (updateState.status !== 'available' ||
+      updateState.latestVersion !== dismissedUpdateVersion);
+
   if (webState.visible) {
     return (
       <>
         <WebBar
           webState={webState}
-          isSteamOS={appState.isSteamOS}
           t={t}
           onHome={() => {
             void window.genetta.closeWeb();
@@ -320,9 +344,6 @@ export function App() {
           }}
           onToggleFullscreen={() => {
             void handleToggleFullscreen();
-          }}
-          onOpenKeyboard={() => {
-            void window.genetta.openSteamKeyboard();
           }}
         />
         {toast && <div className="toast">{toast}</div>}
@@ -393,16 +414,68 @@ export function App() {
         <SettingsModal
           appState={appState}
           activeProfile={activeProfile}
+          updateState={updateState}
           t={t}
           onUpdateSettings={handleUpdateSettings}
           onUpdateProfileLocale={handleUpdateProfileLocale}
           onClearProfileData={handleClearProfileData}
           onAddToSteam={handleAddToSteam}
+          onCheckUpdates={handleCheckUpdates}
+          onInstallUpdate={handleInstallUpdate}
           onDeleteProfile={async (id) => {
             await handleDeleteProfile(id);
           }}
           onClose={() => setSettingsOpen(false)}
         />
+      )}
+
+      {showUpdateBanner && updateState && (
+        <div
+          className={`update-banner ${updateState.isSecurityUpdate ? 'security' : ''}`}
+          role="status"
+        >
+          <div className="update-banner-text">
+            <strong>
+              {updateState.isSecurityUpdate
+                ? t('updates.securityAvailable', { version: updateState.latestVersion ?? '' })
+                : t('updates.available', { version: updateState.latestVersion ?? '' })}
+            </strong>
+            {updateState.status === 'downloading' && (
+              <span className="field-hint">
+                {t('updates.downloading', { percent: updateState.progressPercent ?? 0 })}
+              </span>
+            )}
+            {updateState.status === 'verifying' && (
+              <span className="field-hint">{t('updates.verifying')}</span>
+            )}
+            {updateState.status === 'installing' && (
+              <span className="field-hint">{t('updates.installing')}</span>
+            )}
+          </div>
+          <div className="row-inline">
+            {updateState.status === 'available' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDismissedUpdateVersion(updateState.latestVersion ?? null)
+                  }
+                >
+                  {t('updates.later')}
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    void handleInstallUpdate();
+                  }}
+                >
+                  {t('updates.updateNow')}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       )}
 
       {toast && <div className="toast">{toast}</div>}

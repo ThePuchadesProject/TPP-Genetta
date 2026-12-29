@@ -7,7 +7,6 @@ import {
   nativeImage,
   nativeTheme,
   session,
-  shell,
 } from 'electron';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -27,6 +26,7 @@ import { extractDomain, isHostAllowedForKids, validateServiceUrl } from './secur
 import { GenettaStore, readVideoDecodeModeSync } from './store.js';
 import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
 import { addToSteam, isAddedToSteam, isSteamOS } from './steam.js';
+import { GenettaUpdater } from './updater.js';
 
 const WEB_BAR_HEIGHT = 40;
 const MAX_TABS = 4;
@@ -63,6 +63,7 @@ let webBarVisible = true;
 let honestUserAgent = '';
 let widevineStatus: WidevineStatusInfo = { state: 'unknown' };
 let gamepad: LinuxGamepad | null = null;
+let updater: GenettaUpdater | null = null;
 const tabCursorPos = new Map<string, { x: number; y: number }>();
 let lastCursorOverlayAt = 0;
 
@@ -105,10 +106,6 @@ function applyAppTheme(theme: ThemeMode): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.setBackgroundColor(theme === 'light' ? '#F2F0F4' : '#10131A');
   }
-}
-
-function openSteamKeyboard(): void {
-  shell.openExternal('steam://open/keyboard').catch(() => {});
 }
 
 function getActiveTabBounds(): { width: number; height: number } {
@@ -191,10 +188,6 @@ function handleGamepadWebButton(btn: GamepadWebButton): void {
     wc.sendInputEvent({ type: 'keyDown', keyCode: 'Space' });
     wc.sendInputEvent({ type: 'char', keyCode: ' ' });
     wc.sendInputEvent({ type: 'keyUp', keyCode: 'Space' });
-    return;
-  }
-  if (btn === 'keyboard') {
-    openSteamKeyboard();
     return;
   }
   if (btn === 'prev-tab') {
@@ -963,16 +956,32 @@ function registerIpcHandlers(): void {
     return next;
   });
 
-  ipcMain.handle('system:open-steam-keyboard', (event) => {
-    assertTrustedIpcSender(event);
-    openSteamKeyboard();
-  });
-
   ipcMain.handle('system:add-to-steam', async (event) => {
     assertTrustedIpcSender(event);
     const res = await addToSteam(app.getAppPath());
     emitAppState();
     return res;
+  });
+
+  ipcMain.handle('updater:get-state', (event) => {
+    assertTrustedIpcSender(event);
+    return updater?.getState() ?? null;
+  });
+
+  ipcMain.handle('updater:check', async (event) => {
+    assertTrustedIpcSender(event);
+    if (!updater) return null;
+    return updater.checkForUpdates(true);
+  });
+
+  ipcMain.handle('updater:install', async (event) => {
+    assertTrustedIpcSender(event);
+    if (!updater) return null;
+    return updater.installUpdate(() => {
+      gamepad?.stop();
+      gamepad = null;
+      destroyAllTabs();
+    });
   });
 }
 
@@ -1083,8 +1092,21 @@ app.whenReady().then(async () => {
     return;
   }
 
+  updater = new GenettaUpdater((updateState) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updater:state-changed', updateState);
+    }
+  });
+
   await createMainWindow();
   startGamepad();
+
+  if (store.getSettings().autoCheckUpdates) {
+    const timer = setTimeout(() => {
+      void updater?.checkForUpdates(false);
+    }, 2000);
+    timer.unref();
+  }
 });
 
 app.on('will-quit', () => {

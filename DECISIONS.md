@@ -110,3 +110,8 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** Construir `TPP-Genetta-x86_64.AppImage` (`zstd`, `113 MB`) + `SHA256SUMS.txt` con `scripts/build-appimage.sh` usando `appimagetool` oficial sobre el runtime de castLabs ECS `v45.5.0+wvcus`, incluyendo iconos `hicolor` `16–512` y las 5 carátulas Steam en `assets/steam/`. Implementar `src/main/steam.ts` para instalar `.desktop`/iconos locales, lanzar `/usr/bin/steamos-add-to-steam` y copiar las 5 carátulas a `userdata/<id>/config/grid/`.
 - **Motivo:** Verificado en el host SteamOS real (`isSteamOS: true`, Widevine `4.10.3112.0`, 0 librerías faltantes) y habilita el reemplazo atómico de AppImage para el actualizador de **1.2D**.
 - **Estado:** Aprobada (2026-12-29).
+
+### Actualizador por GitHub Releases (no bloqueante) y retirada de `steam://open/keyboard`
+- **Decisión:** Quitar `steam://open/keyboard` y el botón `⌨` de `WebBar` para evitar comportamientos inconsistentes entre SteamOS y otros Linux/handhelds (en SteamOS/Bazzite se usa `Steam + X` nativo). Implementar `src/main/updater.ts` consultando únicamente `releases/latest` de GitHub (nunca commits), con aviso no bloqueante al iniciar, aviso destacado para actualizaciones de seguridad, cooldown de `60 s` en Ajustes, verificación obligatoria de `SHA-256` contra `SHA256SUMS.txt`, reemplazo atómico del AppImage y reinicio automático.
+- **Motivo:** Mantener la app usable offline y libre de *kill switch*, facilitar parches de seguridad en cualquier distro Linux `x86_64` y garantizar integridad antes de sustituir el ejecutable.
+- **Estado:** Aprobada (2026-12-29).

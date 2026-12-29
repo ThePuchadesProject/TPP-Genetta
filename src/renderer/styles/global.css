@@ -976,3 +976,32 @@ button.catalog-item.selected:hover:not(:disabled) {
   box-shadow: var(--shadow-overlay);
   z-index: 60;
 }
+
+.update-banner {
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  max-width: min(520px, calc(100% - 48px));
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-overlay);
+  border-left: 4px solid var(--accent);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  box-shadow: var(--shadow-overlay);
+  z-index: 55;
+}
+
+.update-banner.security {
+  border-left-color: var(--danger-text);
+}
+
+.update-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.92rem;
+}

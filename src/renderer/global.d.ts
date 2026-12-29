@@ -7,6 +7,7 @@ import type {
   LocaleCode,
   ProfileSummary,
   ServiceShortcut,
+  UpdateStatePayload,
   WebStatePayload,
 } from '../shared/types.js';
 
@@ -49,13 +50,16 @@ export interface GenettaApi {
   ) => Promise<{ ok: boolean; isHttps?: boolean; error?: string }>;
   setWebBarVisible: (visible: boolean) => Promise<boolean>;
   toggleFullscreen: () => Promise<boolean>;
-  openSteamKeyboard: () => Promise<void>;
   addToSteam: () => Promise<{
     ok: boolean;
     error?: string;
     appId?: number;
     alreadyAdded?: boolean;
   }>;
+  getUpdateState: () => Promise<UpdateStatePayload | null>;
+  checkForUpdates: () => Promise<UpdateStatePayload | null>;
+  installUpdate: () => Promise<UpdateStatePayload | null>;
+  onUpdateStateChanged: (cb: (state: UpdateStatePayload) => void) => () => void;
   onGamepadAction: (cb: (action: GamepadUiAction) => void) => () => void;
   onWebStateChanged: (cb: (state: WebStatePayload) => void) => () => void;
   onBlockedKids: (cb: (payload: BlockedKidsPayload) => void) => () => void;

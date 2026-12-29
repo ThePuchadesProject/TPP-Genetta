@@ -1,6 +1,6 @@
 # Steam Input & Gamepad Controls / Controles con mando
 
-TPP Genetta reads standard Linux gamepads directly from `/dev/input/js0`–`js3` simultaneously (with zero native dependencies), so built-in Steam Deck controls and external USB/Bluetooth controllers work together.
+TPP Genetta reads standard Linux gamepads directly from `/dev/input/js0`–`js3` simultaneously (with zero native dependencies), so built-in handheld controls and external USB/Bluetooth controllers work together on SteamOS, Bazzite, and other Linux distributions.
 
 ## Supported Controllers
 
@@ -9,6 +9,10 @@ TPP Genetta reads standard Linux gamepads directly from `/dev/input/js0`–`js3`
   - **Xbox / Steam Input** (default `xpad` layout)
   - **PlayStation** (DualShock 4 / DualSense `hid-playstation` layout)
   - **Nintendo Switch Pro** (`hid-nintendo` layout)
+
+## On-screen Keyboard
+
+Use your system's native on-screen keyboard (`Steam + X` or touch on SteamOS/Bazzite Gaming Mode, or your desktop environment's keyboard on standard Linux desktops).
 
 ## Recommended Steam Input Template
 
@@ -22,9 +26,8 @@ When adding TPP Genetta as a non-Steam game, select:
 | Button (Xbox / PS / Switch) | Action |
 |---|---|
 | D-pad / Left Stick | Move focus across buttons, rows, and inputs |
-| `A` / `×` / `A` | Confirm / activate focused element (opens Steam keyboard on text fields) |
+| `A` / `×` / `A` | Confirm / activate focused element |
 | `B` / `○` / `B` | Close modal / cancel / go back |
-| `Y` / `△` / `X` | Open Steam on-screen keyboard (`steam://open/keyboard`) |
 | `Menu` / `Options` / `+` | Toggle Settings |
 
 ### Inside a Website (`WebContentsView`)
@@ -36,7 +39,6 @@ When adding TPP Genetta as a non-Steam game, select:
 | `A` / `×` / `A` | Left click at virtual cursor position |
 | `B` / `○` / `B` | Exit fullscreen, or navigate back |
 | `X` / `□` / `Y` | Play / pause (`Space`) |
-| `Y` / `△` / `X` | Open Steam on-screen keyboard (`steam://open/keyboard`) |
 | `LB` / `RB` (`L1`/`R1`, `L`/`R`) | Previous / next open tab |
 | `View` / `Share` / `-` | Toggle fullscreen |
 | `Menu` / `Options` / `+` | Return to Home screen |

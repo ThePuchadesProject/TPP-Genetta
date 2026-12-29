@@ -7,6 +7,7 @@ import type {
   GamepadUiAction,
   LocaleCode,
   ServiceShortcut,
+  UpdateStatePayload,
   WebStatePayload,
 } from '../shared/types.js';
 
@@ -40,8 +41,15 @@ contextBridge.exposeInMainWorld('genetta', {
     ipcRenderer.invoke('web:nav', action, url),
   setWebBarVisible: (visible: boolean) => ipcRenderer.invoke('web:set-bar-visible', visible),
   toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen'),
-  openSteamKeyboard: () => ipcRenderer.invoke('system:open-steam-keyboard'),
   addToSteam: () => ipcRenderer.invoke('system:add-to-steam'),
+  getUpdateState: () => ipcRenderer.invoke('updater:get-state'),
+  checkForUpdates: () => ipcRenderer.invoke('updater:check'),
+  installUpdate: () => ipcRenderer.invoke('updater:install'),
+  onUpdateStateChanged: (cb: (state: UpdateStatePayload) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: UpdateStatePayload) => cb(state);
+    ipcRenderer.on('updater:state-changed', listener);
+    return () => ipcRenderer.removeListener('updater:state-changed', listener);
+  },
   onGamepadAction: (cb: (action: GamepadUiAction) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, action: GamepadUiAction) => cb(action);
     ipcRenderer.on('gamepad:action', listener);

@@ -43,8 +43,29 @@ export type GamepadUiAction =
   | 'back'
   | 'prev-tab'
   | 'next-tab'
-  | 'menu'
-  | 'keyboard';
+  | 'menu';
+
+export type UpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'up-to-date'
+  | 'available'
+  | 'downloading'
+  | 'verifying'
+  | 'installing'
+  | 'error';
+
+export interface UpdateStatePayload {
+  status: UpdateStatus;
+  currentVersion: string;
+  latestVersion?: string;
+  releaseNotes?: string;
+  isSecurityUpdate?: boolean;
+  progressPercent?: number;
+  error?: string;
+  cooldownUntil: number;
+  canAutoInstall: boolean;
+}
 
 export interface ServiceShortcut {
   id: string;
@@ -84,6 +105,7 @@ export interface AppSettings {
   theme: ThemeMode;
   animationsEnabled: boolean;
   videoDecodeMode: VideoDecodeMode;
+  autoCheckUpdates: boolean;
 }
 
 export interface WidevineStatusInfo {

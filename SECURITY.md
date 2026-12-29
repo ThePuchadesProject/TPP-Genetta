@@ -14,7 +14,7 @@
 
 - **Zero telemetry:** no analytics, crash reporters, remote configs, or tracking pixels.
 - **No TPP servers:** the app never sends anything to ThePuchadesProject.
-- **Direct connections only:** network traffic goes only to the websites you open and to Google to download or update the Widevine CDM runtime component.
+- **Direct connections only:** network traffic goes only to the websites you open, to Google to download or update the Widevine CDM runtime component, and to GitHub Releases to check for updates (enabled by default, disableable in Settings).
 - **Passwords are never read or stored by Genetta:** logins happen directly between the website and Chromium inside each profile's local partition.
 
 ### Security Architecture
@@ -61,7 +61,7 @@ https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories
 
 - **Cero telemetría:** sin analíticas, reportes automáticos de fallos, configuración remota ni rastreadores.
 - **Sin servidores de TPP:** la aplicación nunca envía datos a ThePuchadesProject.
-- **Solo conexiones directas:** el tráfico de red va únicamente a las webs que abres y a Google para descargar o actualizar Widevine CDM.
+- **Solo conexiones directas:** el tráfico de red va únicamente a las webs que abres, a Google para descargar o actualizar Widevine CDM y a GitHub Releases para comprobar actualizaciones (activado por defecto, desactivable en Ajustes).
 - **Genetta nunca lee ni guarda tus contraseñas:** el inicio de sesión ocurre directamente entre la web y Chromium dentro de la partición local de cada perfil.
 
 ### Arquitectura de seguridad

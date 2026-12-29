@@ -86,7 +86,7 @@ export function moveSpatialFocus(direction: NavDirection): boolean {
   return false;
 }
 
-export function activateFocused(isSteamOS: boolean): void {
+export function activateFocused(): void {
   const active = document.activeElement as HTMLElement | null;
   if (!active || active === document.body) {
     const items = getFocusableElements();
@@ -100,9 +100,6 @@ export function activateFocused(isSteamOS: boolean): void {
       return;
     }
     active.focus();
-    if (isSteamOS) {
-      void window.genetta.openSteamKeyboard();
-    }
     return;
   }
 
