@@ -1,0 +1,35 @@
+# Compatibilidad (COMPATIBILITY.md)
+
+Resultados reales de pruebas en **TPP Genetta**. No se da nada por supuesto: cada fila refleja una prueba ejecutada con evidencia.
+
+## Servicios de streaming y música
+
+| Servicio | Modo (escritorio/juego) | Pantalla (Deck/TV/monitor) | Reproduce | Resolución real | Método de medida | Fecha | Notas |
+|---|---|---|---|---|---|---|---|
+| Netflix | — | — | sin probar | — | — | — | — |
+| Prime Video | — | — | sin probar | — | — | — | — |
+| HBO Max | — | — | sin probar | — | — | — | — |
+| Disney+ | — | — | sin probar | — | — | — | — |
+| DAZN | — | — | sin probar | — | — | — | — |
+| Movistar Plus+ | — | — | sin probar | — | — | — | Usuario confirma que funciona en Chrome Linux |
+| Spotify | — | — | sin probar | — | — | — | — |
+| YouTube (web) | — | — | sin probar | — | — | — | Modo `/tv` descartado |
+
+## Decodificación por hardware (VA-API)
+
+Hardware medido el **2026-12-29** en Steam Deck OLED:
+- **GPU:** AMD Custom GPU 0932 (`vangogh`, PCI `1002:1435`)
+- **Kernel:** `7.2.15-valve-stable3.9-3-1-neptune-72-g113d0e79f3b2`
+- **Driver VA-API:** Mesa Gallium driver `26.2.8` (`radeonsi`, `vangogh`, VA-API `1.24.0`, vía `/dev/dri/renderD128`)
+
+| Perfil / Códec | Decodificación (VLD) | Codificación (ENC) | Prueba `ffmpeg` VA-API | En la app (Chromium) | Fecha | Notas |
+|---|---|---|---|---|---|---|
+| H.264 (Constrained Baseline / Main / High) | Sí | Sí | pendiente | pendiente | 2026-12-29 | Perfiles `VAProfileH264ConstrainedBaseline`, `Main`, `High` |
+| HEVC (Main / Main10) | Sí | Sí | pendiente | pendiente | 2026-12-29 | Perfiles `VAProfileHEVCMain`, `VAProfileHEVCMain10` |
+| VP9 (Profile 0 / Profile 2) | Sí | No | pendiente | pendiente | 2026-12-29 | Perfiles `VAProfileVP9Profile0`, `VAProfileVP9Profile2` |
+| AV1 (Profile 0) | Sí | No | Sí (clip 720p24, salida `vaapi`, 0 errores) | pendiente | 2026-12-29 | Perfil `VAProfileAV1Profile0` confirmado |
+| MPEG-2 (Simple / Main) | Sí | No | — | — | 2026-12-29 | Reportado por `libva` |
+| VC-1 (Simple / Main / Advanced) | Sí | No | — | — | 2026-12-29 | Reportado por `libva` |
+| JPEG (Baseline) | Sí | No | — | — | 2026-12-29 | Reportado por `libva` |
+
+> **Nota sobre la prueba AV1 con `ffmpeg`:** un clip sintetizado `testsrc` 1280×720 a 24 fps codificado con `libsvtav1` (`av1.mkv`) y `libaom-av1` (`av1b.mkv`) se decodificó mediante `-hwaccel vaapi -hwaccel_device /dev/dri/renderD128 -hwaccel_output_format vaapi` devolviendo superficies `vaapi` y código de salida 0 (sin errores de decodificación).
