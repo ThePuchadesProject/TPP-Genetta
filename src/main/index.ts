@@ -25,6 +25,7 @@ import {
   type MediaControlAction,
   type ProfileVpnInfo,
   type ServiceShortcut,
+  type TabMediaProgress,
   type ThemeMode,
   type WebStatePayload,
   type WebTabInfo,
@@ -49,6 +50,7 @@ import {
 import {
   controlMedia,
   enqueueFilterUpdate,
+  readLiveMediaProgress,
   readPlaybackProgress,
   readVideoStats,
   seekVideoIfNearStart,
@@ -77,6 +79,7 @@ interface ManagedTab {
   hasPlayedMedia: boolean;
   pendingResumePos?: number;
   lastSavedPosSec?: number;
+  mediaProgress?: TabMediaProgress | null;
 }
 
 const videoDecodeMode = readVideoDecodeModeSync(app.getPath('userData'));
@@ -116,6 +119,8 @@ let keyboardCaptureMode = false;
 let sleepTimerEndsAt: number | null = null;
 let sleepTimerHandle: NodeJS.Timeout | null = null;
 let progressTimerHandle: NodeJS.Timeout | null = null;
+let homeMediaTimerHandle: NodeJS.Timeout | null = null;
+let homeMediaPolling = false;
 let powerSaveBlockerId: number | null = null;
 let honestUserAgent = '';
 let widevineStatus: WidevineStatusInfo = { state: 'unknown' };
@@ -564,6 +569,71 @@ function stopProgressTimer(): void {
   }
 }
 
+function stopHomeMediaTimer(): void {
+  if (homeMediaTimerHandle) {
+    clearInterval(homeMediaTimerHandle);
+    homeMediaTimerHandle = null;
+  }
+}
+
+async function pollHomeMediaProgress(): Promise<void> {
+  if (
+    webVisible ||
+    homeMediaPolling ||
+    tabs.size === 0 ||
+    !mainWindow ||
+    mainWindow.isDestroyed()
+  ) {
+    return;
+  }
+  homeMediaPolling = true;
+  try {
+    let dirty = false;
+    for (const tab of tabs.values()) {
+      const wc = getLiveWebContents(tab);
+      if (!wc) continue;
+      if (!tab.hasPlayedMedia && !wc.isCurrentlyAudible()) continue;
+      const prog = await readLiveMediaProgress(wc);
+      if (prog && !prog.paused && !tab.hasPlayedMedia) {
+        tab.hasPlayedMedia = true;
+        dirty = true;
+      }
+      const prev = tab.mediaProgress ?? null;
+      const changed =
+        (prev === null) !== (prog === null) ||
+        (prev !== null &&
+          prog !== null &&
+          (Math.floor(prev.currentTime) !== Math.floor(prog.currentTime) ||
+            Math.floor(prev.duration) !== Math.floor(prog.duration) ||
+            prev.paused !== prog.paused ||
+            prev.isLive !== prog.isLive));
+      if (changed) {
+        tab.mediaProgress = prog;
+        dirty = true;
+      }
+    }
+    if (dirty && !webVisible) {
+      emitWebState();
+    }
+  } finally {
+    homeMediaPolling = false;
+  }
+}
+
+function syncHomeMediaTimer(): void {
+  if (!webVisible && tabs.size > 0 && mainWindow && !mainWindow.isDestroyed()) {
+    if (!homeMediaTimerHandle) {
+      homeMediaTimerHandle = setInterval(() => {
+        void pollHomeMediaProgress();
+      }, 1000);
+      homeMediaTimerHandle.unref();
+      void pollHomeMediaProgress();
+    }
+  } else {
+    stopHomeMediaTimer();
+  }
+}
+
 function getLiveWebContents(
   tab: ManagedTab | undefined,
 ): Electron.WebContents | null {
@@ -708,6 +778,7 @@ function getTabInfo(tab: ManagedTab): WebTabInfo {
       hasPlayedMedia: false,
       canGoBack: false,
       canGoForward: false,
+      mediaProgress: tab.mediaProgress ?? null,
     };
   }
   const url = wc.getURL();
@@ -724,6 +795,7 @@ function getTabInfo(tab: ManagedTab): WebTabInfo {
     hasPlayedMedia: tab.hasPlayedMedia,
     canGoBack: wc.navigationHistory.canGoBack(),
     canGoForward: wc.navigationHistory.canGoForward(),
+    mediaProgress: tab.mediaProgress ?? null,
   };
 }
 
@@ -965,6 +1037,7 @@ function updateWebViewBounds(): void {
       tab.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
     }
   }
+  syncHomeMediaTimer();
 }
 
 function destroyTab(tabId: string): void {
@@ -1003,6 +1076,7 @@ function destroyAllTabs(): void {
   if (pipMode || returnToPipAfterFullscreen) {
     setPipMode(false);
   }
+  stopHomeMediaTimer();
   stopProgressTimer();
   for (const id of [...tabOrder]) {
     destroyTab(id);
@@ -1939,7 +2013,10 @@ function registerIpcHandlers(): void {
     }
     if (action === 'toggle-play') {
       tab.hasPlayedMedia = true;
-      const desired: 'pause' | 'play' = wc.isCurrentlyAudible() ? 'pause' : 'play';
+      const isCurrentlyPlaying = tab.mediaProgress
+        ? !tab.mediaProgress.paused
+        : wc.isCurrentlyAudible();
+      const desired: 'pause' | 'play' = isCurrentlyPlaying ? 'pause' : 'play';
       let ok = await controlMedia(wc, 'toggle-play', undefined, desired);
       if (!ok) {
         ok = await triggerOwnMprisPlayPause();
@@ -1952,6 +2029,7 @@ function registerIpcHandlers(): void {
       emitWebState();
       const timer = setTimeout(() => {
         updatePowerSaveBlocker();
+        void pollHomeMediaProgress();
         emitWebState();
       }, 250);
       timer.unref();

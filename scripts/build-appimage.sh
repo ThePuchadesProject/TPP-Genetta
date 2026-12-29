@@ -107,6 +107,11 @@ cp "$ROOT/assets/icons/hicolor/256x256/apps/tpp-genetta.png" "$APPDIR/tpp-genett
 cat > "$APPDIR/AppRun" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+case "${GTK_IM_MODULE:-}" in
+  [Ss]team)
+    export GTK_IM_MODULE=simple
+    ;;
+esac
 HERE="$(dirname "$(readlink -f "$0")")"
 exec "$HERE/usr/lib/tpp-genetta/tpp-genetta" "$@"
 EOF
@@ -136,6 +141,11 @@ cp -a "$APPDIR/usr/lib/tpp-genetta/." "$PORTABLE_DIR/"
 cat > "$PORTABLE_DIR/tpp-genetta.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+case "${GTK_IM_MODULE:-}" in
+  [Ss]team)
+    export GTK_IM_MODULE=simple
+    ;;
+esac
 HERE="$(dirname "$(readlink -f "$0")")"
 exec "$HERE/tpp-genetta" "$@"
 EOF

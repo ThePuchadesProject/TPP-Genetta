@@ -2,6 +2,7 @@ import type { WebContents } from 'electron';
 import type {
   ImageFilterProfile,
   MediaControlAction,
+  TabMediaProgress,
   VideoDecodeMode,
   VideoStatsPayload,
 } from '../shared/types.js';
@@ -427,6 +428,74 @@ export async function readPlaybackProgress(
         paused: boolean;
       } | null;
       if (res && Number.isFinite(res.duration) && res.duration >= 120) {
+        return res;
+      }
+    } catch {
+      // Frame navigating or detached
+    }
+  }
+  return null;
+}
+
+/**
+ * Reads live playback progress from <video> or <audio> elements (including Shadow DOM).
+ * Supports finite VOD tracks/videos and live streams (duration === Infinity).
+ */
+export async function readLiveMediaProgress(
+  wc: WebContents,
+): Promise<TabMediaProgress | null> {
+  if (wc.isDestroyed()) return null;
+
+  const script = `(() => {
+    const items = [];
+    const collect = (root) => {
+      if (!root || typeof root.querySelectorAll !== 'function') return;
+      for (const el of root.querySelectorAll('video, audio')) items.push(el);
+      for (const node of root.querySelectorAll('*')) {
+        if (node.shadowRoot) collect(node.shadowRoot);
+      }
+    };
+    collect(document);
+    const candidates = items.filter((el) => {
+      if (el.readyState < 1) return false;
+      const d = el.duration;
+      return (Number.isFinite(d) && d > 0) || d === Infinity;
+    });
+    if (candidates.length === 0) return null;
+    const area = (el) =>
+      el.tagName === 'VIDEO' ? (el.videoWidth || 0) * (el.videoHeight || 0) : 0;
+    const el =
+      candidates.find((x) => !x.paused) ||
+      candidates.find((x) => x.currentTime > 0) ||
+      candidates.sort((a, b) => area(b) - area(a))[0];
+    const d = el.duration;
+    const isLive = !Number.isFinite(d);
+    return {
+      currentTime: Number(el.currentTime || 0),
+      duration: isLive ? 0 : Number(d),
+      paused: Boolean(el.paused),
+      isLive,
+    };
+  })();`;
+
+  const frames =
+    wc.mainFrame &&
+    Array.isArray(wc.mainFrame.framesInSubtree) &&
+    wc.mainFrame.framesInSubtree.length > 0
+      ? wc.mainFrame.framesInSubtree
+      : wc.mainFrame
+        ? [wc.mainFrame]
+        : [];
+
+  for (const frame of frames) {
+    if (wc.isDestroyed()) return null;
+    try {
+      const res = (await frame.executeJavaScript(script, true)) as TabMediaProgress | null;
+      if (
+        res &&
+        Number.isFinite(res.currentTime) &&
+        (res.isLive || (Number.isFinite(res.duration) && res.duration > 0))
+      ) {
         return res;
       }
     } catch {

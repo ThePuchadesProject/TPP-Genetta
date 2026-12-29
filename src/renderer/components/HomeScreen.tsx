@@ -60,6 +60,15 @@ function formatDuration(sec: number): string {
   return `${m}:${String(r).padStart(2, '0')}`;
 }
 
+function normalizeTabUrl(raw: string): string {
+  try {
+    const u = new URL(raw);
+    return `${u.origin}${u.pathname.replace(/\/+$/, '')}${u.search}`;
+  } catch {
+    return raw;
+  }
+}
+
 export function HomeScreen({
   profile,
   isIncognito,
@@ -147,6 +156,16 @@ export function HomeScreen({
     () => webState.tabs.filter((tab) => tab.isAudible || tab.isMuted || tab.hasPlayedMedia),
     [webState.tabs],
   );
+
+  const liveTabProgressByUrl = useMemo(() => {
+    const map = new Map<string, NonNullable<(typeof webState.tabs)[number]['mediaProgress']>>();
+    for (const tab of webState.tabs) {
+      if (tab.mediaProgress && tab.url) {
+        map.set(normalizeTabUrl(tab.url), tab.mediaProgress);
+      }
+    }
+    return map;
+  }, [webState.tabs]);
 
   const { videoShortcuts, audioShortcuts } = useMemo(() => {
     const video: Array<{ shortcut: ServiceShortcut; index: number }> = [];
@@ -484,37 +503,65 @@ export function HomeScreen({
 
       {activeAudioTabs.length > 0 && (
         <section className="audio-strip" aria-label={t('audio.nowPlaying')}>
-          {activeAudioTabs.map((tab) => (
-            <div key={tab.id} className="audio-strip-row">
-              <button
-                type="button"
-                className="audio-strip-title"
-                title={tab.url}
-                onClick={() => onSwitchTab(tab.id)}
-              >
-                <span className="tab-audio-dot" aria-hidden="true">
-                  {tab.isMuted ? '🔇' : tab.isAudible ? '♪' : '⏸'}
-                </span>
-                <span>{tab.title}</span>
-              </button>
-              <div className="row-inline">
-                <button
-                  type="button"
-                  className="web-nav-btn"
-                  onClick={() => onControlTabMedia(tab.id, 'toggle-play')}
-                >
-                  {tab.isAudible ? t('media.pause') : t('media.play')}
-                </button>
-                <button
-                  type="button"
-                  className="web-nav-btn"
-                  onClick={() => onControlTabMedia(tab.id, 'toggle-mute')}
-                >
-                  {tab.isMuted ? t('audio.unmute') : t('audio.mute')}
-                </button>
+          {activeAudioTabs.map((tab) => {
+            const prog = tab.mediaProgress ?? null;
+            const isPlaying = prog ? !prog.paused : tab.isAudible;
+            const pct =
+              prog && !prog.isLive && prog.duration > 0
+                ? Math.max(0, Math.min(100, (prog.currentTime / prog.duration) * 100))
+                : null;
+            const timeLabel = prog
+              ? prog.isLive
+                ? `● ${formatDuration(prog.currentTime)}`
+                : prog.duration > 0
+                  ? `${formatDuration(prog.currentTime)} / ${formatDuration(prog.duration)}`
+                  : null
+              : null;
+            return (
+              <div key={tab.id} className="audio-strip-row">
+                <div className="audio-strip-main">
+                  <div className="audio-strip-head">
+                    <button
+                      type="button"
+                      className="audio-strip-title"
+                      title={tab.url}
+                      onClick={() => onSwitchTab(tab.id)}
+                    >
+                      <span className="tab-audio-dot" aria-hidden="true">
+                        {tab.isMuted ? '🔇' : isPlaying ? '♪' : '⏸'}
+                      </span>
+                      <span>{tab.title}</span>
+                    </button>
+                    {timeLabel && <span className="audio-strip-time">{timeLabel}</span>}
+                  </div>
+                  {pct !== null && (
+                    <div className="audio-strip-progress" aria-hidden="true">
+                      <div
+                        className="audio-strip-progress-fill"
+                        style={{ width: `${pct.toFixed(2)}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className="row-inline">
+                  <button
+                    type="button"
+                    className="web-nav-btn"
+                    onClick={() => onControlTabMedia(tab.id, 'toggle-play')}
+                  >
+                    {isPlaying ? t('media.pause') : t('media.play')}
+                  </button>
+                  <button
+                    type="button"
+                    className="web-nav-btn"
+                    onClick={() => onControlTabMedia(tab.id, 'toggle-mute')}
+                  >
+                    {tab.isMuted ? t('audio.unmute') : t('audio.mute')}
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </section>
       )}
 
@@ -550,9 +597,18 @@ export function HomeScreen({
           <h2 className="section-title">{t('home.continueWatching')}</h2>
           <div className="continue-list">
             {profile.continueWatching.map((item) => {
+              const live = liveTabProgressByUrl.get(normalizeTabUrl(item.url));
+              const displayPos =
+                live && !live.isLive && live.duration > 0
+                  ? live.currentTime
+                  : item.positionSec;
+              const displayDur =
+                live && !live.isLive && live.duration > 0
+                  ? live.duration
+                  : item.durationSec;
               const pct = Math.max(
                 0,
-                Math.min(100, (item.positionSec / Math.max(1, item.durationSec)) * 100),
+                Math.min(100, (displayPos / Math.max(1, displayDur)) * 100),
               );
               return (
                 <div key={item.url} className="continue-row">
@@ -565,14 +621,14 @@ export function HomeScreen({
                     <div className="continue-text">
                       <span className="service-name">{item.title}</span>
                       <span className="continue-meta">
-                        {item.domain} · {formatDuration(item.positionSec)} /{' '}
-                        {formatDuration(item.durationSec)}
+                        {item.domain} · {formatDuration(displayPos)} /{' '}
+                        {formatDuration(displayDur)}
                       </span>
                     </div>
                     <div className="continue-progress" aria-hidden="true">
                       <div
                         className="continue-progress-fill"
-                        style={{ width: `${pct.toFixed(1)}%` }}
+                        style={{ width: `${pct.toFixed(2)}%` }}
                       />
                     </div>
                   </button>

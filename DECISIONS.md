@@ -160,3 +160,11 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** Añadir **Nederlands (`nl`)** como idioma n.º 18 (con `NPO Start`, `Videoland`, `KIJK`, `SkyShowtime`, `DAZN`, `Accept-Language: nl-NL,nl,en` y `README.nl.md`). Incorporar reordenado por **arrastrar y soltar** (`drag & drop`) en `HomeScreen` manteniendo `↑`/`↓`/`✕` para mando y teclado. Añadir un **tour guiado de 5 pasos** tras crear el primer perfil (`homeTourCompleted`, respetando usuarios existentes). Dejar el futuro reproductor **M3U vacío** (`hls.js`, sin listas precargadas) como bloque dedicado de `v0.2.0`.
 - **Motivo:** Mejorar el uso táctil/ratón, facilitar el primer contacto tras crear perfil y cubrir la comunidad neerlandesa de Steam Deck/Linux.
 - **Estado:** Aprobada (2026-12-29).
+
+### v0.1.7: progreso en vivo en Inicio, arreglo de teclado en Modo Juego y hoja de ruta Multipantalla
+- **Decisión:**
+  - En Inicio, leer el progreso en memoria de `<video>` y `<audio>` cada `1 s` mientras haya pestañas abiertas para actualizar en vivo la barra y el tiempo (`mm:ss / mm:ss` o indicador `● mm:ss` para directos) tanto en la tira de reproducción como en la tarjeta equivalente de **Seguir viendo** (sin escrituras extra a disco).
+  - En `scripts/build-appimage.sh` (`AppRun` y `tpp-genetta.sh`), mapear `GTK_IM_MODULE=Steam`/`steam` a `GTK_IM_MODULE=simple` para evitar letras duplicadas y la aparición automática del teclado virtual de Steam Deck al usar teclado físico en Modo Juego (Gamescope), sin afectar a `ibus`/`fcitx` en escritorio y manteniendo `STEAM + X`.
+  - Confirmar el orden de la hoja de ruta: **`v0.2.0`** reproductor **M3U/HLS** vacío (`hls.js`, sin listas precargadas) y **`v0.3.0`** modo **Multipantalla (2–4 pestañas)** con todos los layouts acordados (50/50, 2 centrados 16:9, arriba/abajo, foco+lateral, 2×2), color de fondo personalizable, «Solo audio de esta» e intercambio de huecos.
+- **Motivo:** Mejorar el feedback visual al controlar medios desde Inicio, corregir el conflicto `im-steam`/Chromium en Gamescope y dejar documentado el orden de versiones siguientes.
+- **Estado:** Aprobada (2026-12-29).

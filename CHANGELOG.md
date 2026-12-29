@@ -4,6 +4,14 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.7] - 2026-12-29
+
+### Added
+- **Live playback progress on Home:** while on Home with an active video or audio tab, TPP Genetta polls `<video>` / `<audio>` progress every second in memory (without extra disk writes) so the **Now Playing** strip and matching **Continue watching** cards update their progress bar and elapsed/total time live (plus a live stream indicator when `duration` is infinite).
+
+### Fixed
+- **SteamOS Gaming Mode keyboard duplication & auto-OSK popup:** automatically maps `GTK_IM_MODULE=Steam` / `steam` to `GTK_IM_MODULE=simple` in the AppImage (`AppRun`) and portable (`tpp-genetta.sh`) launchers to stop duplicated physical keystrokes and unsolicited Steam virtual keyboard popups in Gamescope. Desktop Linux input methods (`ibus`, `fcitx`, etc.) are left untouched and `STEAM + X` remains available in Game Mode.
+
 ## [0.1.6] - 2026-12-29
 
 ### Fixed

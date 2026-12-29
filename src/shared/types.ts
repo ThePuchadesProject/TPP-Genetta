@@ -316,6 +316,13 @@ export interface AppStatePayload {
   vpn: ProfileVpnInfo;
 }
 
+export interface TabMediaProgress {
+  currentTime: number;
+  duration: number;
+  paused: boolean;
+  isLive: boolean;
+}
+
 export interface WebTabInfo {
   id: string;
   shortcutId?: string;
@@ -328,6 +335,7 @@ export interface WebTabInfo {
   hasPlayedMedia: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
+  mediaProgress?: TabMediaProgress | null;
 }
 
 export interface WebStatePayload {
