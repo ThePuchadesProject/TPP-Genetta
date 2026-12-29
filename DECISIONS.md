@@ -100,3 +100,8 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** Sustituir las 3 escalas fijas (`deck`/`tv-1080`/`tv-4k`) por un tamaño base dinámico con CSS `clamp()` más un selector de **tamaño de letra** (`small`/`normal`/`large`/`xlarge`) disponible en el primer paso de la bienvenida (con vista previa en vivo) y en Ajustes. Mostrar iconos grandes adaptativos (`36–48 px`) capturando automáticamente el favicon oficial de cada web **al abrirla** (`page-favicon-updated`), recodificado a PNG `64×64` en el perfil local (sin redistribuir logotipos de terceros ni hacer peticiones en segundo plano).
 - **Motivo:** Adaptar la legibilidad automáticamente a cualquier dispositivo (Steam Deck, monitor, TV 4K) sin infringir normas de marca registrada ni romper la privacidad.
 - **Estado:** Aprobada (2026-12-29).
+
+### Control con mando sin dependencias nativas (`/dev/input/js0`)
+- **Decisión:** Leer eventos de mando Linux directamente desde `/dev/input/js0` en el proceso principal (`src/main/gamepad.ts`) con reconexión automática, combinando navegación espacial 2D en la UI (`src/renderer/input/spatialNav.ts`), cursor virtual con indicador `#E14C79` y scroll dentro de `WebContentsView`, e invocación del teclado en pantalla de Steam (`steam://open/keyboard`). Documentar la plantilla recomendada en `docs/steam-input.md`.
+- **Motivo:** Evitar módulos nativos frágiles (SDL/evdev) y conseguir que el mando funcione tanto en la interfaz como en las pestañas web aisladas (donde la Gamepad API del renderer pierde el foco).
+- **Estado:** Aprobada (2026-12-29).

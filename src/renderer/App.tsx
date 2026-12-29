@@ -9,6 +9,7 @@ import type {
   WebStatePayload,
 } from '../shared/types.js';
 import { createTranslator } from './i18n';
+import { activateFocused, moveSpatialFocus } from './input/spatialNav';
 import { WelcomeFlow } from './components/WelcomeFlow';
 import { ProfileSelector } from './components/ProfileSelector';
 import { OnboardingWizard } from './components/OnboardingWizard';
@@ -33,6 +34,13 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const localeRef = useRef<LocaleCode>('en');
+  const settingsOpenRef = useRef(false);
+  const webVisibleRef = useRef(false);
+  const isSteamOSRef = useRef(false);
+
+  settingsOpenRef.current = settingsOpen;
+  webVisibleRef.current = webState.visible;
+  isSteamOSRef.current = Boolean(appState?.isSteamOS);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -61,12 +69,75 @@ export function App() {
       const tr = createTranslator(localeRef.current);
       showToast(tr('web.kidsBlocked', { domain: payload.domain }));
     });
+    const offGamepad = window.genetta.onGamepadAction((action) => {
+      if (webVisibleRef.current) return;
+      if (
+        action === 'up' ||
+        action === 'down' ||
+        action === 'left' ||
+        action === 'right'
+      ) {
+        moveSpatialFocus(action);
+        return;
+      }
+      if (action === 'confirm') {
+        activateFocused(isSteamOSRef.current);
+        return;
+      }
+      if (action === 'back') {
+        if (settingsOpenRef.current) {
+          setSettingsOpen(false);
+          return;
+        }
+        const backdrops = document.querySelectorAll('.modal-backdrop');
+        if (backdrops.length > 0) {
+          const top = backdrops[backdrops.length - 1];
+          const buttons = Array.from(top.querySelectorAll<HTMLButtonElement>('button'));
+          const cancelBtn = buttons.find((b) => !b.classList.contains('primary') && !b.classList.contains('danger'));
+          cancelBtn?.click();
+        }
+        return;
+      }
+      if (action === 'menu') {
+        setSettingsOpen((prev) => !prev);
+        return;
+      }
+      if (action === 'keyboard') {
+        void window.genetta.openSteamKeyboard();
+      }
+    });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (webVisibleRef.current) return;
+      const target = e.target as HTMLElement | null;
+      const isTextField =
+        target instanceof HTMLInputElement &&
+        target.type !== 'checkbox' &&
+        target.type !== 'radio';
+      if (isTextField || target instanceof HTMLSelectElement) return;
+
+      if (e.key === 'ArrowUp') {
+        if (moveSpatialFocus('up')) e.preventDefault();
+      } else if (e.key === 'ArrowDown') {
+        if (moveSpatialFocus('down')) e.preventDefault();
+      } else if (e.key === 'ArrowLeft') {
+        if (moveSpatialFocus('left')) e.preventDefault();
+      } else if (e.key === 'ArrowRight') {
+        if (moveSpatialFocus('right')) e.preventDefault();
+      } else if (e.key === 'Escape' && settingsOpenRef.current) {
+        e.preventDefault();
+        setSettingsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
 
     return () => {
       mounted = false;
       offApp();
       offWeb();
       offKids();
+      offGamepad();
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, []);
 
@@ -216,6 +287,7 @@ export function App() {
       <>
         <WebBar
           webState={webState}
+          isSteamOS={appState.isSteamOS}
           t={t}
           onHome={() => {
             void window.genetta.closeWeb();
@@ -231,6 +303,9 @@ export function App() {
           }}
           onToggleFullscreen={() => {
             void handleToggleFullscreen();
+          }}
+          onOpenKeyboard={() => {
+            void window.genetta.openSteamKeyboard();
           }}
         />
         {toast && <div className="toast">{toast}</div>}

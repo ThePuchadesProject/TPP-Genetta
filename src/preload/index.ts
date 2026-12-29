@@ -4,6 +4,7 @@ import type {
   AppStatePayload,
   BlockedKidsPayload,
   CreateProfileInput,
+  GamepadUiAction,
   LocaleCode,
   ServiceShortcut,
   WebStatePayload,
@@ -39,6 +40,12 @@ contextBridge.exposeInMainWorld('genetta', {
     ipcRenderer.invoke('web:nav', action, url),
   setWebBarVisible: (visible: boolean) => ipcRenderer.invoke('web:set-bar-visible', visible),
   toggleFullscreen: () => ipcRenderer.invoke('window:toggle-fullscreen'),
+  openSteamKeyboard: () => ipcRenderer.invoke('system:open-steam-keyboard'),
+  onGamepadAction: (cb: (action: GamepadUiAction) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, action: GamepadUiAction) => cb(action);
+    ipcRenderer.on('gamepad:action', listener);
+    return () => ipcRenderer.removeListener('gamepad:action', listener);
+  },
   onWebStateChanged: (cb: (state: WebStatePayload) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: WebStatePayload) => cb(state);
     ipcRenderer.on('web:state-changed', listener);

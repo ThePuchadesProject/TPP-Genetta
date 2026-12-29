@@ -34,6 +34,18 @@ export type ThemeMode = 'dark' | 'light';
 
 export type VideoDecodeMode = 'hardware' | 'software';
 
+export type GamepadUiAction =
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | 'confirm'
+  | 'back'
+  | 'prev-tab'
+  | 'next-tab'
+  | 'menu'
+  | 'keyboard';
+
 export interface ServiceShortcut {
   id: string;
   name: string;

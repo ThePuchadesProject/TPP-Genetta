@@ -2,22 +2,26 @@ import type { WebStatePayload } from '../../shared/types.js';
 
 interface WebBarProps {
   webState: WebStatePayload;
+  isSteamOS: boolean;
   t: (key: string, params?: Record<string, string | number>) => string;
   onHome: () => void;
   onNav: (action: 'back' | 'forward' | 'reload') => void;
   onSwitchTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onToggleFullscreen: () => void;
+  onOpenKeyboard: () => void;
 }
 
 export function WebBar({
   webState,
+  isSteamOS,
   t,
   onHome,
   onNav,
   onSwitchTab,
   onCloseTab,
   onToggleFullscreen,
+  onOpenKeyboard,
 }: WebBarProps) {
   if (!webState.visible || !webState.barVisible || webState.isFullscreen) {
     return null;
@@ -94,6 +98,18 @@ export function WebBar({
         <span className="http-warning" title={t('common.warningHttp')}>
           HTTP
         </span>
+      )}
+
+      {isSteamOS && (
+        <button
+          type="button"
+          className="icon-btn"
+          title="Keyboard"
+          aria-label="Keyboard"
+          onClick={onOpenKeyboard}
+        >
+          ⌨
+        </button>
       )}
 
       <button type="button" className="web-nav-btn" onClick={onToggleFullscreen}>

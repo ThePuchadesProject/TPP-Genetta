@@ -3,6 +3,7 @@ import type {
   AppStatePayload,
   BlockedKidsPayload,
   CreateProfileInput,
+  GamepadUiAction,
   LocaleCode,
   ProfileSummary,
   ServiceShortcut,
@@ -48,6 +49,8 @@ export interface GenettaApi {
   ) => Promise<{ ok: boolean; isHttps?: boolean; error?: string }>;
   setWebBarVisible: (visible: boolean) => Promise<boolean>;
   toggleFullscreen: () => Promise<boolean>;
+  openSteamKeyboard: () => Promise<void>;
+  onGamepadAction: (cb: (action: GamepadUiAction) => void) => () => void;
   onWebStateChanged: (cb: (state: WebStatePayload) => void) => () => void;
   onBlockedKids: (cb: (payload: BlockedKidsPayload) => void) => () => void;
 }

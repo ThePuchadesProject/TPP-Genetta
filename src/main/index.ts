@@ -7,6 +7,7 @@ import {
   nativeImage,
   nativeTheme,
   session,
+  shell,
 } from 'electron';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -24,6 +25,7 @@ import type {
 } from '../shared/types.js';
 import { extractDomain, isHostAllowedForKids, validateServiceUrl } from './security.js';
 import { GenettaStore, readVideoDecodeModeSync } from './store.js';
+import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
 
 const WEB_BAR_HEIGHT = 40;
 const MAX_TABS = 4;
@@ -60,6 +62,9 @@ let webVisible = false;
 let webBarVisible = true;
 let honestUserAgent = '';
 let widevineStatus: WidevineStatusInfo = { state: 'unknown' };
+let gamepad: LinuxGamepad | null = null;
+const tabCursorPos = new Map<string, { x: number; y: number }>();
+let lastCursorOverlayAt = 0;
 
 function buildHonestUserAgent(defaultUA: string): string {
   return defaultUA
@@ -104,6 +109,178 @@ function applyAppTheme(theme: ThemeMode): void {
 
 function isSteamOS(): boolean {
   return fs.existsSync(STEAM_ADD_BIN);
+}
+
+function openSteamKeyboard(): void {
+  shell.openExternal('steam://open/keyboard').catch(() => {});
+}
+
+function getActiveTabBounds(): { width: number; height: number } {
+  if (!mainWindow || mainWindow.isDestroyed()) return { width: 1280, height: 800 };
+  const [width, height] = mainWindow.getContentSize();
+  const topOffset = mainWindow.isFullScreen() || !webBarVisible ? 0 : WEB_BAR_HEIGHT;
+  return {
+    width: Math.max(1, width),
+    height: Math.max(1, height - topOffset),
+  };
+}
+
+function getOrInitCursorPos(tabId: string): { x: number; y: number } {
+  const existing = tabCursorPos.get(tabId);
+  if (existing) return existing;
+  const bounds = getActiveTabBounds();
+  const pos = { x: Math.round(bounds.width / 2), y: Math.round(bounds.height / 2) };
+  tabCursorPos.set(tabId, pos);
+  return pos;
+}
+
+function updateVirtualCursorOverlay(wc: Electron.WebContents, x: number, y: number): void {
+  const now = Date.now();
+  if (now - lastCursorOverlayAt < 16) return;
+  lastCursorOverlayAt = now;
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const script = `(() => {
+    let el = document.getElementById('__genetta_vcursor');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = '__genetta_vcursor';
+      el.style.cssText = 'position:fixed;left:0;top:0;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:2px solid #E14C79;background:rgba(225,76,121,0.22);pointer-events:none;z-index:2147483647;transition:opacity 200ms ease;';
+      document.documentElement.appendChild(el);
+    }
+    el.style.transform = 'translate(${rx}px, ${ry}px)';
+    el.style.opacity = '1';
+    clearTimeout(window.__genettaCursorTimer);
+    window.__genettaCursorTimer = setTimeout(() => {
+      if (el) el.style.opacity = '0';
+    }, 2500);
+  })();`;
+  wc.executeJavaScript(script, true).catch(() => {});
+}
+
+function cycleTab(delta: -1 | 1): void {
+  if (tabOrder.length <= 1 || !activeTabId) return;
+  const idx = tabOrder.indexOf(activeTabId);
+  if (idx === -1) return;
+  const nextIdx = (idx + delta + tabOrder.length) % tabOrder.length;
+  activeTabId = tabOrder[nextIdx];
+  webVisible = true;
+  updateWebViewBounds();
+  emitWebState();
+}
+
+function handleGamepadWebButton(btn: GamepadWebButton): void {
+  if (!webVisible || !activeTabId) return;
+  const tab = tabs.get(activeTabId);
+  if (!tab || tab.view.webContents.isDestroyed()) return;
+  const wc = tab.view.webContents;
+
+  if (btn === 'click') {
+    const pos = getOrInitCursorPos(tab.id);
+    const x = Math.round(pos.x);
+    const y = Math.round(pos.y);
+    wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
+    wc.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 });
+    return;
+  }
+  if (btn === 'back') {
+    if (mainWindow?.isFullScreen()) {
+      setFullscreenMode(false);
+    } else if (wc.navigationHistory.canGoBack()) {
+      wc.navigationHistory.goBack();
+    }
+    return;
+  }
+  if (btn === 'play-pause') {
+    wc.sendInputEvent({ type: 'keyDown', keyCode: 'Space' });
+    wc.sendInputEvent({ type: 'char', keyCode: ' ' });
+    wc.sendInputEvent({ type: 'keyUp', keyCode: 'Space' });
+    return;
+  }
+  if (btn === 'keyboard') {
+    openSteamKeyboard();
+    return;
+  }
+  if (btn === 'prev-tab') {
+    cycleTab(-1);
+    return;
+  }
+  if (btn === 'next-tab') {
+    cycleTab(1);
+    return;
+  }
+  if (btn === 'home') {
+    if (mainWindow?.isFullScreen()) {
+      mainWindow.setFullScreen(false);
+    }
+    webVisible = false;
+    webBarVisible = true;
+    updateWebViewBounds();
+    emitWebState();
+    mainWindow?.webContents.focus();
+    return;
+  }
+  if (btn === 'fullscreen') {
+    if (mainWindow) {
+      setFullscreenMode(!mainWindow.isFullScreen());
+    }
+    return;
+  }
+
+  const arrowMap: Record<string, string> = {
+    'dpad-up': 'Up',
+    'dpad-down': 'Down',
+    'dpad-left': 'Left',
+    'dpad-right': 'Right',
+  };
+  const keyCode = arrowMap[btn];
+  if (keyCode) {
+    wc.sendInputEvent({ type: 'keyDown', keyCode });
+    wc.sendInputEvent({ type: 'keyUp', keyCode });
+  }
+}
+
+function startGamepad(): void {
+  if (gamepad) return;
+  gamepad = new LinuxGamepad({
+    isWebActive: () => webVisible && Boolean(activeTabId),
+    onUiAction: (action) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('gamepad:action', action);
+      }
+    },
+    onWebMove: (dx, dy) => {
+      if (!webVisible || !activeTabId) return;
+      const tab = tabs.get(activeTabId);
+      if (!tab || tab.view.webContents.isDestroyed()) return;
+      const bounds = getActiveTabBounds();
+      const pos = getOrInitCursorPos(tab.id);
+      pos.x = Math.max(0, Math.min(bounds.width - 1, pos.x + dx));
+      pos.y = Math.max(0, Math.min(bounds.height - 1, pos.y + dy));
+      const wc = tab.view.webContents;
+      wc.sendInputEvent({
+        type: 'mouseMove',
+        x: Math.round(pos.x),
+        y: Math.round(pos.y),
+      });
+      updateVirtualCursorOverlay(wc, pos.x, pos.y);
+    },
+    onWebScroll: (dy) => {
+      if (!webVisible || !activeTabId) return;
+      const tab = tabs.get(activeTabId);
+      if (!tab || tab.view.webContents.isDestroyed()) return;
+      const pos = getOrInitCursorPos(tab.id);
+      tab.view.webContents.sendInputEvent({
+        type: 'mouseWheel',
+        x: Math.round(pos.x),
+        y: Math.round(pos.y),
+        deltaX: 0,
+        deltaY: Math.round(dy),
+      });
+    },
+    onWebButton: handleGamepadWebButton,
+  });
+  gamepad.start();
 }
 
 function buildAppState(): AppStatePayload {
@@ -334,6 +511,7 @@ function destroyTab(tabId: string): void {
     tab.view.webContents.close();
   }
   tabs.delete(tabId);
+  tabCursorPos.delete(tabId);
   tabOrder = tabOrder.filter((id) => id !== tabId);
   if (activeTabId === tabId) {
     activeTabId = tabOrder.length > 0 ? tabOrder[tabOrder.length - 1] : null;
@@ -787,6 +965,11 @@ function registerIpcHandlers(): void {
     setFullscreenMode(next);
     return next;
   });
+
+  ipcMain.handle('system:open-steam-keyboard', (event) => {
+    assertTrustedIpcSender(event);
+    openSteamKeyboard();
+  });
 }
 
 async function createMainWindow(): Promise<void> {
@@ -894,6 +1077,12 @@ app.whenReady().then(async () => {
   }
 
   await createMainWindow();
+  startGamepad();
+});
+
+app.on('will-quit', () => {
+  gamepad?.stop();
+  gamepad = null;
 });
 
 app.on('window-all-closed', () => {
