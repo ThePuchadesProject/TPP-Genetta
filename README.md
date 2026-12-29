@@ -10,29 +10,30 @@
 
 ## English
 
-Open-source media browser for Linux and Steam Deck: TV-style home, full gamepad control, DRM streaming via castLabs Electron, video filters and stats.
+Open-source TV-style web media hub for Steam Deck and Linux: controller-first UI, profiles, DRM streaming via castLabs Electron, video filters and stats.
 
 **Status:** Early development — not usable yet.
 
 ### What it is expected to do
 
-TPP Genetta is a desktop and gaming-mode browser designed for watching video and listening to music on Linux, especially on Steam Deck. It aims to provide:
+TPP Genetta is a controller-first web media hub designed for watching video and listening to music on Steam Deck and Linux HTPCs. It aims to provide:
 
-- Profile selection on launch (when more than one profile exists) and a TV-style home screen with large shortcuts to streaming services and custom URLs.
-- Full navigation with controller, touch screen, keyboard, and mouse, including a virtual cursor, Steam Input integration, and an "Add to Steam" button with custom artwork.
-- Isolated `WebContentsView` per website, tabs, bookmarks, history, basic downloads, and real fullscreen scaling for `1280x800` and TV displays.
+- Profile selection on launch (with optional PIN and kids profile), onboarding platform picker (streaming, live video, sports, anime, music, and self-hosted Plex/Jellyfin/Emby), and custom URL shortcuts.
+- Full navigation with controller, touch screen, keyboard, and mouse, including a virtual cursor, Steam Input integration, on-screen keyboard support, and an "Add to Steam" button with custom artwork.
+- Isolated `WebContentsView` per website, minimal collapsible navigation bar (back, forward, reload, URL), and real fullscreen scaling for `1280x800` and TV displays.
 - DRM playback via castLabs Electron with Widevine, strictly respecting the quality limits each service enforces on Linux (without VMP).
-- Video filters, real playback statistics, per-service image profiles, MPRIS/media keys, picture-in-picture on desktop, and background audio.
-- Per-profile WireGuard VPN support via local proxy (user-supplied configuration, no built-in servers), zero telemetry, and UI localization in Spanish, English, and Valencian.
+- Video color filters (brightness, contrast, saturation) and GPU sharpening via SVG `<feConvolveMatrix>`, saved per service, plus real playback statistics (with OLED refresh-rate recommendations), sleep timer, MPRIS/media keys, picture-in-picture on desktop, and background audio.
+- Hardware/software video decoding toggle, optional per-profile WireGuard VPN via local proxy (planned after core UI and media features, user-supplied config, no built-in servers), zero telemetry, and UI localization in Spanish, English, and Valencian.
 
 ### What it does right now
 
-- Repository configured under `GPL-3.0-or-later` (with GPLv3 §7 additional permission for runtime-loaded Widevine CDM), app icons and brand assets organized.
-- Legal and compliance review documented in [LEGAL.md](LEGAL.md).
-- Hardware video decode capabilities verified on Steam Deck OLED via `libva` (`H.264`, `HEVC`, `VP9`, and `AV1`; AV1 720p24 tested with `ffmpeg` VA-API).
-- Minimal diagnostic prototype built on castLabs ECS `v45.5.0+wvcus` (Chromium `156.0.8078.109`): isolated `WebContentsView`, honest Linux Chrome User-Agent, Widevine CDM (`4.10.3112.0` verified ready), real-time playback stats, CSS video filters, JSON log export, and local test-video generator (`H.264`, `HEVC`, `VP9`, `AV1` + VTT subtitles).
-- Netflix desktop playback verified at `1920×1080` (~24 fps, 0 dropped frames); MAKO frame generation tested across 4 Vulkan/Zink paths and **dropped** (see [COMPATIBILITY.md](COMPATIBILITY.md) and [DECISIONS.md](DECISIONS.md)).
-- There is **no** final TV-style browser UI, controller navigation, or installable build yet.
+- Repository configured under `GPL-3.0-or-later` (with GPLv3 §7 additional permission for runtime-loaded Widevine CDM), app icons and brand assets organized, and legal review documented in [LEGAL.md](LEGAL.md).
+- Phase 0 validation completed on Steam Deck OLED (castLabs ECS `v45.5.0+wvcus`, Chromium `156.0.8078.109`, Widevine `4.10.3112.0`):
+  - **Working playback:** Netflix (`1080p`), DAZN (`1080p`), Movistar Plus+ (`576p–1080p` ABR), YouTube web (`1080p`), Prime Video (`960×400` SD), Disney+ (`480p` clip), and Spotify (audio).
+  - **Hardware decode & filters:** VA-API AV1 decoding confirmed (`VaapiVideoDecoder`); serialized CSS color filters and SVG `<feConvolveMatrix>` sharpening verified on non-DRM and DRM video.
+  - **Dropped:** MAKO frame generation (4 Vulkan/Zink paths failed GPU/VA-API requirements; see [COMPATIBILITY.md](COMPATIBILITY.md) and [DECISIONS.md](DECISIONS.md)).
+- `AcceleratedVideoDecodeLinuxZeroCopyGL` disabled by default to avoid transient frame glitches on AMD Van Gogh.
+- There is **no** final TV-style UI, controller navigation, or installable AppImage yet.
 
 ### Tech Stack
 
@@ -40,7 +41,7 @@ TPP Genetta is a desktop and gaming-mode browser designed for watching video and
 
 * **Runtime:** castLabs Electron for Content Security `v45.5.0+wvcus` (Widevine)
 * **Language & UI:** TypeScript, React
-* **Packaging:** AppImage / Flatpak (to be decided after testing)
+* **Packaging:** AppImage (v1); optional self-hosted Flatpak repo later
 * **Dev Environment:** Distrobox (Arch Linux) on SteamOS
 * **Optional Integrations:** wireproxy `v1.1.3` (`ISC`, per-profile WireGuard proxy)
 
@@ -68,29 +69,30 @@ Build instructions will be added once a runnable prototype exists.
 
 ## Español
 
-Navegador multimedia de código abierto para Linux y Steam Deck: inicio tipo TV, control total con mando, streaming con DRM mediante castLabs Electron, filtros y estadísticas de vídeo.
+Centro multimedia web tipo TV de código abierto para Steam Deck y Linux: interfaz pensada para mando, perfiles, streaming con DRM mediante castLabs Electron, filtros de vídeo y estadísticas.
 
 **Estado:** En desarrollo inicial — aún no usable.
 
 ### Qué se espera que haga
 
-TPP Genetta es un navegador para modo escritorio y modo juego pensado para ver vídeo y escuchar música en Linux, sobre todo en Steam Deck. Su objetivo es ofrecer:
+TPP Genetta es un centro multimedia web pensado para mando, portátil y TV en Steam Deck y Linux HTPC. Su objetivo es ofrecer:
 
-- Selector de perfil al abrir (si hay más de uno) y una pantalla de inicio tipo TV con accesos grandes a plataformas de streaming y URLs personalizadas.
-- Navegación completa con mando, pantalla táctil, teclado y ratón, incluyendo cursor virtual, integración con Steam Input y un botón «Añadir a Steam» con carátulas propias.
-- Aislamiento de cada web en su propia `WebContentsView`, pestañas, favoritos, historial, descargas básicas y pantalla completa real adaptada a `1280x800` y TV.
+- Selector de perfil al abrir (con PIN opcional y perfil infantil), catálogo inicial para elegir las plataformas que usas (streaming, directos, deportes, anime, música y servidor propio Plex/Jellyfin/Emby) y URLs personalizadas.
+- Navegación completa con mando, pantalla táctil, teclado y ratón, incluyendo cursor virtual, integración con Steam Input, teclado en pantalla y botón «Añadir a Steam» con carátulas propias.
+- Aislamiento de cada web en su propia `WebContentsView`, barra de navegación mínima ocultable (atrás, adelante, recargar, URL) y pantalla completa real adaptada a `1280x800` y TV.
 - Reproducción con DRM mediante castLabs Electron con Widevine, respetando estrictamente los límites de calidad que impone cada servicio en Linux (sin VMP).
-- Controles multimedia, filtros de vídeo, estadísticas reales de reproducción, perfiles de imagen por servicio, MPRIS y teclas multimedia, picture-in-picture en escritorio y audio en segundo plano.
-- VPN WireGuard por perfil mediante proxy local (configuración aportada por el usuario, sin servidores propios), cero telemetría e interfaz en español, inglés y valenciano.
+- Filtros de color (brillo, contraste, saturación) y nitidez por GPU mediante SVG `<feConvolveMatrix>` guardados por servicio, estadísticas reales (con recomendación de Hz en OLED), temporizador de apagado, MPRIS y teclas multimedia, picture-in-picture en escritorio y audio en segundo plano.
+- Selector de decodificación hardware/software, VPN WireGuard opcional por perfil mediante proxy local (prevista tras consolidar la interfaz y multimedia; configuración aportada por el usuario, sin servidores propios), cero telemetría e interfaz en español, inglés y valenciano.
 
 ### Qué hace ahora mismo
 
-- Repositorio configurado bajo licencia `GPL-3.0-or-later` (con excepción adicional GPLv3 §7 para el CDM Widevine cargado en tiempo de ejecución), iconos de la app y recursos de marca organizados.
-- Análisis legal y de cumplimiento documentado en [LEGAL.md](LEGAL.md).
-- Capacidades de decodificación por hardware verificadas en Steam Deck OLED mediante `libva` (`H.264`, `HEVC`, `VP9` y `AV1`; prueba de AV1 720p24 ejecutada con `ffmpeg` VA-API).
-- Prototipo mínimo de diagnóstico sobre castLabs ECS `v45.5.0+wvcus` (Chromium `156.0.8078.109`): `WebContentsView` aislada, User-Agent honesto de Chrome para Linux, Widevine CDM (`4.10.3112.0` verificado), estadísticas en tiempo real, filtros CSS, exportación de log JSON y generador local de vídeos de prueba (`H.264`, `HEVC`, `VP9`, `AV1` + subtítulos VTT).
-- Reproducción de Netflix verificada en escritorio a `1920×1080` (~24 fps, 0 fotogramas perdidos); frame generation con MAKO probado en 4 vías Vulkan/Zink y **descartado** (ver [COMPATIBILITY.md](COMPATIBILITY.md) y [DECISIONS.md](DECISIONS.md)).
-- **Todavía no hay** interfaz final tipo TV, control con mando ni versión instalable.
+- Repositorio configurado bajo licencia `GPL-3.0-or-later` (con excepción adicional GPLv3 §7 para el CDM Widevine cargado en tiempo de ejecución), iconos de la app y recursos de marca organizados, y análisis legal documentado en [LEGAL.md](LEGAL.md).
+- Validación inicial completada en Steam Deck OLED (castLabs ECS `v45.5.0+wvcus`, Chromium `156.0.8078.109`, Widevine `4.10.3112.0`):
+  - **Reproducción probada:** Netflix (`1080p`), DAZN (`1080p`), Movistar Plus+ (`576p–1080p` ABR), YouTube web (`1080p`), Prime Video (`960×400` SD), Disney+ (`480p` en clip) y Spotify (audio).
+  - **Decodificación GPU y filtros:** AV1 por hardware confirmado (`VaapiVideoDecoder`); filtros CSS serializados y nitidez SVG `<feConvolveMatrix>` verificados sobre vídeo sin DRM y con DRM.
+  - **Descartado:** frame generation con MAKO (las 4 vías Vulkan/Zink fallaron GPU/VA-API; ver [COMPATIBILITY.md](COMPATIBILITY.md) y [DECISIONS.md](DECISIONS.md)).
+- `AcceleratedVideoDecodeLinuxZeroCopyGL` desactivado por defecto para evitar glitches puntuales de frames en AMD Van Gogh.
+- **Todavía no hay** interfaz final tipo TV, control con mando ni AppImage instalable.
 
 ### Tech Stack
 
@@ -98,7 +100,7 @@ TPP Genetta es un navegador para modo escritorio y modo juego pensado para ver v
 
 * **Runtime:** castLabs Electron for Content Security `v45.5.0+wvcus` (Widevine)
 * **Lenguaje e interfaz:** TypeScript, React
-* **Empaquetado:** AppImage / Flatpak (por decidir tras las pruebas)
+* **Empaquetado:** AppImage (v1); repositorio Flatpak propio opcional más adelante
 * **Entorno de desarrollo:** Distrobox (Arch Linux) sobre SteamOS
 * **Integraciones opcionales:** wireproxy `v1.1.3` (`ISC`, proxy WireGuard por perfil)
 

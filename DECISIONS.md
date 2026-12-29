@@ -65,3 +65,18 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** No incluir soporte de frame generation ni shaders de MAKO en TPP Genetta.
 - **Motivo:** Probado el 2026-12-29 en Steam Deck OLED con castLabs ECS `45.5.0` (Chromium `156.0.8078.109`) y MAKO Renderer `v5.9.0` en las 4 combinaciones viables (`default`/Wayland, `angle-vulkan --x11`, `zink`/Wayland y `zink --x11` con `LIBVA_DRIVER_NAME=radeonsi`). Ninguna consigue presentación Vulkan funcional junto con aceleración GPU/VA-API: Wayland rechaza Vulkan, X11+ANGLE Vulkan falla al crear la superficie Vulkan y cae a software, y Zink rompe VA-API y provoca 3 fallos `SIGSEGV` (`exit_code=139`) del proceso GPU hasta caer a software. Ver evidencia completa en [COMPATIBILITY.md](COMPATIBILITY.md).
 - **Estado:** Definitiva (2026-12-29).
+
+### Enfoque de producto v1: centro multimedia web para mando y TV
+- **Decisión:** Posicionar TPP Genetta como un **centro multimedia web tipo TV para mando en Steam Deck y Linux HTPC**, no como un navegador general de oficina. Al crear un perfil, el usuario elige qué plataformas quiere desde un catálogo por categorías (series/cine, vídeo/directos, deportes, anime, música y servidor propio Plex/Jellyfin/Emby) y puede añadir cualquier URL personalizada.
+- **Motivo:** En Linux no hay apps oficiales de streaming para TV/mando y los atajos sueltos de Chrome/NonSteamLaunchers/EmuDeck carecen de interfaz unificada, perfiles, filtros y controles comunes. Recortar funciones de navegador de oficina (gestor de descargas, historial complejo, multitab pesado) y posponer la VPN `wireproxy` tras consolidar interfaz y multimedia permite entregar una v1 sólida y cuidada.
+- **Estado:** Aprobada (2026-12-29).
+
+### Empaquetado v1: AppImage
+- **Decisión:** Distribuir la primera versión en **AppImage** (Flathub descartado). Dejar un repositorio Flatpak propio como formato opcional posterior cuando v1 sea estable.
+- **Motivo:** Un único archivo descargable que funciona en cualquier distro Linux `x86_64` y simplifica la integración con `steamos-add-to-steam`, las carátulas de Steam y el acceso a mandos sin peleas con permisos de sandbox.
+- **Estado:** Aprobada (2026-12-29).
+
+### Nitidez por GPU (SVG `<feConvolveMatrix>`) incluida y `ZeroCopyGL` desactivado
+- **Decisión:** Incluir el filtro de nitidez SVG (`<feConvolveMatrix>`) junto con brillo, contraste y saturación (actualización serializada). Quitar `AcceleratedVideoDecodeLinuxZeroCopyGL` de los flags por defecto (manteniendo `AcceleratedVideoDecodeLinuxGL` y `VaapiIgnoreDriverChecks`), y ofrecer un selector Hardware/Software en Ajustes.
+- **Motivo:** En las pruebas de fase 0, la nitidez SVG funcionó correctamente tanto en vídeo sin DRM (YouTube 1080p) como con DRM (Movistar+ 1080p/576p) con 0 frames perdidos. Desactivar `ZeroCopyGL` evita el glitch conocido de frames desordenados/parpadeantes y fallos GBM en AMD Van Gogh (Steam Deck) conservando `VaapiVideoDecoder`.
+- **Estado:** Aprobada (2026-12-29).
