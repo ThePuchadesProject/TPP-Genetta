@@ -66,15 +66,31 @@ export function HomeScreen({
     [profile.shortcuts],
   );
 
-  const catalogOptions = useMemo(
+  const globalCatalogOptions = useMemo(
     () =>
       SERVICE_CATALOG.filter(
         (e) =>
           !existingIds.has(e.id) &&
           !e.needsUserUrl &&
-          (e.regions.includes('global') || e.regions.includes(catalogRegion)),
+          e.regions.includes('global'),
       ),
-    [existingIds, catalogRegion],
+    [existingIds],
+  );
+
+  const regionalCatalogOptions = useMemo(
+    () =>
+      SERVICE_CATALOG.filter(
+        (e) =>
+          !existingIds.has(e.id) &&
+          !e.needsUserUrl &&
+          !e.regions.includes('global') &&
+          e.regions.includes(catalogRegion),
+      ).sort((a, b) => {
+        const aHi = a.highlightLocales?.includes(profile.locale) ? 0 : 1;
+        const bHi = b.highlightLocales?.includes(profile.locale) ? 0 : 1;
+        return aHi - bHi;
+      }),
+    [existingIds, catalogRegion, profile.locale],
   );
 
   const activeAudioTabs = useMemo(
@@ -425,11 +441,33 @@ export function HomeScreen({
               {addError && <p className="error-text">{addError}</p>}
             </form>
 
+            {globalCatalogOptions.length > 0 && (
+              <div className="section-block">
+                <h3 className="catalog-section-title">{t('region.global')}</h3>
+                <div className="catalog-list">
+                  {globalCatalogOptions.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className="catalog-item"
+                      onClick={() => {
+                        void handleQuickCatalogAdd(entry);
+                      }}
+                    >
+                      <strong>{entry.name}</strong>
+                      <span className="service-category">{t(`category.${entry.category}`)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="section-block">
               <div className="row-inline" style={{ justifyContent: 'space-between' }}>
-                <h3 className="catalog-section-title">{t('home.openCatalog')}</h3>
+                <h3 className="catalog-section-title">{t(`region.${catalogRegion}`)}</h3>
                 <select
                   style={{ width: 'auto' }}
+                  aria-label={t('onboarding.regionFilterLabel')}
                   value={catalogRegion}
                   onChange={(e) => setCatalogRegion(e.target.value as RegionCode)}
                 >
@@ -441,21 +479,23 @@ export function HomeScreen({
                 </select>
               </div>
 
-              <div className="catalog-list">
-                {catalogOptions.map((entry) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className="catalog-item"
-                    onClick={() => {
-                      void handleQuickCatalogAdd(entry);
-                    }}
-                  >
-                    <strong>{entry.name}</strong>
-                    <span className="service-category">{t(`category.${entry.category}`)}</span>
-                  </button>
-                ))}
-              </div>
+              {regionalCatalogOptions.length > 0 && (
+                <div className="catalog-list">
+                  {regionalCatalogOptions.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className="catalog-item"
+                      onClick={() => {
+                        void handleQuickCatalogAdd(entry);
+                      }}
+                    >
+                      <strong>{entry.name}</strong>
+                      <span className="service-category">{t(`category.${entry.category}`)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

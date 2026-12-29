@@ -63,29 +63,43 @@ export function OnboardingWizard({
   const t = useMemo(() => createTranslator(locale), [locale]);
   const defaultRegion = localeToDefaultRegion(locale);
 
-  const recommendedEntries = useMemo(() => {
-    const list = SERVICE_CATALOG.filter(
-      (entry) => entry.regions.includes('global') || entry.regions.includes(defaultRegion),
-    );
-    return [...list].sort((a, b) => {
-      const aHi = a.highlightLocales?.includes(locale) ? 0 : 1;
-      const bHi = b.highlightLocales?.includes(locale) ? 0 : 1;
-      if (aHi !== bHi) return aHi - bHi;
-      const aGlobal = a.regions.includes('global') ? 0 : 1;
-      const bGlobal = b.regions.includes('global') ? 0 : 1;
-      return aGlobal - bGlobal;
-    });
-  }, [defaultRegion, locale]);
+  const globalEntries = useMemo(
+    () => SERVICE_CATALOG.filter((entry) => entry.regions.includes('global')),
+    [],
+  );
+
+  const regionalEntries = useMemo(
+    () =>
+      SERVICE_CATALOG.filter(
+        (entry) =>
+          !entry.regions.includes('global') && entry.regions.includes(defaultRegion),
+      ).sort((a, b) => {
+        const aHi = a.highlightLocales?.includes(locale) ? 0 : 1;
+        const bHi = b.highlightLocales?.includes(locale) ? 0 : 1;
+        return aHi - bHi;
+      }),
+    [defaultRegion, locale],
+  );
+
+  const availableOtherRegions = useMemo(
+    () => REGION_CODES.filter((r) => r !== 'global' && r !== defaultRegion),
+    [defaultRegion],
+  );
+
+  const effectiveExtraRegion = availableOtherRegions.includes(extraRegion)
+    ? extraRegion
+    : availableOtherRegions[0] ?? 'en-US';
 
   const otherRegionEntries = useMemo(() => {
     if (!showOtherRegions) return [];
-    const seen = new Set(recommendedEntries.map((e) => e.id));
+    const seen = new Set(regionalEntries.map((e) => e.id));
     return SERVICE_CATALOG.filter(
       (e) =>
+        !e.regions.includes('global') &&
         !seen.has(e.id) &&
-        (extraRegion === 'global' ? true : e.regions.includes(extraRegion)),
+        e.regions.includes(effectiveExtraRegion),
     );
-  }, [showOtherRegions, extraRegion, recommendedEntries]);
+  }, [showOtherRegions, effectiveExtraRegion, regionalEntries]);
 
   const toggleCatalogEntry = (entry: CatalogEntry) => {
     setSelectedIds((prev) => {
@@ -284,9 +298,29 @@ export function OnboardingWizard({
           </div>
 
           <div className="field">
-            <h3 className="catalog-section-title">{t('onboarding.recommendedHeading')}</h3>
+            <h3 className="catalog-section-title">{t('region.global')}</h3>
             <div className="catalog-list">
-              {recommendedEntries.map((entry) => {
+              {globalEntries.map((entry) => {
+                const selected = selectedIds.has(entry.id);
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className={`catalog-item ${selected ? 'selected' : ''}`}
+                    onClick={() => toggleCatalogEntry(entry)}
+                  >
+                    <strong>{entry.name}</strong>
+                    <span className="service-category">{t(`category.${entry.category}`)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="section-block">
+            <h3 className="catalog-section-title">{t(`region.${defaultRegion}`)}</h3>
+            <div className="catalog-list">
+              {regionalEntries.map((entry) => {
                 const selected = selectedIds.has(entry.id);
                 return (
                   <button
@@ -310,10 +344,10 @@ export function OnboardingWizard({
                 <select
                   id="region-select"
                   style={{ width: 'auto' }}
-                  value={extraRegion}
+                  value={effectiveExtraRegion}
                   onChange={(e) => setExtraRegion(e.target.value as RegionCode)}
                 >
-                  {REGION_CODES.filter((r) => r !== defaultRegion).map((r) => (
+                  {availableOtherRegions.map((r) => (
                     <option key={r} value={r}>
                       {t(`region.${r}`)}
                     </option>
