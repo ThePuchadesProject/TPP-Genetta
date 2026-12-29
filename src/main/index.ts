@@ -2,6 +2,7 @@ import {
   app,
   BrowserWindow,
   WebContentsView,
+  clipboard,
   components,
   dialog,
   ipcMain,
@@ -9,6 +10,7 @@ import {
   nativeTheme,
   powerSaveBlocker,
   session,
+  shell,
 } from 'electron';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -1848,6 +1850,28 @@ function registerIpcHandlers(): void {
     const res = await addToSteam(app.getAppPath());
     emitAppState();
     return res;
+  });
+
+  ipcMain.handle('system:open-issues', async (event) => {
+    assertTrustedIpcSender(event);
+    await shell.openExternal(
+      'https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose',
+    );
+    return true;
+  });
+
+  ipcMain.handle('system:copy-diagnostics', (event) => {
+    assertTrustedIpcSender(event);
+    const lines = [
+      `TPP Genetta: v${app.getVersion()}`,
+      `Engine: Electron ${process.versions.electron} / Chrome ${process.versions.chrome}`,
+      `Widevine CDM: ${widevineStatus.version ?? widevineStatus.state}`,
+      `Platform: ${process.platform} ${process.arch} (SteamOS: ${isSteamOS() ? 'yes' : 'no'})`,
+      `Video decode mode: ${store.getSettings().videoDecodeMode}`,
+      `Session type: ${process.env.XDG_SESSION_TYPE || 'unknown'}`,
+    ];
+    clipboard.writeText(lines.join('\n'));
+    return true;
   });
 
   ipcMain.handle('updater:get-state', (event) => {

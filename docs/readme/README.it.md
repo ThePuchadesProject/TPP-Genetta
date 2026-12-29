@@ -82,6 +82,7 @@ Dettagli completi in [COMPATIBILITY.md](../../COMPATIBILITY.md): Netflix `1080p`
 ## Privacy e documentazione
 
 - **Zero telemetria**, nessun server TPP, solo connessioni dirette.
+- **Bug e suggerimenti:** [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) (e [Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories) per segnalazioni di sicurezza private).
 - [SECURITY.md](../../SECURITY.md) · [COMPATIBILITY.md](../../COMPATIBILITY.md) · [DECISIONS.md](../../DECISIONS.md) · [LEGAL.md](../../LEGAL.md) · [CHANGELOG.md](../../CHANGELOG.md) · [steam-input.md](../steam-input.md) · [LICENSE](../../LICENSE).
 
 ---

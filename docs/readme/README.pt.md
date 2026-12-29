@@ -82,6 +82,7 @@ Resultados completos em [COMPATIBILITY.md](../../COMPATIBILITY.md): Netflix `108
 ## Privacidade e documentação
 
 - **Zero telemetria**, sem servidores TPP, apenas ligações diretas.
+- **Erros e sugestões:** [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) (e [Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories) para segurança em privado).
 - [SECURITY.md](../../SECURITY.md) · [COMPATIBILITY.md](../../COMPATIBILITY.md) · [DECISIONS.md](../../DECISIONS.md) · [LEGAL.md](../../LEGAL.md) · [CHANGELOG.md](../../CHANGELOG.md) · [steam-input.md](../steam-input.md) · [LICENSE](../../LICENSE).
 
 ---

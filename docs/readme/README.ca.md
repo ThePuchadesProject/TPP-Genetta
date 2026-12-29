@@ -96,6 +96,7 @@ Consulta [COMPATIBILITY.md](../../COMPATIBILITY.md) per als registres complets i
 
 - **Zero telemetria** i **sense servidors de TPP**.
 - Connexions directes només als llocs web que obres, Google (Widevine CDM) i GitHub Releases (actualitzacions opcionals).
+- **Errors i suggeriments:** [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) (i [Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories) per a seguretat en privat).
 - Documentació: [SECURITY.md](../../SECURITY.md) · [COMPATIBILITY.md](../../COMPATIBILITY.md) · [DECISIONS.md](../../DECISIONS.md) · [LEGAL.md](../../LEGAL.md) · [CHANGELOG.md](../../CHANGELOG.md) · [steam-input.md](../steam-input.md) · [LICENSE](../../LICENSE).
 
 ---

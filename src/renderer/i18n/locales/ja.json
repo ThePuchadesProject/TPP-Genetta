@@ -262,5 +262,9 @@
   "about.basedOnTitle": "ベース技術",
   "about.basedOnBody": "castLabs Electron for Content Security の Chromium と公式 Widevine DRM を採用し、管理者権限不要でプロファイルごとの WireGuard VPN を扱える wireproxy を任意機能として内蔵しています。",
   "about.highlightsTitle": "他の方法との違い",
-  "about.highlightsBody": "PIN・キッズモード対応の分離プロファイル、仮想カーソルと適応型 SVG リマップを備えたコントローラー操作、デスクトップ PiP、リアルタイム画像フィルターと GPU シャープネス、バックグラウンド音声操作、ローカルの「続きを見る」、RAM 限定のシークレットモード、実キルスイッチ付き任意 WireGuard VPN、テレメトリなしの SHA-256 検証アップデート。"
+  "about.highlightsBody": "PIN・キッズモード対応の分離プロファイル、仮想カーソルと適応型 SVG リマップを備えたコントローラー操作、デスクトップ PiP、リアルタイム画像フィルターと GPU シャープネス、バックグラウンド音声操作、ローカルの「続きを見る」、RAM 限定のシークレットモード、実キルスイッチ付き任意 WireGuard VPN、テレメトリなしの SHA-256 検証アップデート。",
+  "about.feedbackTitle": "フィードバックと不具合報告",
+  "about.reportIssue": "不具合・提案を報告",
+  "about.copyDiagnostics": "システム情報をコピー",
+  "about.diagnosticsCopied": "コピーしました"
 }

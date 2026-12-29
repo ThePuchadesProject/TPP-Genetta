@@ -82,6 +82,7 @@ sha256sum -c --ignore-missing SHA256SUMS.txt
 ## プライバシーとドキュメント
 
 - **テレメトリなし**、TPP サーバーなし、直接接続のみ。
+- **不具合報告・提案:** [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose)（脆弱性の非公開報告は [Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories)）。
 - [SECURITY.md](../../SECURITY.md) · [COMPATIBILITY.md](../../COMPATIBILITY.md) · [DECISIONS.md](../../DECISIONS.md) · [LEGAL.md](../../LEGAL.md) · [CHANGELOG.md](../../CHANGELOG.md) · [steam-input.md](../steam-input.md) · [LICENSE](../../LICENSE)。
 
 ---

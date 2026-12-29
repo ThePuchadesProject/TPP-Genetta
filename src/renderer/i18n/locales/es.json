@@ -262,5 +262,9 @@
   "about.basedOnTitle": "¿En qué está basado?",
   "about.basedOnBody": "Usa el motor Chromium mediante castLabs Electron for Content Security con Widevine oficial para reproducir DRM, además del binario opcional wireproxy integrado para túneles WireGuard por perfil sin necesidad de permisos de administrador.",
   "about.highlightsTitle": "¿Qué aporta de nuevo?",
-  "about.highlightsBody": "Perfiles aislados con PIN opcional y modo infantil, control total con mando y cursor virtual con remapeo SVG adaptativo, PiP flotante en escritorio, filtros de imagen y nitidez GPU en tiempo real, control de audio en segundo plano, «Seguir viendo» local, modo incógnito en RAM, VPN WireGuard opcional con kill switch real y actualizaciones verificadas por SHA-256 sin telemetría."
+  "about.highlightsBody": "Perfiles aislados con PIN opcional y modo infantil, control total con mando y cursor virtual con remapeo SVG adaptativo, PiP flotante en escritorio, filtros de imagen y nitidez GPU en tiempo real, control de audio en segundo plano, «Seguir viendo» local, modo incógnito en RAM, VPN WireGuard opcional con kill switch real y actualizaciones verificadas por SHA-256 sin telemetría.",
+  "about.feedbackTitle": "Errores y sugerencias",
+  "about.reportIssue": "Reportar error o sugerencia",
+  "about.copyDiagnostics": "Copiar info del sistema",
+  "about.diagnosticsCopied": "Copiado"
 }

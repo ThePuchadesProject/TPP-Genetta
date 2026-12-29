@@ -69,6 +69,8 @@ contextBridge.exposeInMainWorld('genetta', {
     return () => ipcRenderer.removeListener('app:toggle-settings', listener);
   },
   addToSteam: () => ipcRenderer.invoke('system:add-to-steam'),
+  openIssuesPage: () => ipcRenderer.invoke('system:open-issues'),
+  copyDiagnostics: () => ipcRenderer.invoke('system:copy-diagnostics'),
   getUpdateState: () => ipcRenderer.invoke('updater:get-state'),
   checkForUpdates: () => ipcRenderer.invoke('updater:check'),
   installUpdate: () => ipcRenderer.invoke('updater:install'),

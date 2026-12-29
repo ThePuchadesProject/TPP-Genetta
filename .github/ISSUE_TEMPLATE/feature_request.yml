@@ -1,0 +1,33 @@
+name: Feature request / suggestion
+description: Suggest an improvement, new streaming platform, or translation
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea for **TPP Genetta**, a regional platform to add to the catalog, or a translation improvement? Tell us below!
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - New feature / UX improvement
+        - Streaming or audio platform suggestion
+        - Language / translation fix
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Description
+      description: Explain what you'd like to see and how it helps you.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Links or extra context (optional)
+      description: For platform requests, include the official website URL and region/language.

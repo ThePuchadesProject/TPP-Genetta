@@ -82,6 +82,7 @@ Détails complets dans [COMPATIBILITY.md](../../COMPATIBILITY.md) : Netflix `108
 ## Confidentialité et documentation
 
 - **Zéro télémétrie**, aucun serveur TPP, connexions directes uniquement.
+- **Bugs et suggestions :** [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) (et [Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories) pour les failles de sécurité).
 - [SECURITY.md](../../SECURITY.md) · [COMPATIBILITY.md](../../COMPATIBILITY.md) · [DECISIONS.md](../../DECISIONS.md) · [LEGAL.md](../../LEGAL.md) · [CHANGELOG.md](../../CHANGELOG.md) · [steam-input.md](../steam-input.md) · [LICENSE](../../LICENSE).
 
 ---

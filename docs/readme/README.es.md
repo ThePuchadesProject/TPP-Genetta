@@ -123,6 +123,12 @@ pnpm run package:appimage
 
 Los archivos generados quedan en `release/` (`TPP-Genetta-x86_64.AppImage`, `TPP-Genetta-x86_64.tar.gz` y `SHA256SUMS.txt`).
 
+## Errores, sugerencias y compatibilidad
+
+¿Has encontrado un fallo, quieres proponer una plataforma/mejora o has probado un servicio?  
+Abre un formulario en [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) (puedes pegar el resumen anónimo desde **Ajustes → Acerca de → Copiar info del sistema**).  
+Para reportes de seguridad privados, usa [GitHub Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories).
+
 ## Documentación
 
 - [SECURITY.md](../../SECURITY.md) — arquitectura de seguridad, modelo de amenaza honesto y privacidad

@@ -1,0 +1,45 @@
+name: Streaming compatibility report
+description: Share real playback results for a streaming or audio service on Linux / Steam Deck
+title: "[Compat]: "
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help expand `COMPATIBILITY.md` with real, measured results (no guesses).
+  - type: input
+    id: service
+    attributes:
+      label: Service name
+      placeholder: "e.g. Netflix, Crunchyroll, BBC iPlayer"
+    validations:
+      required: true
+  - type: dropdown
+    id: plays
+    attributes:
+      label: Does it play properly?
+      options:
+        - Yes
+        - Partially (audio/resolution/login issue)
+        - No
+    validations:
+      required: true
+  - type: input
+    id: resolution
+    attributes:
+      label: Real resolution / audio result
+      placeholder: "e.g. 1920x1080, 960x400, audio only"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & OS
+      placeholder: "e.g. Steam Deck OLED, SteamOS 3.x, Desktop Mode"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes (optional)
+      description: Mention Widevine version, dropped frames, filters, Incognito, or anything helpful.

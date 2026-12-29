@@ -95,6 +95,8 @@ export interface GenettaApi {
     appId?: number;
     alreadyAdded?: boolean;
   }>;
+  openIssuesPage: () => Promise<boolean>;
+  copyDiagnostics: () => Promise<boolean>;
   getUpdateState: () => Promise<UpdateStatePayload | null>;
   checkForUpdates: () => Promise<UpdateStatePayload | null>;
   installUpdate: () => Promise<UpdateStatePayload | null>;

@@ -1,0 +1,71 @@
+name: Bug report
+description: Report a bug or unexpected behavior in TPP Genetta
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve **TPP Genetta**!
+        **Privacy warning:** Never paste passwords, cookies, tokens, or WireGuard `.conf` private keys here.
+  - type: input
+    id: version
+    attributes:
+      label: TPP Genetta version
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system / distro
+      options:
+        - SteamOS (Steam Deck)
+        - Bazzite
+        - Ubuntu / Debian
+        - Fedora / Nobara
+        - Arch Linux
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Session mode
+      options:
+        - Gaming Mode
+        - Desktop Mode
+        - N/A
+    validations:
+      required: true
+  - type: dropdown
+    id: decode
+    attributes:
+      label: Video decoding setting
+      options:
+        - Hardware (VA-API)
+        - Software (CPU)
+        - Unknown
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clearly describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open...
+        2. Click...
+        3. See error...
+    validations:
+      required: true
+  - type: textarea
+    id: system_info
+    attributes:
+      label: System info / logs (optional)
+      description: You can paste the anonymized summary from Settings → About → Copy system info.
+      render: text

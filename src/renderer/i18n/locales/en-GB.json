@@ -262,5 +262,9 @@
   "about.basedOnTitle": "What it is based on",
   "about.basedOnBody": "Powered by Chromium via castLabs Electron for Content Security with official Widevine DRM for streaming playback, plus an optional bundled wireproxy binary for per-profile WireGuard VPN tunnels without requiring admin privileges.",
   "about.highlightsTitle": "What makes it different",
-  "about.highlightsBody": "Isolated profiles with optional PIN and kids allowlist, full gamepad navigation with virtual cursor and adaptive SVG remapping, floating desktop PiP, live image filters and GPU sharpening, background audio controls, local Continue watching, RAM-only Incognito, optional WireGuard VPN with real kill switch, and SHA-256 verified updates with zero telemetry."
+  "about.highlightsBody": "Isolated profiles with optional PIN and kids allowlist, full gamepad navigation with virtual cursor and adaptive SVG remapping, floating desktop PiP, live image filters and GPU sharpening, background audio controls, local Continue watching, RAM-only Incognito, optional WireGuard VPN with real kill switch, and SHA-256 verified updates with zero telemetry.",
+  "about.feedbackTitle": "Feedback & bug reports",
+  "about.reportIssue": "Report bug / suggestion",
+  "about.copyDiagnostics": "Copy system info",
+  "about.diagnosticsCopied": "Copied"
 }

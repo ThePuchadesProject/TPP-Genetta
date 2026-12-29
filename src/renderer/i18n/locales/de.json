@@ -262,5 +262,9 @@
   "about.basedOnTitle": "Worauf es basiert",
   "about.basedOnBody": "Angetrieben von Chromium über castLabs Electron for Content Security mit offiziellem Widevine-DRM für die Wiedergabe sowie dem optional integrierten wireproxy-Binary für WireGuard-VPN-Tunnel pro Profil ohne Root-Rechte.",
   "about.highlightsTitle": "Was es anders macht",
-  "about.highlightsBody": "Isolierte Profile mit optionaler PIN und Kindermodus, volle Controller-Steuerung mit virtuellem Cursor und adaptiver SVG-Neubelegung, schwebendes Desktop-PiP, Live-Bildfilter und GPU-Schärfe, Audio-Steuerung im Hintergrund, lokales Weiterschauen, RAM-Inkognitomodus, optionales WireGuard-VPN mit echtem Kill Switch sowie SHA-256-geprüfte Updates ohne Telemetrie."
+  "about.highlightsBody": "Isolierte Profile mit optionaler PIN und Kindermodus, volle Controller-Steuerung mit virtuellem Cursor und adaptiver SVG-Neubelegung, schwebendes Desktop-PiP, Live-Bildfilter und GPU-Schärfe, Audio-Steuerung im Hintergrund, lokales Weiterschauen, RAM-Inkognitomodus, optionales WireGuard-VPN mit echtem Kill Switch sowie SHA-256-geprüfte Updates ohne Telemetrie.",
+  "about.feedbackTitle": "Feedback & Fehlermeldungen",
+  "about.reportIssue": "Fehler / Vorschlag melden",
+  "about.copyDiagnostics": "Systeminfos kopieren",
+  "about.diagnosticsCopied": "Kopiert"
 }

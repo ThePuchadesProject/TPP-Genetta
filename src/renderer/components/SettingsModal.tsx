@@ -54,6 +54,7 @@ export function SettingsModal({
   const [confirmingClearData, setConfirmingClearData] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [vpnBusy, setVpnBusy] = useState(false);
+  const [diagnosticsCopied, setDiagnosticsCopied] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const { settings, versions, widevineStatus, vpn } = appState;
@@ -558,6 +559,34 @@ export function SettingsModal({
               <dt>{t('about.author')}</dt>
               <dd>ThePuchadesProject (thepuchadesproject.com)</dd>
             </dl>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <h4 style={{ margin: 0 }}>{t('about.feedbackTitle')}</h4>
+              <div className="row-inline">
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    void window.genetta.openIssuesPage();
+                  }}
+                >
+                  {t('about.reportIssue')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void window.genetta.copyDiagnostics().then(() => {
+                      setDiagnosticsCopied(true);
+                      window.setTimeout(() => setDiagnosticsCopied(false), 2500);
+                    });
+                  }}
+                >
+                  {diagnosticsCopied
+                    ? t('about.diagnosticsCopied')
+                    : t('about.copyDiagnostics')}
+                </button>
+              </div>
+            </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <p className="field-hint" style={{ margin: 0 }}>
