@@ -122,6 +122,10 @@
   "settings.decodeHardware": "ハードウェア (VA-API)",
   "settings.decodeSoftware": "ソフトウェア (CPU)",
   "settings.deleteProfile": "現在のプロフィールを削除",
+  "settings.clearData": "閲覧データを消去",
+  "settings.clearDataConfirm": "「{name}」のCookie・アクティブなセッション・キャッシュを消去しますか？ショートカットは保持されます。",
+  "settings.clearDataAction": "データを消去",
+  "settings.dataCleared": "閲覧データとセッションを消去しました。",
   "about.description": "Steam Deck と Linux 向けのオープンソース Web メディアハブ。",
   "about.version": "バージョン",
   "about.engine": "エンジン",
@@ -129,5 +133,6 @@
   "about.license": "ライセンス",
   "about.author": "作者",
   "about.nonAffiliation": "TPP Genetta は独立したプロジェクトであり、各プラットフォームとは提携していません。",
-  "about.networkNotice": "テレメトリなし。開いたサイトおよび Widevine CDM 取得用の Google との直接通信のみ行います。"
+  "about.networkNotice": "テレメトリなし。開いたサイトおよび Widevine CDM 取得用の Google との直接通信のみ行います。",
+  "about.securityNote": "各プロフィールのセッションは分離されたローカルパーティションに保存され、削除またはデータ消去時に破棄されます。PINはアプリ画面上の保護であり、物理的なディスク保護はOSの暗号化に依存します。"
 }

@@ -16,6 +16,7 @@ interface SettingsModalProps {
   t: (key: string, params?: Record<string, string | number>) => string;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onUpdateProfileLocale: (profileId: string, locale: LocaleCode) => Promise<void>;
+  onClearProfileData: (profileId: string) => Promise<void>;
   onDeleteProfile: (profileId: string) => Promise<void>;
   onClose: () => void;
 }
@@ -26,11 +27,13 @@ export function SettingsModal({
   t,
   onUpdateSettings,
   onUpdateProfileLocale,
+  onClearProfileData,
   onDeleteProfile,
   onClose,
 }: SettingsModalProps) {
   const [tab, setTab] = useState<'general' | 'about'>('general');
   const [decodeChanged, setDecodeChanged] = useState(false);
+  const [confirmingClearData, setConfirmingClearData] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const { settings, versions, widevineStatus } = appState;
@@ -38,6 +41,12 @@ export function SettingsModal({
   const handleDecodeChange = async (mode: VideoDecodeMode) => {
     await onUpdateSettings({ videoDecodeMode: mode });
     setDecodeChanged(true);
+  };
+
+  const handleConfirmClearData = async () => {
+    if (!activeProfile) return;
+    await onClearProfileData(activeProfile.id);
+    setConfirmingClearData(false);
   };
 
   const handleConfirmDelete = async () => {
@@ -157,15 +166,52 @@ export function SettingsModal({
               )}
             </div>
 
-            {activeProfile && !confirmingDelete && (
-              <div className="modal-footer" style={{ justifyContent: 'flex-start' }}>
+            {activeProfile && !confirmingDelete && !confirmingClearData && (
+              <div
+                className="modal-footer"
+                style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmingDelete(false);
+                    setConfirmingClearData(true);
+                  }}
+                >
+                  {t('settings.clearData')} ({activeProfile.name})
+                </button>
                 <button
                   type="button"
                   className="danger"
-                  onClick={() => setConfirmingDelete(true)}
+                  onClick={() => {
+                    setConfirmingClearData(false);
+                    setConfirmingDelete(true);
+                  }}
                 >
                   {t('settings.deleteProfile')} ({activeProfile.name})
                 </button>
+              </div>
+            )}
+
+            {activeProfile && confirmingClearData && (
+              <div className="modal-panel" style={{ background: 'var(--bg)' }}>
+                <p style={{ margin: 0 }}>
+                  {t('settings.clearDataConfirm', { name: activeProfile.name })}
+                </p>
+                <div className="modal-footer">
+                  <button type="button" onClick={() => setConfirmingClearData(false)}>
+                    {t('common.cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => {
+                      void handleConfirmClearData();
+                    }}
+                  >
+                    {t('settings.clearDataAction')}
+                  </button>
+                </div>
               </div>
             )}
 
@@ -226,6 +272,9 @@ export function SettingsModal({
 
             <p className="field-hint" style={{ margin: 0 }}>
               {t('about.networkNotice')}
+            </p>
+            <p className="field-hint" style={{ margin: 0 }}>
+              {t('about.securityNote')}
             </p>
             <p className="field-hint" style={{ margin: 0 }}>
               {t('about.nonAffiliation')}

@@ -85,3 +85,8 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** Soportar 9 idiomas desde el inicio en archivos JSON separados (`es`, `ca-valencia`, `ca`, `en`, `fr`, `de`, `it`, `pt`, `ja`), con **Valencià (`ca-valencia`, AVL)** y **Català (`ca`, IEC)** diferenciados. El catálogo del asistente de perfil muestra plataformas globales (incluyendo **Twitch** y servidores propios Plex/Jellyfin/Emby) más las recomendadas para el idioma/región (incluyendo **À Punt** y **3Cat**), permitiendo explorar otras regiones o añadir cualquier URL.
 - **Motivo:** Evitar confusiones entre variedades lingüísticas, cubrir a la mayor parte de la comunidad Linux/Steam Deck y dejar traducciones fáciles de ampliar por colaboradores.
 - **Estado:** Aprobada (2026-12-29).
+
+### Endurecimiento de seguridad y borrado real de particiones (`SECURITY.md`)
+- **Decisión:** Reforzar la seguridad del proceso principal, preload y renderer (verificación de `event.senderFrame` en todo IPC, `setPermissionCheckHandler` junto a `setPermissionRequestHandler`, CSP estricta con `connect-src 'none'`, bloqueo de `will-navigate`/`will-attach-webview`, rechazo explícito de `certificate-error`, permisos `0700`/`0600` en `genetta-store.json`, restricción de edición/limpieza al perfil activo desbloqueado), añadir borrado real de `Partitions/profile-<id>` al eliminar perfiles y botón de **Borrar datos de navegación** en Ajustes. Documentar el modelo de amenaza honesto en `SECURITY.md`.
+- **Motivo:** Garantizar aislamiento real de cuentas entre perfiles, evitar datos residuales en disco tras borrar un perfil y ofrecer transparencia verificable a los usuarios.
+- **Estado:** Aprobada (2026-12-29).

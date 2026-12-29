@@ -150,6 +150,13 @@ export function App() {
     return res;
   };
 
+  const handleClearProfileData = async (profileId: string) => {
+    const res = await window.genetta.clearProfileData(profileId);
+    if (res.ok) {
+      showToast(t('settings.dataCleared'));
+    }
+  };
+
   const handleUpdateShortcuts = async (shortcuts: ServiceShortcut[]) => {
     if (!activeProfile) return;
     const updated = await window.genetta.updateShortcuts(activeProfile.id, shortcuts);
@@ -275,6 +282,7 @@ export function App() {
           t={t}
           onUpdateSettings={handleUpdateSettings}
           onUpdateProfileLocale={handleUpdateProfileLocale}
+          onClearProfileData={handleClearProfileData}
           onDeleteProfile={async (id) => {
             await handleDeleteProfile(id);
           }}

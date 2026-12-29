@@ -127,9 +127,13 @@ export class GenettaStore {
   }
 
   private save(): void {
-    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+    fs.mkdirSync(path.dirname(this.filePath), { recursive: true, mode: 0o700 });
     const tmpPath = `${this.filePath}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(this.data, null, 2), 'utf-8');
+    fs.writeFileSync(tmpPath, JSON.stringify(this.data, null, 2), {
+      encoding: 'utf-8',
+      mode: 0o600,
+    });
+    fs.chmodSync(tmpPath, 0o600);
     fs.renameSync(tmpPath, this.filePath);
   }
 

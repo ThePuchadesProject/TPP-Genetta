@@ -284,6 +284,47 @@ function normalizeUrlForMatch(rawUrl: string): string {
   }
 }
 
+function isTrustedIpcSender(event: Electron.IpcMainInvokeEvent): boolean {
+  return Boolean(
+    mainWindow &&
+      !mainWindow.isDestroyed() &&
+      event.senderFrame === mainWindow.webContents.mainFrame,
+  );
+}
+
+function assertTrustedIpcSender(event: Electron.IpcMainInvokeEvent): void {
+  if (!isTrustedIpcSender(event)) {
+    throw new Error('Untrusted IPC sender');
+  }
+}
+
+async function clearProfilePartition(profileId: string, removeDir: boolean): Promise<void> {
+  const partSession = session.fromPartition(`persist:profile-${profileId}`);
+  try {
+    await partSession.clearStorageData();
+  } catch {
+    // Continue clearing remaining data
+  }
+  try {
+    await partSession.clearCache();
+  } catch {
+    // Continue clearing remaining data
+  }
+  try {
+    await partSession.clearAuthCache();
+  } catch {
+    // Continue cleanup
+  }
+  if (removeDir && /^[a-zA-Z0-9-]+$/.test(profileId)) {
+    const partDir = path.join(app.getPath('userData'), 'Partitions', `profile-${profileId}`);
+    try {
+      fs.rmSync(partDir, { recursive: true, force: true });
+    } catch {
+      // Directory may not exist or may still be closing
+    }
+  }
+}
+
 function createTabForProfile(
   profileId: string,
   url: string,
@@ -301,6 +342,9 @@ function createTabForProfile(
       return;
     }
     callback(false);
+  });
+  contentSession.setPermissionCheckHandler((_wc, permission) => {
+    return permission === 'mediaKeySystem' || permission === 'fullscreen';
   });
 
   const view = new WebContentsView({
@@ -382,14 +426,19 @@ function createTabForProfile(
 }
 
 function registerIpcHandlers(): void {
-  ipcMain.handle('app:get-state', () => buildAppState());
+  ipcMain.handle('app:get-state', (event) => {
+    assertTrustedIpcSender(event);
+    return buildAppState();
+  });
 
-  ipcMain.handle('settings:update', (_event, patch: unknown) => {
+  ipcMain.handle('settings:update', (event, patch: unknown) => {
+    assertTrustedIpcSender(event);
     const obj = (patch && typeof patch === 'object' ? patch : {}) as Partial<AppSettings>;
     return store.updateSettings(obj);
   });
 
-  ipcMain.handle('profile:create', (_event, input: unknown) => {
+  ipcMain.handle('profile:create', (event, input: unknown) => {
+    assertTrustedIpcSender(event);
     const payload = (input && typeof input === 'object' ? input : {}) as CreateProfileInput;
     const summary = store.createProfile(payload);
     destroyAllTabs();
@@ -398,12 +447,14 @@ function registerIpcHandlers(): void {
     return { profile: summary, state: buildAppState() };
   });
 
-  ipcMain.handle('profile:verify-pin', (_event, profileId: unknown, pin: unknown) => {
+  ipcMain.handle('profile:verify-pin', (event, profileId: unknown, pin: unknown) => {
+    assertTrustedIpcSender(event);
     if (typeof profileId !== 'string' || typeof pin !== 'string') return false;
     return store.verifyProfilePin(profileId, pin);
   });
 
-  ipcMain.handle('profile:select', (_event, profileId: unknown, pin: unknown) => {
+  ipcMain.handle('profile:select', (event, profileId: unknown, pin: unknown) => {
+    assertTrustedIpcSender(event);
     if (profileId === null) {
       destroyAllTabs();
       activeProfileId = null;
@@ -427,7 +478,8 @@ function registerIpcHandlers(): void {
     return { ok: true, state: buildAppState() };
   });
 
-  ipcMain.handle('profile:delete', (_event, profileId: unknown, pin?: unknown) => {
+  ipcMain.handle('profile:delete', async (event, profileId: unknown, pin?: unknown) => {
+    assertTrustedIpcSender(event);
     if (typeof profileId !== 'string') return { ok: false, error: 'invalid' };
     const profile = store.getRawProfile(profileId);
     if (!profile) return { ok: false, error: 'not-found' };
@@ -441,25 +493,44 @@ function registerIpcHandlers(): void {
     }
 
     const removed = store.deleteProfile(profileId);
-    if (removed && activeProfileId === profileId) {
-      destroyAllTabs();
-      activeProfileId = null;
-      emitWebState();
+    if (removed) {
+      if (activeProfileId === profileId) {
+        destroyAllTabs();
+        activeProfileId = null;
+        emitWebState();
+      }
+      await clearProfilePartition(profileId, true);
     }
     return { ok: removed, state: buildAppState() };
   });
 
-  ipcMain.handle('profile:update-locale', (_event, profileId: unknown, locale: unknown) => {
+  ipcMain.handle('profile:clear-data', async (event, profileId: unknown) => {
+    assertTrustedIpcSender(event);
+    if (typeof profileId !== 'string' || profileId !== activeProfileId) {
+      return { ok: false };
+    }
+    destroyAllTabs();
+    await clearProfilePartition(profileId, false);
+    emitWebState();
+    return { ok: true };
+  });
+
+  ipcMain.handle('profile:update-locale', (event, profileId: unknown, locale: unknown) => {
+    assertTrustedIpcSender(event);
     if (typeof profileId !== 'string' || typeof locale !== 'string') return null;
+    if (profileId !== activeProfileId) return null;
     return store.updateProfileLocale(profileId, locale as LocaleCode);
   });
 
-  ipcMain.handle('profile:update-shortcuts', (_event, profileId: unknown, shortcuts: unknown) => {
+  ipcMain.handle('profile:update-shortcuts', (event, profileId: unknown, shortcuts: unknown) => {
+    assertTrustedIpcSender(event);
     if (typeof profileId !== 'string' || !Array.isArray(shortcuts)) return null;
+    if (profileId !== activeProfileId) return null;
     return store.updateShortcuts(profileId, shortcuts as ServiceShortcut[]);
   });
 
-  ipcMain.handle('web:open', (_event, rawUrl: unknown, shortcutId?: unknown) => {
+  ipcMain.handle('web:open', (event, rawUrl: unknown, shortcutId?: unknown) => {
+    assertTrustedIpcSender(event);
     if (!activeProfileId) return { ok: false, error: 'no-profile' };
     if (typeof rawUrl !== 'string') return { ok: false, error: 'invalid' };
     const checked = validateServiceUrl(rawUrl);
@@ -502,7 +573,8 @@ function registerIpcHandlers(): void {
     return { ok: true, isHttps: checked.isHttps };
   });
 
-  ipcMain.handle('web:switch-tab', (_event, tabId: unknown) => {
+  ipcMain.handle('web:switch-tab', (event, tabId: unknown) => {
+    assertTrustedIpcSender(event);
     if (typeof tabId !== 'string' || !tabs.has(tabId)) return { ok: false };
     activeTabId = tabId;
     webVisible = true;
@@ -512,7 +584,8 @@ function registerIpcHandlers(): void {
     return { ok: true };
   });
 
-  ipcMain.handle('web:close-tab', (_event, tabId: unknown) => {
+  ipcMain.handle('web:close-tab', (event, tabId: unknown) => {
+    assertTrustedIpcSender(event);
     if (typeof tabId !== 'string' || !tabs.has(tabId)) return { ok: false };
     destroyTab(tabId);
     updateWebViewBounds();
@@ -520,7 +593,8 @@ function registerIpcHandlers(): void {
     return { ok: true };
   });
 
-  ipcMain.handle('web:close', () => {
+  ipcMain.handle('web:close', (event) => {
+    assertTrustedIpcSender(event);
     webVisible = false;
     webBarVisible = true;
     updateWebViewBounds();
@@ -528,7 +602,8 @@ function registerIpcHandlers(): void {
     return { ok: true };
   });
 
-  ipcMain.handle('web:nav', (_event, action: unknown, url?: unknown) => {
+  ipcMain.handle('web:nav', (event, action: unknown, url?: unknown) => {
+    assertTrustedIpcSender(event);
     const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
     if (!activeTab || activeTab.view.webContents.isDestroyed()) return { ok: false };
     const wc = activeTab.view.webContents;
@@ -560,14 +635,16 @@ function registerIpcHandlers(): void {
     return { ok: false };
   });
 
-  ipcMain.handle('web:set-bar-visible', (_event, visible: unknown) => {
+  ipcMain.handle('web:set-bar-visible', (event, visible: unknown) => {
+    assertTrustedIpcSender(event);
     webBarVisible = Boolean(visible);
     updateWebViewBounds();
     emitWebState();
     return webBarVisible;
   });
 
-  ipcMain.handle('window:toggle-fullscreen', () => {
+  ipcMain.handle('window:toggle-fullscreen', (event) => {
+    assertTrustedIpcSender(event);
     if (!mainWindow) return false;
     const next = !mainWindow.isFullScreen();
     setFullscreenMode(next);
@@ -605,6 +682,22 @@ async function createMainWindow(): Promise<void> {
   });
   mainWindow.webContents.on('before-input-event', handleGlobalShortcutInput);
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-attach-webview', (event) => {
+    event.preventDefault();
+  });
+  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+    const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+    if (devServerUrl) {
+      try {
+        if (new URL(targetUrl).origin === new URL(devServerUrl).origin) {
+          return;
+        }
+      } catch {
+        // Fall through to preventDefault
+      }
+    }
+    event.preventDefault();
+  });
 
   registerIpcHandlers();
 
@@ -616,7 +709,23 @@ async function createMainWindow(): Promise<void> {
   }
 }
 
+app.on('certificate-error', (event, _wc, _url, _error, _cert, callback) => {
+  event.preventDefault();
+  callback(false);
+});
+
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('will-attach-webview', (e) => {
+    e.preventDefault();
+  });
+});
+
 app.whenReady().then(async () => {
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => {
+    callback(false);
+  });
+  session.defaultSession.setPermissionCheckHandler(() => false);
+
   store = new GenettaStore(app.getPath('userData'));
   honestUserAgent = buildHonestUserAgent(session.defaultSession.getUserAgent());
   await initWidevine();

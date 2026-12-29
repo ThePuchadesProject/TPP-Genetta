@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('genetta', {
     ipcRenderer.invoke('profile:select', profileId, pin),
   deleteProfile: (profileId: string, pin?: string) =>
     ipcRenderer.invoke('profile:delete', profileId, pin),
+  clearProfileData: (profileId: string) =>
+    ipcRenderer.invoke('profile:clear-data', profileId),
   updateProfileLocale: (profileId: string, locale: LocaleCode) =>
     ipcRenderer.invoke('profile:update-locale', profileId, locale),
   updateShortcuts: (profileId: string, shortcuts: ServiceShortcut[]) =>

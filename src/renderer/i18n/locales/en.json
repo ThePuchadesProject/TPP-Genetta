@@ -122,6 +122,10 @@
   "settings.decodeHardware": "Hardware (VA-API)",
   "settings.decodeSoftware": "Software (CPU)",
   "settings.deleteProfile": "Delete active profile",
+  "settings.clearData": "Clear browsing data",
+  "settings.clearDataConfirm": "Clear cookies, active sessions, and cache for \"{name}\"? Your shortcuts will be kept.",
+  "settings.clearDataAction": "Clear data",
+  "settings.dataCleared": "Browsing data and sessions cleared.",
   "about.description": "Open-source web media hub for Steam Deck and Linux.",
   "about.version": "Version",
   "about.engine": "Engine",
@@ -129,5 +133,6 @@
   "about.license": "License",
   "about.author": "Author",
   "about.nonAffiliation": "TPP Genetta is an independent project and is not affiliated with or endorsed by any third-party platform.",
-  "about.networkNotice": "Zero telemetry. Direct connections only to websites you open and to Google to fetch or update Widevine CDM."
+  "about.networkNotice": "Zero telemetry. Direct connections only to websites you open and to Google to fetch or update Widevine CDM.",
+  "about.securityNote": "Each profile stores its sessions in an isolated local partition (removed on delete or when cleared). The profile PIN protects the interface; physical disk protection relies on OS disk encryption."
 }

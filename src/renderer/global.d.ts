@@ -25,6 +25,7 @@ export interface GenettaApi {
     profileId: string,
     pin?: string,
   ) => Promise<{ ok: boolean; error?: string; state?: AppStatePayload }>;
+  clearProfileData: (profileId: string) => Promise<{ ok: boolean }>;
   updateProfileLocale: (
     profileId: string,
     locale: LocaleCode,

@@ -122,6 +122,10 @@
   "settings.decodeHardware": "Hardware (VA-API)",
   "settings.decodeSoftware": "Software (CPU)",
   "settings.deleteProfile": "Eliminar perfil ativo",
+  "settings.clearData": "Limpar dados de navegação",
+  "settings.clearDataConfirm": "Limpar cookies, sessões ativas e cache de «{name}»? Os seus atalhos serão mantidos.",
+  "settings.clearDataAction": "Limpar dados",
+  "settings.dataCleared": "Dados de navegação e sessões limpos.",
   "about.description": "Centro multimédia web de código aberto para Steam Deck e Linux.",
   "about.version": "Versão",
   "about.engine": "Motor",
@@ -129,5 +133,6 @@
   "about.license": "Licença",
   "about.author": "Autor",
   "about.nonAffiliation": "TPP Genetta é um projeto independente e não é afiliado nem patrocinado por nenhuma plataforma de terceiros.",
-  "about.networkNotice": "Sem telemetria. Ligações diretas apenas aos sites abertos e à Google para o Widevine CDM."
+  "about.networkNotice": "Sem telemetria. Ligações diretas apenas aos sites abertos e à Google para o Widevine CDM.",
+  "about.securityNote": "Cada perfil guarda as sessões numa partição local isolada (removida ao eliminar o perfil ou limpar dados). O PIN protege a interface; a proteção física do disco depende da encriptação do sistema operativo."
 }

@@ -122,6 +122,10 @@
   "settings.decodeHardware": "Maquinari (VA-API)",
   "settings.decodeSoftware": "Programari (CPU)",
   "settings.deleteProfile": "Eliminar perfil actiu",
+  "settings.clearData": "Esborrar dades de navegació",
+  "settings.clearDataConfirm": "Vols esborrar les galetes, les sessions actives i la memòria cau de «{name}»? Es conservaran els teus accessos.",
+  "settings.clearDataAction": "Esborrar dades",
+  "settings.dataCleared": "Dades de navegació i sessions esborrades.",
   "about.description": "Centre multimèdia web de codi obert per a Steam Deck i Linux.",
   "about.version": "Versió",
   "about.engine": "Motor",
@@ -129,5 +133,6 @@
   "about.license": "Llicència",
   "about.author": "Autor",
   "about.nonAffiliation": "TPP Genetta és un projecte independent i no està afiliat ni recolzat per cap plataforma de tercers.",
-  "about.networkNotice": "Sense telemetria. Connexions directes només a les webs que obris i a Google per a descarregar o actualitzar Widevine CDM."
+  "about.networkNotice": "Sense telemetria. Connexions directes només a les webs que obris i a Google per a descarregar o actualitzar Widevine CDM.",
+  "about.securityNote": "Cada perfil guarda les seues sessions en una partició local aïllada (s'esborra en eliminar-lo o buidar les seues dades). El PIN protegix l'accés des de la interfície; protegir el disc davant d'accés físic depén del xifratge del sistema operatiu."
 }
