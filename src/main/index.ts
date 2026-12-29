@@ -355,9 +355,19 @@ function stopProgressTimer(): void {
   }
 }
 
+function getLiveWebContents(
+  tab: ManagedTab | undefined,
+): Electron.WebContents | null {
+  if (!tab) return null;
+  const wc = tab.view?.webContents;
+  if (!wc || wc.isDestroyed()) return null;
+  return wc;
+}
+
 async function saveTabProgress(tab: ManagedTab): Promise<void> {
-  if (!activeProfileId || tab.view.webContents.isDestroyed()) return;
-  const wc = tab.view.webContents;
+  if (!activeProfileId) return;
+  const wc = getLiveWebContents(tab);
+  if (!wc) return;
   const url = wc.getURL();
   if (!url.startsWith('https://') && !url.startsWith('http://')) return;
   const domain = extractDomain(url);
@@ -394,8 +404,8 @@ function ensureProgressTimer(): void {
   if (progressTimerHandle) return;
   progressTimerHandle = setInterval(() => {
     for (const tab of tabs.values()) {
-      const wc = tab.view.webContents;
-      if (wc.isDestroyed()) continue;
+      const wc = getLiveWebContents(tab);
+      if (!wc) continue;
       if (tab.id === activeTabId || wc.isCurrentlyAudible()) {
         void saveTabProgress(tab);
       }
@@ -409,9 +419,11 @@ function scheduleResumeSeek(tab: ManagedTab): void {
   const targetSec = tab.pendingResumePos;
   for (const delay of [1000, 2500, 4500, 7500, 11000]) {
     const timer = setTimeout(() => {
-      if (tab.view.webContents.isDestroyed()) return;
+      if (!tabs.has(tab.id)) return;
+      const wc = getLiveWebContents(tab);
+      if (!wc) return;
       if (tab.pendingResumePos !== targetSec) return;
-      void seekVideoIfNearStart(tab.view.webContents, targetSec).then((done) => {
+      void seekVideoIfNearStart(wc, targetSec).then((done) => {
         if (done && tab.pendingResumePos === targetSec) {
           tab.pendingResumePos = undefined;
         }
@@ -456,8 +468,8 @@ function updatePowerSaveBlocker(): void {
   let anyAudible = false;
   if (enabled) {
     for (const tab of tabs.values()) {
-      const wc = tab.view.webContents;
-      if (!wc.isDestroyed() && wc.isCurrentlyAudible() && !wc.isAudioMuted()) {
+      const wc = getLiveWebContents(tab);
+      if (wc && wc.isCurrentlyAudible() && !wc.isAudioMuted()) {
         anyAudible = true;
         break;
       }
@@ -473,8 +485,8 @@ function updatePowerSaveBlocker(): void {
 }
 
 function getTabInfo(tab: ManagedTab): WebTabInfo {
-  const wc = tab.view.webContents;
-  if (wc.isDestroyed()) {
+  const wc = getLiveWebContents(tab);
+  if (!wc) {
     return {
       id: tab.id,
       shortcutId: tab.shortcutId,
@@ -721,7 +733,7 @@ function updateWebViewBounds(): void {
   const rightOffset = !pipMode && mediaPanelOpen ? MEDIA_PANEL_WIDTH : 0;
 
   for (const [id, tab] of tabs.entries()) {
-    if (tab.view.webContents.isDestroyed()) continue;
+    if (!getLiveWebContents(tab)) continue;
     if (webVisible && id === activeTabId) {
       tab.view.setBounds({
         x: 0,
@@ -738,6 +750,7 @@ function updateWebViewBounds(): void {
 function destroyTab(tabId: string): void {
   const tab = tabs.get(tabId);
   if (!tab) return;
+  tab.pendingResumePos = undefined;
   if (mainWindow) {
     try {
       mainWindow.contentView.removeChildView(tab.view);
@@ -745,8 +758,9 @@ function destroyTab(tabId: string): void {
       // Already detached
     }
   }
-  if (!tab.view.webContents.isDestroyed()) {
-    tab.view.webContents.close();
+  const wc = getLiveWebContents(tab);
+  if (wc) {
+    wc.close();
   }
   tabs.delete(tabId);
   tabCursorPos.delete(tabId);
