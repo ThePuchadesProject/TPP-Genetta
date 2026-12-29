@@ -213,6 +213,7 @@ export async function readVideoStats(
 ): Promise<VideoStatsPayload> {
   const empty: VideoStatsPayload = {
     hasVideo: false,
+    hasMedia: false,
     paused: true,
     muted: false,
     volume: 1,
@@ -233,24 +234,48 @@ export async function readVideoStats(
     const videos = Array.from(document.querySelectorAll('video'));
     const v = videos.find(x => !x.paused && x.readyState >= 2)
       || videos.sort((a, b) => (b.videoWidth * b.videoHeight) - (a.videoWidth * a.videoHeight))[0];
-    if (!v) return null;
-    const q = typeof v.getVideoPlaybackQuality === 'function' ? v.getVideoPlaybackQuality() : null;
-    return {
-      paused: Boolean(v.paused),
-      muted: Boolean(v.muted),
-      volume: Number(v.volume ?? 1),
-      playbackRate: Number(v.playbackRate ?? 1),
-      width: Number(v.videoWidth ?? 0),
-      height: Number(v.videoHeight ?? 0),
-      totalFrames: Number(q?.totalVideoFrames ?? 0),
-      droppedFrames: Number(q?.droppedVideoFrames ?? 0),
-      currentTime: Number(v.currentTime ?? 0),
-      duration: Number.isFinite(v.duration) ? Number(v.duration) : 0,
-    };
+    if (v) {
+      const q = typeof v.getVideoPlaybackQuality === 'function' ? v.getVideoPlaybackQuality() : null;
+      return {
+        hasVideo: true,
+        hasMedia: true,
+        paused: Boolean(v.paused),
+        muted: Boolean(v.muted),
+        volume: Number(v.volume ?? 1),
+        playbackRate: Number(v.playbackRate ?? 1),
+        width: Number(v.videoWidth ?? 0),
+        height: Number(v.videoHeight ?? 0),
+        totalFrames: Number(q?.totalVideoFrames ?? 0),
+        droppedFrames: Number(q?.droppedVideoFrames ?? 0),
+        currentTime: Number(v.currentTime ?? 0),
+        duration: Number.isFinite(v.duration) ? Number(v.duration) : 0,
+      };
+    }
+    const audios = Array.from(document.querySelectorAll('audio'));
+    const a = audios.find(x => !x.paused) || audios[0];
+    if (a) {
+      return {
+        hasVideo: false,
+        hasMedia: true,
+        paused: Boolean(a.paused),
+        muted: Boolean(a.muted),
+        volume: Number(a.volume ?? 1),
+        playbackRate: Number(a.playbackRate ?? 1),
+        width: 0,
+        height: 0,
+        totalFrames: 0,
+        droppedFrames: 0,
+        currentTime: Number(a.currentTime ?? 0),
+        duration: Number.isFinite(a.duration) ? Number(a.duration) : 0,
+      };
+    }
+    return null;
   })();`;
 
   try {
     const raw = (await wc.executeJavaScript(script, true)) as {
+      hasVideo: boolean;
+      hasMedia: boolean;
       paused: boolean;
       muted: boolean;
       volume: number;
@@ -265,23 +290,24 @@ export async function readVideoStats(
 
     if (!raw) return empty;
 
-    const now = Date.now();
-    const prev = fpsSamples.get(wc);
     let fps: number | null = null;
-    if (prev && raw.totalFrames >= prev.frames && now - prev.time >= 400) {
-      const df = raw.totalFrames - prev.frames;
-      const dt = (now - prev.time) / 1000;
-      if (df > 0 && dt > 0) {
-        fps = Number((df / dt).toFixed(1));
+    if (raw.hasVideo) {
+      const now = Date.now();
+      const prev = fpsSamples.get(wc);
+      if (prev && raw.totalFrames >= prev.frames && now - prev.time >= 400) {
+        const df = raw.totalFrames - prev.frames;
+        const dt = (now - prev.time) / 1000;
+        if (df > 0 && dt > 0) {
+          fps = Number((df / dt).toFixed(1));
+        }
       }
+      fpsSamples.set(wc, { time: now, frames: raw.totalFrames });
     }
-    fpsSamples.set(wc, { time: now, frames: raw.totalFrames });
 
     return {
-      hasVideo: true,
       ...raw,
       fps,
-      suggestedHz: suggestOledHz(fps),
+      suggestedHz: raw.hasVideo ? suggestOledHz(fps) : null,
       decodeMode,
     };
   } catch {

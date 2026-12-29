@@ -1,5 +1,12 @@
 import fs from 'fs';
-import type { GamepadUiAction } from '../shared/types.js';
+import {
+  DEFAULT_GAMEPAD_BINDINGS,
+  type ControllerStyle,
+  type DetectedGamepadInfo,
+  type GamepadSettings,
+  type GamepadUiAction,
+  type LogicalButton,
+} from '../shared/types.js';
 
 export type GamepadWebButton =
   | 'click'
@@ -21,20 +28,12 @@ export interface LinuxGamepadCallbacks {
   onWebMove: (dx: number, dy: number) => void;
   onWebScroll: (dy: number) => void;
   onWebButton: (btn: GamepadWebButton) => void;
+  onLogicalButton: (button: LogicalButton, info: DetectedGamepadInfo) => void;
 }
 
 interface ControllerProfile {
   name: 'xbox' | 'playstation' | 'nintendo';
-  buttons: {
-    confirm: number;
-    back: number;
-    playPause: number;
-    panel: number;
-    prevTab: number;
-    nextTab: number;
-    fullscreen: number;
-    homeMenu: number;
-  };
+  buttonToLogical: Record<number, LogicalButton>;
   axes: {
     lx: number;
     ly: number;
@@ -47,6 +46,8 @@ interface ControllerProfile {
 
 interface DeviceSlot {
   index: number;
+  deviceName: string;
+  style: ControllerStyle;
   profile: ControllerProfile;
   fd: number;
   leftover: Buffer;
@@ -55,15 +56,17 @@ interface DeviceSlot {
 
 const XBOX_PROFILE: ControllerProfile = {
   name: 'xbox',
-  buttons: {
-    confirm: 0,
-    back: 1,
-    playPause: 2,
-    panel: 3, // Y
-    prevTab: 4,
-    nextTab: 5,
-    fullscreen: 6,
-    homeMenu: 7,
+  buttonToLogical: {
+    0: 'a',
+    1: 'b',
+    2: 'x',
+    3: 'y',
+    4: 'lb',
+    5: 'rb',
+    6: 'view',
+    7: 'menu',
+    9: 'l3',
+    10: 'r3',
   },
   axes: {
     lx: 0,
@@ -77,15 +80,17 @@ const XBOX_PROFILE: ControllerProfile = {
 
 const PLAYSTATION_PROFILE: ControllerProfile = {
   name: 'playstation',
-  buttons: {
-    confirm: 0, // Cross
-    back: 1, // Circle
-    panel: 2, // Triangle (hid-playstation BTN_NORTH)
-    playPause: 3, // Square (hid-playstation BTN_WEST)
-    prevTab: 4, // L1
-    nextTab: 5, // R1
-    fullscreen: 8, // Share / Create
-    homeMenu: 9, // Options
+  buttonToLogical: {
+    0: 'a', // Cross
+    1: 'b', // Circle
+    2: 'y', // Triangle (hid-playstation BTN_NORTH)
+    3: 'x', // Square (hid-playstation BTN_WEST)
+    4: 'lb', // L1
+    5: 'rb', // R1
+    8: 'view', // Share / Create
+    9: 'menu', // Options
+    11: 'l3',
+    12: 'r3',
   },
   axes: {
     lx: 0,
@@ -99,15 +104,17 @@ const PLAYSTATION_PROFILE: ControllerProfile = {
 
 const NINTENDO_PROFILE: ControllerProfile = {
   name: 'nintendo',
-  buttons: {
-    back: 0, // B
-    confirm: 1, // A
-    playPause: 2, // Y
-    panel: 3, // X
-    prevTab: 4, // L
-    nextTab: 5, // R
-    fullscreen: 8, // Minus
-    homeMenu: 9, // Plus
+  buttonToLogical: {
+    0: 'b', // B
+    1: 'a', // A
+    2: 'x', // Y
+    3: 'y', // X
+    4: 'lb', // L
+    5: 'rb', // R
+    8: 'view', // Minus
+    9: 'menu', // Plus
+    10: 'l3',
+    11: 'r3',
   },
   axes: {
     lx: 0,
@@ -130,29 +137,40 @@ const SCROLL_DEADZONE = 0.25;
 const UI_DIR_THRESHOLD = 0.55;
 const REPEAT_DELAY_MS = 320;
 const REPEAT_INTERVAL_MS = 120;
-const MAX_CURSOR_SPEED = 16;
+const BASE_CURSOR_SPEED = 16;
 const MAX_SCROLL_SPEED = 42;
 const SCAN_INTERVAL_MS = 3000;
 
-function detectProfileForDevice(jsIndex: number): ControllerProfile {
+function detectDevice(
+  jsIndex: number,
+  isSteamOS: boolean,
+): { profile: ControllerProfile; style: ControllerStyle; deviceName: string } {
+  let deviceName = 'Controller';
   try {
-    const devName = fs
+    deviceName = fs
       .readFileSync(`/sys/class/input/js${jsIndex}/device/name`, 'utf-8')
       .trim();
-    if (/sony|dualsense|dualshock|wireless controller|ps[45]/i.test(devName)) {
-      return PLAYSTATION_PROFILE;
-    }
-    if (/nintendo|pro controller|joy-con/i.test(devName)) {
-      return NINTENDO_PROFILE;
-    }
   } catch {
-    // Default to standard Xbox / Steam Input layout
+    // Use default label
   }
-  return XBOX_PROFILE;
+
+  if (/sony|dualsense|dualshock|wireless controller|ps[45]/i.test(deviceName)) {
+    return { profile: PLAYSTATION_PROFILE, style: 'playstation', deviceName };
+  }
+  if (/nintendo|pro controller|joy-con/i.test(deviceName)) {
+    return { profile: NINTENDO_PROFILE, style: 'nintendo', deviceName };
+  }
+  if (/steam|valve|neptune/i.test(deviceName) || isSteamOS) {
+    return { profile: XBOX_PROFILE, style: 'steamdeck', deviceName };
+  }
+  return { profile: XBOX_PROFILE, style: 'xbox', deviceName };
 }
 
 export class LinuxGamepad {
   private readonly callbacks: LinuxGamepadCallbacks;
+  private readonly isSteamOS: boolean;
+  private settings: GamepadSettings;
+  private captureMode = false;
   private readonly slots = new Map<number, DeviceSlot>();
   private readonly readBuf = Buffer.alloc(EVENT_SIZE * 16);
   private tickTimer: NodeJS.Timeout | null = null;
@@ -162,8 +180,44 @@ export class LinuxGamepad {
   private lastUiDir: 'up' | 'down' | 'left' | 'right' | null = null;
   private nextRepeatAt = 0;
 
-  constructor(callbacks: LinuxGamepadCallbacks) {
+  constructor(
+    callbacks: LinuxGamepadCallbacks,
+    isSteamOS: boolean,
+    initialSettings?: GamepadSettings,
+  ) {
     this.callbacks = callbacks;
+    this.isSteamOS = isSteamOS;
+    this.settings = initialSettings ?? {
+      cursorSpeed: 1,
+      bindings: {
+        ui: { ...DEFAULT_GAMEPAD_BINDINGS.ui },
+        web: { ...DEFAULT_GAMEPAD_BINDINGS.web },
+      },
+    };
+  }
+
+  setSettings(settings: GamepadSettings): void {
+    this.settings = settings;
+  }
+
+  setCaptureMode(enabled: boolean): void {
+    this.captureMode = enabled;
+  }
+
+  getDetectedInfo(): DetectedGamepadInfo {
+    const first = this.slots.values().next().value as DeviceSlot | undefined;
+    if (first) {
+      return {
+        connected: true,
+        style: first.style,
+        name: first.deviceName,
+      };
+    }
+    return {
+      connected: false,
+      style: this.isSteamOS ? 'steamdeck' : 'xbox',
+      name: null,
+    };
   }
 
   start(): void {
@@ -177,6 +231,7 @@ export class LinuxGamepad {
 
   stop(): void {
     this.stopped = true;
+    this.captureMode = false;
     if (this.scanTimer) {
       clearInterval(this.scanTimer);
       this.scanTimer = null;
@@ -204,9 +259,12 @@ export class LinuxGamepad {
   private openSlot(index: number, devPath: string): void {
     try {
       const fd = fs.openSync(devPath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+      const { profile, style, deviceName } = detectDevice(index, this.isSteamOS);
       const slot: DeviceSlot = {
         index,
-        profile: detectProfileForDevice(index),
+        deviceName,
+        style,
+        profile,
         fd,
         leftover: Buffer.alloc(0),
         axes: new Map<number, number>(),
@@ -279,7 +337,7 @@ export class LinuxGamepad {
         const prev = slot.axes.get(number) ?? 0;
         slot.axes.set(number, normalized);
 
-        if (!isInit && this.callbacks.isWebActive()) {
+        if (!isInit && !this.captureMode && this.callbacks.isWebActive()) {
           if (number === slot.profile.axes.dpadX) {
             if (normalized <= -0.5 && prev > -0.5) this.callbacks.onWebButton('dpad-left');
             if (normalized >= 0.5 && prev < 0.5) this.callbacks.onWebButton('dpad-right');
@@ -289,48 +347,43 @@ export class LinuxGamepad {
           }
         }
       } else if (type === JS_EVENT_BUTTON && !isInit && value === 1) {
-        this.handleButtonPress(slot.profile, number);
+        const logical = slot.profile.buttonToLogical[number];
+        if (!logical) continue;
+
+        const info: DetectedGamepadInfo = {
+          connected: true,
+          style: slot.style,
+          name: slot.deviceName,
+        };
+        this.callbacks.onLogicalButton(logical, info);
+
+        if (!this.captureMode) {
+          this.dispatchLogicalButton(logical);
+        }
       }
     }
 
     slot.leftover = Buffer.from(combined.subarray(offset));
   }
 
-  private handleButtonPress(profile: ControllerProfile, button: number): void {
-    const b = profile.buttons;
+  private dispatchLogicalButton(btn: LogicalButton): void {
+    const { ui, web } = this.settings.bindings;
 
     if (this.callbacks.isWebActive()) {
-      if (button === b.confirm) {
-        this.callbacks.onWebButton('click');
-      } else if (button === b.back) {
-        this.callbacks.onWebButton('back');
-      } else if (button === b.playPause) {
-        this.callbacks.onWebButton('play-pause');
-      } else if (button === b.panel) {
-        this.callbacks.onWebButton('toggle-panel');
-      } else if (button === b.prevTab) {
-        this.callbacks.onWebButton('prev-tab');
-      } else if (button === b.nextTab) {
-        this.callbacks.onWebButton('next-tab');
-      } else if (button === b.fullscreen) {
-        this.callbacks.onWebButton('fullscreen');
-      } else if (button === b.homeMenu) {
-        this.callbacks.onWebButton('home');
-      }
+      if (btn === web.click) this.callbacks.onWebButton('click');
+      else if (btn === web.back) this.callbacks.onWebButton('back');
+      else if (btn === web.playPause) this.callbacks.onWebButton('play-pause');
+      else if (btn === web.togglePanel) this.callbacks.onWebButton('toggle-panel');
+      else if (btn === web.prevTab) this.callbacks.onWebButton('prev-tab');
+      else if (btn === web.nextTab) this.callbacks.onWebButton('next-tab');
+      else if (btn === web.fullscreen) this.callbacks.onWebButton('fullscreen');
+      else if (btn === web.home) this.callbacks.onWebButton('home');
       return;
     }
 
-    if (button === b.confirm) {
-      this.callbacks.onUiAction('confirm');
-    } else if (button === b.back) {
-      this.callbacks.onUiAction('back');
-    } else if (button === b.prevTab) {
-      this.callbacks.onUiAction('prev-tab');
-    } else if (button === b.nextTab) {
-      this.callbacks.onUiAction('next-tab');
-    } else if (button === b.homeMenu) {
-      this.callbacks.onUiAction('menu');
-    }
+    if (btn === ui.confirm) this.callbacks.onUiAction('confirm');
+    else if (btn === ui.back) this.callbacks.onUiAction('back');
+    else if (btn === ui.menu) this.callbacks.onUiAction('menu');
   }
 
   private onTick(): void {
@@ -339,6 +392,8 @@ export class LinuxGamepad {
     for (const slot of [...this.slots.values()]) {
       this.drainSlot(slot);
     }
+
+    if (this.captureMode) return;
 
     let lx = 0;
     let ly = 0;
@@ -373,7 +428,7 @@ export class LinuxGamepad {
       const mag = Math.hypot(lx, ly);
       if (mag > STICK_DEADZONE) {
         const scaled = (mag - STICK_DEADZONE) / (1 - STICK_DEADZONE);
-        const speed = scaled * scaled * MAX_CURSOR_SPEED;
+        const speed = scaled * scaled * BASE_CURSOR_SPEED * this.settings.cursorSpeed;
         this.callbacks.onWebMove((lx / mag) * speed, (ly / mag) * speed);
       }
 

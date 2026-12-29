@@ -57,8 +57,70 @@ export type MediaControlAction =
   | 'set-volume'
   | 'set-rate';
 
+export type LogicalButton =
+  | 'a'
+  | 'b'
+  | 'x'
+  | 'y'
+  | 'lb'
+  | 'rb'
+  | 'view'
+  | 'menu'
+  | 'l3'
+  | 'r3';
+
+export type ControllerStyle = 'steamdeck' | 'xbox' | 'playstation' | 'nintendo';
+
+export interface GamepadBindings {
+  ui: {
+    confirm: LogicalButton;
+    back: LogicalButton;
+    menu: LogicalButton;
+  };
+  web: {
+    click: LogicalButton;
+    back: LogicalButton;
+    playPause: LogicalButton;
+    togglePanel: LogicalButton;
+    prevTab: LogicalButton;
+    nextTab: LogicalButton;
+    fullscreen: LogicalButton;
+    home: LogicalButton;
+  };
+}
+
+export const DEFAULT_GAMEPAD_BINDINGS: GamepadBindings = {
+  ui: {
+    confirm: 'a',
+    back: 'b',
+    menu: 'menu',
+  },
+  web: {
+    click: 'a',
+    back: 'b',
+    playPause: 'x',
+    togglePanel: 'y',
+    prevTab: 'lb',
+    nextTab: 'rb',
+    fullscreen: 'view',
+    home: 'menu',
+  },
+};
+
+export interface GamepadSettings {
+  bindings: GamepadBindings;
+  cursorSpeed: number;
+}
+
+export interface DetectedGamepadInfo {
+  connected: boolean;
+  style: ControllerStyle;
+  name: string | null;
+}
+
 export interface VideoStatsPayload {
   hasVideo: boolean;
+  hasMedia: boolean;
   paused: boolean;
   muted: boolean;
   volume: number;
@@ -146,6 +208,7 @@ export interface AppSettings {
   animationsEnabled: boolean;
   videoDecodeMode: VideoDecodeMode;
   autoCheckUpdates: boolean;
+  gamepad: GamepadSettings;
 }
 
 export interface WidevineStatusInfo {

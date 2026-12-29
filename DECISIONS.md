@@ -120,3 +120,8 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** Añadir un panel lateral derecho acoplado de `310 px` (estilo «Sin cajas», sin tapar el vídeo) accesible desde `WebBar` o con `Y`/`△`/`X` en el mando. Incluye controles comunes (`-10s`, pausa/reproducir, `+10s`, volumen/silenciar, velocidad), temporizador de apagado (`15/30/60 min`), filtros CSS + nitidez SVG `<feConvolveMatrix>` en cola serializada guardados por dominio en cada perfil, y estadísticas reales (`resolución`, `fps` + sugerencia de Hz OLED, perdidos, VA-API/CPU).
 - **Motivo:** Consolidar los hallazgos validados en la Fase 0 en una herramienta práctica durante la reproducción.
 - **Estado:** Aprobada (2026-12-29).
+
+### Controles configurables en la app con vista previa SVG adaptativa
+- **Decisión:** Añadir la pestaña **Ajustes → Controles** (`src/renderer/components/ControllerSettings.tsx`) con siluetas SVG diferenciadas para **Steam Deck**, **Xbox**, **PlayStation** y **Nintendo Switch** (auto-detectadas + selector manual), iluminación en vivo al pulsar botones, remapeo por captura física o desplegable (guardado en `genetta-store.json` usando botones lógicos) y velocidad del cursor virtual. Indicar explícitamente que `L4/L5/R4/R5` en Steam Deck solo se exponen en Steam Input.
+- **Motivo:** Permitir personalizar controles con independencia de Steam Input en cualquier Linux/mando sin simular botones traseros inaccesibles.
+- **Estado:** Aprobada (2026-12-29).

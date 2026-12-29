@@ -250,44 +250,53 @@ function handleGamepadWebButton(btn: GamepadWebButton): void {
 
 function startGamepad(): void {
   if (gamepad) return;
-  gamepad = new LinuxGamepad({
-    isWebActive: () => webVisible && Boolean(activeTabId),
-    onUiAction: (action) => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('gamepad:action', action);
-      }
+  gamepad = new LinuxGamepad(
+    {
+      isWebActive: () => webVisible && Boolean(activeTabId),
+      onUiAction: (action) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('gamepad:action', action);
+        }
+      },
+      onLogicalButton: (button, info) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('gamepad:logical-button', { button, info });
+        }
+      },
+      onWebMove: (dx, dy) => {
+        if (!webVisible || !activeTabId) return;
+        const tab = tabs.get(activeTabId);
+        if (!tab || tab.view.webContents.isDestroyed()) return;
+        const bounds = getActiveTabBounds();
+        const pos = getOrInitCursorPos(tab.id);
+        pos.x = Math.max(0, Math.min(bounds.width - 1, pos.x + dx));
+        pos.y = Math.max(0, Math.min(bounds.height - 1, pos.y + dy));
+        const wc = tab.view.webContents;
+        wc.sendInputEvent({
+          type: 'mouseMove',
+          x: Math.round(pos.x),
+          y: Math.round(pos.y),
+        });
+        updateVirtualCursorOverlay(wc, pos.x, pos.y);
+      },
+      onWebScroll: (dy) => {
+        if (!webVisible || !activeTabId) return;
+        const tab = tabs.get(activeTabId);
+        if (!tab || tab.view.webContents.isDestroyed()) return;
+        const pos = getOrInitCursorPos(tab.id);
+        tab.view.webContents.sendInputEvent({
+          type: 'mouseWheel',
+          x: Math.round(pos.x),
+          y: Math.round(pos.y),
+          deltaX: 0,
+          deltaY: Math.round(dy),
+        });
+      },
+      onWebButton: handleGamepadWebButton,
     },
-    onWebMove: (dx, dy) => {
-      if (!webVisible || !activeTabId) return;
-      const tab = tabs.get(activeTabId);
-      if (!tab || tab.view.webContents.isDestroyed()) return;
-      const bounds = getActiveTabBounds();
-      const pos = getOrInitCursorPos(tab.id);
-      pos.x = Math.max(0, Math.min(bounds.width - 1, pos.x + dx));
-      pos.y = Math.max(0, Math.min(bounds.height - 1, pos.y + dy));
-      const wc = tab.view.webContents;
-      wc.sendInputEvent({
-        type: 'mouseMove',
-        x: Math.round(pos.x),
-        y: Math.round(pos.y),
-      });
-      updateVirtualCursorOverlay(wc, pos.x, pos.y);
-    },
-    onWebScroll: (dy) => {
-      if (!webVisible || !activeTabId) return;
-      const tab = tabs.get(activeTabId);
-      if (!tab || tab.view.webContents.isDestroyed()) return;
-      const pos = getOrInitCursorPos(tab.id);
-      tab.view.webContents.sendInputEvent({
-        type: 'mouseWheel',
-        x: Math.round(pos.x),
-        y: Math.round(pos.y),
-        deltaX: 0,
-        deltaY: Math.round(dy),
-      });
-    },
-    onWebButton: handleGamepadWebButton,
-  });
+    isSteamOS(),
+    store.getSettings().gamepad,
+  );
   gamepad.start();
 }
 
@@ -828,6 +837,7 @@ function registerIpcHandlers(): void {
     const obj = (patch && typeof patch === 'object' ? patch : {}) as Partial<AppSettings>;
     const updated = store.updateSettings(obj);
     applyAppTheme(updated.theme);
+    gamepad?.setSettings(updated.gamepad);
     return updated;
   });
 
@@ -1126,6 +1136,7 @@ function registerIpcHandlers(): void {
     if (!activeTab || activeTab.view.webContents.isDestroyed()) {
       return {
         hasVideo: false,
+        hasMedia: false,
         paused: true,
         muted: false,
         volume: 1,
@@ -1147,6 +1158,22 @@ function registerIpcHandlers(): void {
   ipcMain.handle('media:set-sleep-timer', (event, minutes: unknown) => {
     assertTrustedIpcSender(event);
     return setSleepTimer(typeof minutes === 'number' ? minutes : null);
+  });
+
+  ipcMain.handle('gamepad:get-info', (event) => {
+    assertTrustedIpcSender(event);
+    return (
+      gamepad?.getDetectedInfo() ?? {
+        connected: false,
+        style: isSteamOS() ? 'steamdeck' : 'xbox',
+        name: null,
+      }
+    );
+  });
+
+  ipcMain.handle('gamepad:set-capture', (event, enabled: unknown) => {
+    assertTrustedIpcSender(event);
+    gamepad?.setCaptureMode(Boolean(enabled));
   });
 }
 

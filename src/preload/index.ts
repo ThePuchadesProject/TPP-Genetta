@@ -4,9 +4,11 @@ import type {
   AppStatePayload,
   BlockedKidsPayload,
   CreateProfileInput,
+  DetectedGamepadInfo,
   GamepadUiAction,
   ImageFilterProfile,
   LocaleCode,
+  LogicalButton,
   MediaControlAction,
   ServiceShortcut,
   UpdateStatePayload,
@@ -63,6 +65,18 @@ contextBridge.exposeInMainWorld('genetta', {
     const listener = (_event: Electron.IpcRendererEvent, action: GamepadUiAction) => cb(action);
     ipcRenderer.on('gamepad:action', listener);
     return () => ipcRenderer.removeListener('gamepad:action', listener);
+  },
+  getGamepadInfo: () => ipcRenderer.invoke('gamepad:get-info'),
+  setGamepadCapture: (enabled: boolean) => ipcRenderer.invoke('gamepad:set-capture', enabled),
+  onGamepadLogicalButton: (
+    cb: (payload: { button: LogicalButton; info: DetectedGamepadInfo }) => void,
+  ) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      payload: { button: LogicalButton; info: DetectedGamepadInfo },
+    ) => cb(payload);
+    ipcRenderer.on('gamepad:logical-button', listener);
+    return () => ipcRenderer.removeListener('gamepad:logical-button', listener);
   },
   onWebStateChanged: (cb: (state: WebStatePayload) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: WebStatePayload) => cb(state);

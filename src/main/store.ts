@@ -2,11 +2,15 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {
+  DEFAULT_GAMEPAD_BINDINGS,
   DEFAULT_IMAGE_FILTER,
   type AppSettings,
   type CreateProfileInput,
+  type GamepadBindings,
+  type GamepadSettings,
   type ImageFilterProfile,
   type LocaleCode,
+  type LogicalButton,
   type ProfileSummary,
   type ServiceShortcut,
   type TextSize,
@@ -61,6 +65,67 @@ interface StoreFile {
   profiles: StoredProfile[];
 }
 
+const VALID_LOGICAL_BUTTONS = new Set<LogicalButton>([
+  'a',
+  'b',
+  'x',
+  'y',
+  'lb',
+  'rb',
+  'view',
+  'menu',
+  'l3',
+  'r3',
+]);
+
+function cloneDefaultGamepadSettings(): GamepadSettings {
+  return {
+    cursorSpeed: 1,
+    bindings: {
+      ui: { ...DEFAULT_GAMEPAD_BINDINGS.ui },
+      web: { ...DEFAULT_GAMEPAD_BINDINGS.web },
+    },
+  };
+}
+
+function sanitizeButton(val: unknown, fallback: LogicalButton): LogicalButton {
+  return typeof val === 'string' && VALID_LOGICAL_BUTTONS.has(val as LogicalButton)
+    ? (val as LogicalButton)
+    : fallback;
+}
+
+function sanitizeGamepadSettings(raw: unknown): GamepadSettings {
+  const def = cloneDefaultGamepadSettings();
+  if (!raw || typeof raw !== 'object') return def;
+  const obj = raw as Partial<GamepadSettings>;
+  const speed =
+    typeof obj.cursorSpeed === 'number' && Number.isFinite(obj.cursorSpeed)
+      ? Math.max(0.5, Math.min(2, Number(obj.cursorSpeed.toFixed(2))))
+      : 1;
+  const uiRaw = (obj.bindings?.ui ?? {}) as Partial<GamepadBindings['ui']>;
+  const webRaw = (obj.bindings?.web ?? {}) as Partial<GamepadBindings['web']>;
+  return {
+    cursorSpeed: speed,
+    bindings: {
+      ui: {
+        confirm: sanitizeButton(uiRaw.confirm, def.bindings.ui.confirm),
+        back: sanitizeButton(uiRaw.back, def.bindings.ui.back),
+        menu: sanitizeButton(uiRaw.menu, def.bindings.ui.menu),
+      },
+      web: {
+        click: sanitizeButton(webRaw.click, def.bindings.web.click),
+        back: sanitizeButton(webRaw.back, def.bindings.web.back),
+        playPause: sanitizeButton(webRaw.playPause, def.bindings.web.playPause),
+        togglePanel: sanitizeButton(webRaw.togglePanel, def.bindings.web.togglePanel),
+        prevTab: sanitizeButton(webRaw.prevTab, def.bindings.web.prevTab),
+        nextTab: sanitizeButton(webRaw.nextTab, def.bindings.web.nextTab),
+        fullscreen: sanitizeButton(webRaw.fullscreen, def.bindings.web.fullscreen),
+        home: sanitizeButton(webRaw.home, def.bindings.web.home),
+      },
+    },
+  };
+}
+
 const DEFAULT_SETTINGS: AppSettings = {
   locale: 'en',
   onboardingCompleted: false,
@@ -69,6 +134,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   animationsEnabled: true,
   videoDecodeMode: 'hardware',
   autoCheckUpdates: true,
+  gamepad: cloneDefaultGamepadSettings(),
 };
 
 const VALID_LOCALES = new Set<LocaleCode>([
@@ -173,6 +239,7 @@ export class GenettaStore {
           typeof parsed.settings?.autoCheckUpdates === 'boolean'
             ? parsed.settings.autoCheckUpdates
             : DEFAULT_SETTINGS.autoCheckUpdates,
+        gamepad: sanitizeGamepadSettings(parsed.settings?.gamepad),
       };
       return { version: 1, settings, profiles };
     } catch {
@@ -216,6 +283,9 @@ export class GenettaStore {
     }
     if (typeof patch.autoCheckUpdates === 'boolean') {
       this.data.settings.autoCheckUpdates = patch.autoCheckUpdates;
+    }
+    if (patch.gamepad) {
+      this.data.settings.gamepad = sanitizeGamepadSettings(patch.gamepad);
     }
     this.save();
     return this.getSettings();

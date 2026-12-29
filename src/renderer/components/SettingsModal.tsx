@@ -11,6 +11,7 @@ import type {
   VideoDecodeMode,
 } from '../../shared/types.js';
 import logotpp from '../../../assets/brand/logotpp.png';
+import { ControllerSettings } from './ControllerSettings';
 
 interface SettingsModalProps {
   appState: AppStatePayload;
@@ -41,7 +42,7 @@ export function SettingsModal({
   onDeleteProfile,
   onClose,
 }: SettingsModalProps) {
-  const [tab, setTab] = useState<'general' | 'about'>('general');
+  const [tab, setTab] = useState<'general' | 'controls' | 'about'>('general');
   const [decodeChanged, setDecodeChanged] = useState(false);
   const [addingToSteam, setAddingToSteam] = useState(false);
   const [confirmingClearData, setConfirmingClearData] = useState(false);
@@ -122,6 +123,13 @@ export function SettingsModal({
           </button>
           <button
             type="button"
+            className={`tab-switch ${tab === 'controls' ? 'active' : ''}`}
+            onClick={() => setTab('controls')}
+          >
+            {t('controls.tab')}
+          </button>
+          <button
+            type="button"
             className={`tab-switch ${tab === 'about' ? 'active' : ''}`}
             onClick={() => setTab('about')}
           >
@@ -129,7 +137,15 @@ export function SettingsModal({
           </button>
         </div>
 
-        {tab === 'general' ? (
+        {tab === 'controls' ? (
+          <ControllerSettings
+            gamepad={settings.gamepad}
+            t={t}
+            onUpdateGamepad={async (next) => {
+              await onUpdateSettings({ gamepad: next });
+            }}
+          />
+        ) : tab === 'general' ? (
           <div>
             <section className="setting-section">
               {activeProfile && (

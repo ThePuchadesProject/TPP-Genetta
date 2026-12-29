@@ -3,9 +3,11 @@ import type {
   AppStatePayload,
   BlockedKidsPayload,
   CreateProfileInput,
+  DetectedGamepadInfo,
   GamepadUiAction,
   ImageFilterProfile,
   LocaleCode,
+  LogicalButton,
   MediaControlAction,
   ProfileSummary,
   ServiceShortcut,
@@ -69,6 +71,11 @@ export interface GenettaApi {
   installUpdate: () => Promise<UpdateStatePayload | null>;
   onUpdateStateChanged: (cb: (state: UpdateStatePayload) => void) => () => void;
   onGamepadAction: (cb: (action: GamepadUiAction) => void) => () => void;
+  getGamepadInfo: () => Promise<DetectedGamepadInfo>;
+  setGamepadCapture: (enabled: boolean) => Promise<void>;
+  onGamepadLogicalButton: (
+    cb: (payload: { button: LogicalButton; info: DetectedGamepadInfo }) => void,
+  ) => () => void;
   onWebStateChanged: (cb: (state: WebStatePayload) => void) => () => void;
   onBlockedKids: (cb: (payload: BlockedKidsPayload) => void) => () => void;
 }

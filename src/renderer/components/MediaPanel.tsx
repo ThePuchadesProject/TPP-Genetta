@@ -75,6 +75,8 @@ export function MediaPanel({
     onFilterChange(next);
   };
 
+  const mediaDisabled = !stats?.hasMedia;
+
   return (
     <aside
       className={`media-panel ${webState.isFullscreen || !webState.barVisible ? 'fullscreen' : ''}`}
@@ -99,6 +101,7 @@ export function MediaPanel({
         <div className="option-row">
           <button
             type="button"
+            disabled={mediaDisabled}
             onClick={() => {
               void onControl('seek-back');
             }}
@@ -108,14 +111,16 @@ export function MediaPanel({
           <button
             type="button"
             className="primary"
+            disabled={mediaDisabled}
             onClick={() => {
               void onControl('toggle-play');
             }}
           >
-            {stats?.hasVideo && !stats.paused ? t('media.pause') : t('media.play')}
+            {stats?.hasMedia && !stats.paused ? t('media.pause') : t('media.play')}
           </button>
           <button
             type="button"
+            disabled={mediaDisabled}
             onClick={() => {
               void onControl('seek-forward');
             }}
@@ -130,6 +135,7 @@ export function MediaPanel({
             <button
               type="button"
               className="tab-item-main"
+              disabled={mediaDisabled}
               onClick={() => {
                 void onControl('toggle-mute');
               }}
@@ -142,6 +148,7 @@ export function MediaPanel({
             min={0}
             max={1}
             step={0.05}
+            disabled={mediaDisabled}
             value={stats?.muted ? 0 : stats?.volume ?? 1}
             onChange={(e) => {
               void onControl('set-volume', Number(e.target.value));
@@ -153,11 +160,12 @@ export function MediaPanel({
           <span className="field-hint">{t('media.speed')}</span>
           <div className="speed-row">
             {SPEED_OPTIONS.map((rate) => {
-              const active = stats && Math.abs(stats.playbackRate - rate) < 0.01;
+              const active = stats?.hasMedia && Math.abs(stats.playbackRate - rate) < 0.01;
               return (
                 <button
                   key={rate}
                   type="button"
+                  disabled={mediaDisabled}
                   className={active ? 'option-active' : ''}
                   onClick={() => {
                     void onControl('set-rate', rate);
