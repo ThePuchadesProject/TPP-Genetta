@@ -1,0 +1,17 @@
+{
+  "name": "tpp-genetta",
+  "version": "0.0.1",
+  "description": "Open-source media browser for Linux and Steam Deck",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.diag.json && cp src/diag/index.html src/diag/style.css dist/diag/",
+    "start": "electron .",
+    "gen:videos": "bash scripts/gen-test-videos.sh"
+  },
+  "devDependencies": {
+    "electron": "https://github.com/castlabs/electron-releases#v45.5.0+wvcus",
+    "typescript": "5.9.3"
+  }
+}
