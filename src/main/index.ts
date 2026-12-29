@@ -1,7 +1,7 @@
 import { app, BrowserWindow, WebContentsView, components, ipcMain, session } from 'electron';
 import fs from 'fs';
 import path from 'path';
-import { startLocalTestServer, LocalTestServer } from './local-server';
+import { startLocalTestServer, LocalTestServer } from './local-server.js';
 
 type RendererMode = 'default' | 'angle-vulkan' | 'zink';
 
