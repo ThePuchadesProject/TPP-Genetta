@@ -31,6 +31,7 @@ import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
 import { addToSteam, isAddedToSteam, isSteamOS } from './steam.js';
 import { GenettaUpdater } from './updater.js';
 import { controlMedia, enqueueFilterUpdate, readVideoStats } from './media.js';
+import { setKWinKeepAbove } from './kwin.js';
 
 const WEB_BAR_HEIGHT = 40;
 const PIP_BAR_HEIGHT = 32;
@@ -73,6 +74,8 @@ let webBarVisible = true;
 let mediaPanelOpen = false;
 let pipMode = false;
 let normalBoundsBeforePip: Electron.Rectangle | null = null;
+let returnToPipAfterFullscreen = false;
+let pipBoundsBeforeFullscreen: Electron.Rectangle | null = null;
 let keyboardCaptureMode = false;
 let sleepTimerEndsAt: number | null = null;
 let sleepTimerHandle: NodeJS.Timeout | null = null;
@@ -614,7 +617,7 @@ function destroyTab(tabId: string): void {
 }
 
 function destroyAllTabs(): void {
-  if (pipMode) {
+  if (pipMode || returnToPipAfterFullscreen) {
     setPipMode(false);
   }
   for (const id of [...tabOrder]) {
@@ -625,36 +628,53 @@ function destroyAllTabs(): void {
   webBarVisible = true;
 }
 
-function setPipMode(next: boolean): boolean {
+function setPipMode(next: boolean, restorePipBounds?: Electron.Rectangle): boolean {
   if (!mainWindow || mainWindow.isDestroyed()) return false;
-  if (next === pipMode) return pipMode;
+  if (next === pipMode && !restorePipBounds) return pipMode;
 
   if (next) {
     if (!webVisible || !activeTabId) return false;
     if (mainWindow.isFullScreen()) {
       mainWindow.setFullScreen(false);
     }
-    normalBoundsBeforePip = mainWindow.getNormalBounds();
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+    }
+    if (!normalBoundsBeforePip) {
+      normalBoundsBeforePip = mainWindow.getNormalBounds();
+    }
     mediaPanelOpen = false;
     pipMode = true;
     webBarVisible = true;
     mainWindow.setFullScreenable(false);
     mainWindow.setMinimumSize(PIP_MIN_WIDTH, PIP_MIN_HEIGHT);
-    mainWindow.setSize(PIP_DEFAULT_WIDTH, PIP_DEFAULT_HEIGHT);
+    const targetW = restorePipBounds?.width ?? PIP_DEFAULT_WIDTH;
+    const targetH = restorePipBounds?.height ?? PIP_DEFAULT_HEIGHT;
+    mainWindow.setSize(targetW, targetH);
+    if (restorePipBounds && process.env.XDG_SESSION_TYPE !== 'wayland') {
+      mainWindow.setPosition(restorePipBounds.x, restorePipBounds.y);
+    }
     mainWindow.setAlwaysOnTop(true, 'floating');
     mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    void setKWinKeepAbove(true);
     updateWebViewBounds();
     emitWebState();
     return true;
   }
 
   pipMode = false;
+  returnToPipAfterFullscreen = false;
+  pipBoundsBeforeFullscreen = null;
   mainWindow.setAlwaysOnTop(false);
   mainWindow.setVisibleOnAllWorkspaces(false);
+  void setKWinKeepAbove(false);
   mainWindow.setFullScreenable(true);
   mainWindow.setMinimumSize(960, 600);
   if (normalBoundsBeforePip) {
-    mainWindow.setBounds(normalBoundsBeforePip);
+    mainWindow.setSize(normalBoundsBeforePip.width, normalBoundsBeforePip.height);
+    if (process.env.XDG_SESSION_TYPE !== 'wayland') {
+      mainWindow.setPosition(normalBoundsBeforePip.x, normalBoundsBeforePip.y);
+    }
     normalBoundsBeforePip = null;
   }
   webBarVisible = !mainWindow.isFullScreen();
@@ -664,7 +684,7 @@ function setPipMode(next: boolean): boolean {
 }
 
 function returnToHome(): void {
-  if (pipMode) {
+  if (pipMode || returnToPipAfterFullscreen) {
     setPipMode(false);
   }
   if (mainWindow?.isFullScreen()) {
@@ -681,7 +701,13 @@ function returnToHome(): void {
 function setFullscreenMode(next: boolean): void {
   if (!mainWindow) return;
   if (next && pipMode) {
-    setPipMode(false);
+    pipBoundsBeforeFullscreen = mainWindow.getBounds();
+    returnToPipAfterFullscreen = true;
+    pipMode = false;
+    mainWindow.setAlwaysOnTop(false);
+    mainWindow.setVisibleOnAllWorkspaces(false);
+    void setKWinKeepAbove(false);
+    mainWindow.setFullScreenable(true);
   }
   mainWindow.setFullScreen(next);
   webBarVisible = !next;
@@ -1371,6 +1397,18 @@ async function createMainWindow(): Promise<void> {
     emitWebState();
   });
   mainWindow.on('leave-full-screen', () => {
+    if (returnToPipAfterFullscreen) {
+      returnToPipAfterFullscreen = false;
+      const savedPip = pipBoundsBeforeFullscreen;
+      pipBoundsBeforeFullscreen = null;
+      const timer = setTimeout(() => {
+        if (mainWindow && !mainWindow.isDestroyed() && webVisible && activeTabId) {
+          setPipMode(true, savedPip ?? undefined);
+        }
+      }, 80);
+      timer.unref();
+      return;
+    }
     webBarVisible = true;
     updateWebViewBounds();
     emitWebState();
