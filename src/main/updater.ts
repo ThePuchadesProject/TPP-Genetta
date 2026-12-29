@@ -265,7 +265,6 @@ export class GenettaUpdater {
       delete childEnv.OWD;
       delete childEnv.APPIMAGE_EXTRACT_AND_RUN;
 
-      beforeRelaunch();
       const systemdRun = ['/usr/bin/systemd-run', '/bin/systemd-run'].find((p) => {
         try {
           fs.accessSync(p, fs.constants.X_OK);
@@ -274,31 +273,33 @@ export class GenettaUpdater {
           return false;
         }
       });
-      const child = systemdRun
-        ? spawn(
-            systemdRun,
-            [
-              '--user',
-              '--scope',
-              '--',
-              '/bin/sh',
-              '-c',
-              'sleep 1.2; exec "$1"',
-              '_',
-              appImagePath,
-            ],
-            {
-              detached: true,
-              stdio: 'ignore',
-              env: childEnv,
-            },
-          )
-        : spawn('/bin/sh', ['-c', 'sleep 1.2; exec "$1"', '_', appImagePath], {
+
+      beforeRelaunch();
+      if (systemdRun) {
+        // Transient user service (without --scope) so systemd --user spawns the new
+        // AppImage cleanly outside Electron's forked zygote/signal/fd state.
+        const child = spawn(
+          systemdRun,
+          [
+            '--user',
+            '--collect',
+            '--',
+            '/bin/sh',
+            '-c',
+            'sleep 1.2; exec "$1"',
+            '_',
+            appImagePath,
+          ],
+          {
             detached: true,
             stdio: 'ignore',
             env: childEnv,
-          });
-      child.unref();
+          },
+        );
+        child.unref();
+      } else {
+        app.relaunch({ execPath: appImagePath, args: [] });
+      }
 
       app.quit();
       setTimeout(() => {
