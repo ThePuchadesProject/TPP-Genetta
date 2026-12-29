@@ -5,6 +5,7 @@ import {
   components,
   ipcMain,
   nativeImage,
+  nativeTheme,
   session,
 } from 'electron';
 import crypto from 'crypto';
@@ -16,6 +17,7 @@ import type {
   CreateProfileInput,
   LocaleCode,
   ServiceShortcut,
+  ThemeMode,
   WebStatePayload,
   WebTabInfo,
   WidevineStatusInfo,
@@ -90,6 +92,13 @@ async function initWidevine(): Promise<void> {
       state: 'error',
       message: err instanceof Error ? err.message : String(err),
     };
+  }
+}
+
+function applyAppTheme(theme: ThemeMode): void {
+  nativeTheme.themeSource = theme;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.setBackgroundColor(theme === 'light' ? '#F2F0F4' : '#10131A');
   }
 }
 
@@ -560,7 +569,9 @@ function registerIpcHandlers(): void {
   ipcMain.handle('settings:update', (event, patch: unknown) => {
     assertTrustedIpcSender(event);
     const obj = (patch && typeof patch === 'object' ? patch : {}) as Partial<AppSettings>;
-    return store.updateSettings(obj);
+    const updated = store.updateSettings(obj);
+    applyAppTheme(updated.theme);
+    return updated;
   });
 
   ipcMain.handle('profile:create', (event, input: unknown) => {
@@ -784,7 +795,7 @@ async function createMainWindow(): Promise<void> {
     height: 800,
     minWidth: 960,
     minHeight: 600,
-    backgroundColor: '#10131A',
+    backgroundColor: store.getSettings().theme === 'light' ? '#F2F0F4' : '#10131A',
     title: 'TPP Genetta',
     autoHideMenuBar: true,
     webPreferences: {
@@ -853,6 +864,7 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionCheckHandler(() => false);
 
   store = new GenettaStore(app.getPath('userData'));
+  applyAppTheme(store.getSettings().theme);
   honestUserAgent = buildHonestUserAgent(session.defaultSession.getUserAgent());
   await initWidevine();
 
