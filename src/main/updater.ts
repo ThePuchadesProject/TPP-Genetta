@@ -258,13 +258,29 @@ export class GenettaUpdater {
       fs.chmodSync(tmpPath, 0o755);
       fs.renameSync(tmpPath, appImagePath);
 
+      const childEnv: NodeJS.ProcessEnv = { ...process.env };
+      delete childEnv.APPDIR;
+      delete childEnv.APPIMAGE;
+      delete childEnv.ARGV0;
+      delete childEnv.OWD;
+      delete childEnv.APPIMAGE_EXTRACT_AND_RUN;
+
       beforeRelaunch();
-      const child = spawn(appImagePath, [], {
-        detached: true,
-        stdio: 'ignore',
-      });
+      const child = spawn(
+        '/bin/sh',
+        ['-c', 'sleep 1.2; exec "$1"', '_', appImagePath],
+        {
+          detached: true,
+          stdio: 'ignore',
+          env: childEnv,
+        },
+      );
       child.unref();
-      app.exit(0);
+
+      app.quit();
+      setTimeout(() => {
+        app.exit(0);
+      }, 700).unref();
       return this.getState();
     } catch (err) {
       try {
