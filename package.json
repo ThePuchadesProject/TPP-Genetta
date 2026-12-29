@@ -1,17 +1,26 @@
 {
   "name": "tpp-genetta",
-  "version": "0.0.1",
-  "description": "Open-source media browser for Linux and Steam Deck",
+  "version": "0.1.0",
+  "description": "Open-source TV-style web media hub for Steam Deck and Linux",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "dist/main/index.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json && tsc -p tsconfig.diag.json && cp src/diag/index.html src/diag/style.css dist/diag/",
+    "build": "tsc -p tsconfig.json && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
     "start": "electron .",
     "gen:videos": "bash scripts/gen-test-videos.sh"
   },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
   "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
     "electron": "https://github.com/castlabs/electron-releases#v45.5.0+wvcus",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vite": "8.4.6"
   }
 }
