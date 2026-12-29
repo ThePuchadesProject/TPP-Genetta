@@ -55,9 +55,11 @@ export function App() {
   const localeRef = useRef<LocaleCode>('en-GB');
   const settingsOpenRef = useRef(false);
   const webVisibleRef = useRef(false);
+  const homeTourOpenRef = useRef(false);
 
   settingsOpenRef.current = settingsOpen;
   webVisibleRef.current = webState.visible;
+  homeTourOpenRef.current = homeTourOpen;
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -90,7 +92,7 @@ export function App() {
       setWebState(next);
     });
     const offToggleSettings = window.genetta.onToggleSettings(() => {
-      if (!webVisibleRef.current) {
+      if (!webVisibleRef.current && !homeTourOpenRef.current) {
         setSettingsOpen((prev) => !prev);
       }
     });
@@ -114,6 +116,7 @@ export function App() {
         return;
       }
       if (action === 'back') {
+        if (homeTourOpenRef.current) return;
         if (settingsOpenRef.current) {
           setSettingsOpen(false);
           return;
@@ -128,7 +131,9 @@ export function App() {
         return;
       }
       if (action === 'menu') {
-        setSettingsOpen((prev) => !prev);
+        if (!homeTourOpenRef.current) {
+          setSettingsOpen((prev) => !prev);
+        }
       }
     });
 
@@ -255,6 +260,9 @@ export function App() {
     setAppState((prev) => (prev ? { ...prev, settings: updated } : prev));
     if (replayingIntro) {
       setReplayingIntro(false);
+      if (activeProfile || appState.isIncognito) {
+        setHomeTourOpen(true);
+      }
       return;
     }
     if (appState.profiles.length === 0) {
@@ -624,6 +632,7 @@ export function App() {
           initialLocale={appState.settings.locale}
           initialTextSize={appState.settings.textSize}
           theme={appState.settings.theme}
+          isReplay={replayingIntro}
           onToggleTheme={handleToggleTheme}
           onComplete={handleCompleteWelcome}
         />

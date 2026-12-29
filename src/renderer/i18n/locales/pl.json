@@ -51,6 +51,7 @@
   "welcome.tut4Title": "Stworzone pod kontroler",
   "welcome.tut4Body": "Skalowalny interfejs dla Steam Deck i TV, dekodowanie sprzętowe i zero telemetrii.",
   "welcome.startProfile": "Utwórz mój pierwszy profil",
+  "welcome.finishReplay": "Wróć do TPP Genetta",
   "tabs.openTabs": "Otwarte karty ({count}/{max})",
   "tabs.maxReached": "Maksymalnie {max} otwarte karty. Zamknij jedną, aby otworzyć nową.",
   "tabs.closeTab": "Zamknij kartę",

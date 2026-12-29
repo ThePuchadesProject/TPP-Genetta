@@ -51,6 +51,7 @@
   "welcome.tut4Title": "Pensat per a comandament i sofà",
   "welcome.tut4Body": "Escala adaptable a Steam Deck i TV, descodificació per maquinari i zero telemetria ni rastrejadors.",
   "welcome.startProfile": "Crear el meu primer perfil",
+  "welcome.finishReplay": "Tornar a TPP Genetta",
   "tabs.openTabs": "Pestanyes obertes ({count}/{max})",
   "tabs.maxReached": "Màxim {max} pestanyes obertes. Tanca'n una per obrir-ne una altra.",
   "tabs.closeTab": "Tancar pestanya",

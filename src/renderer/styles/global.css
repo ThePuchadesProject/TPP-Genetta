@@ -1551,15 +1551,18 @@ input[type='range'] {
   outline: 2px solid var(--accent);
   outline-offset: 6px;
   border-radius: var(--radius-control);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 .tour-overlay {
   position: fixed;
-  inset-inline-end: var(--space-6);
-  bottom: var(--space-6);
-  z-index: 50;
-  max-width: min(440px, calc(100% - 48px));
-  width: 100%;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: var(--space-6);
+  background: rgba(0, 0, 0, 0.28);
 }
 
 .tour-card {
@@ -1570,6 +1573,8 @@ input[type='range'] {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  max-width: min(440px, 100%);
+  width: 100%;
 }
 
 .tour-header {

@@ -8,6 +8,8 @@ function getScope(): ParentNode {
     if (panel) return panel;
     return top;
   }
+  const tourCard = document.querySelector('.tour-card');
+  if (tourCard) return tourCard;
   return document.body;
 }
 

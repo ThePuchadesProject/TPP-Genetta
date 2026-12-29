@@ -51,6 +51,7 @@
   "welcome.tut4Title": "Pensato per gamepad e TV",
   "welcome.tut4Body": "Scala adattabile a Steam Deck e TV, decodifica hardware e zero telemetria.",
   "welcome.startProfile": "Crea il mio primo profilo",
+  "welcome.finishReplay": "Torna a TPP Genetta",
   "tabs.openTabs": "Schede aperte ({count}/{max})",
   "tabs.maxReached": "Massimo {max} schede aperte. Chiudine una per aprirne un'altra.",
   "tabs.closeTab": "Chiudi scheda",

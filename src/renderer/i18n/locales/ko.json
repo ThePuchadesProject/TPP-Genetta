@@ -51,6 +51,7 @@
   "welcome.tut4Title": "소파와 컨트롤러에 최적화",
   "welcome.tut4Body": "Steam Deck 및 TV용 확대 UI, 하드웨어 디코딩, 텔레메트리 없음.",
   "welcome.startProfile": "첫 프로필 만들기",
+  "welcome.finishReplay": "TPP Genetta로 돌아가기",
   "tabs.openTabs": "열린 탭 ({count}/{max})",
   "tabs.maxReached": "최대 {max}개 탭을 열 수 있습니다. 하나를 닫고 다시 시도하세요.",
   "tabs.closeTab": "탭 닫기",

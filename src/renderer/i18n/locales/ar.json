@@ -51,6 +51,7 @@
   "welcome.tut4Title": "مصمم لوحدة التحكم",
   "welcome.tut4Body": "واجهة قابلة للتكبير لـ Steam Deck والتلفاز، فك تشفير بالعتاد، وبدون أي تتبع.",
   "welcome.startProfile": "إنشاء ملفي الأول",
+  "welcome.finishReplay": "العودة إلى TPP Genetta",
   "tabs.openTabs": "التبويبات المفتوحة ({count}/{max})",
   "tabs.maxReached": "الحد الأقصى {max} تبويبات مفتوحة. أغلق واحداً لفتح آخر.",
   "tabs.closeTab": "إغلاق التبويب",

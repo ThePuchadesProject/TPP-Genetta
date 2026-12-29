@@ -51,6 +51,7 @@
   "welcome.tut4Title": "コントローラー & TV 対応",
   "welcome.tut4Body": "Steam Deck と TV に合わせたスケーリング、ハードウェアデコード、追跡なし。",
   "welcome.startProfile": "最初のプロフィールを作成",
+  "welcome.finishReplay": "TPP Genetta に戻る",
   "tabs.openTabs": "開いているタブ ({count}/{max})",
   "tabs.maxReached": "タブは最大 {max} 件までです。他のタブを閉じてください。",
   "tabs.closeTab": "タブを閉じる",

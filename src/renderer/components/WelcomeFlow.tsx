@@ -18,6 +18,7 @@ interface WelcomeFlowProps {
   initialLocale: LocaleCode;
   initialTextSize: TextSize;
   theme: ThemeMode;
+  isReplay?: boolean;
   onToggleTheme: () => void;
   onComplete: (locale: LocaleCode, textSize: TextSize) => Promise<void>;
 }
@@ -26,6 +27,7 @@ export function WelcomeFlow({
   initialLocale,
   initialTextSize,
   theme,
+  isReplay = false,
   onToggleTheme,
   onComplete,
 }: WelcomeFlowProps) {
@@ -38,8 +40,19 @@ export function WelcomeFlow({
     return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const primaryBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const visibleSteps = isReplay ? ([1, 3] as const) : ([1, 2, 3] as const);
+  const currentStepPos = (visibleSteps as readonly number[]).indexOf(step);
 
   const t = useMemo(() => createTranslator(selectedLocale), [selectedLocale]);
+
+  useEffect(() => {
+    const btn = primaryBtnRef.current;
+    if (btn && !btn.disabled) {
+      btn.focus();
+    }
+  }, [step, acceptedTerms]);
 
   useEffect(() => {
     document.documentElement.dataset.textSize = selectedTextSize;
@@ -64,11 +77,11 @@ export function WelcomeFlow({
     <div className="centered-screen">
       <div className={step === 1 ? 'intro-column' : 'page-column'}>
         <div className="intro-topbar">
-          <div className="step-dots" aria-label={`${step} / 3`}>
-            {[1, 2, 3].map((n) => (
+          <div className="step-dots" aria-label={`${currentStepPos + 1} / ${visibleSteps.length}`}>
+            {visibleSteps.map((n, idx) => (
               <span
                 key={n}
-                className={`step-dot ${n === step ? 'active' : n < step ? 'done' : ''}`}
+                className={`step-dot ${idx === currentStepPos ? 'active' : idx < currentStepPos ? 'done' : ''}`}
               />
             ))}
           </div>
@@ -163,9 +176,10 @@ export function WelcomeFlow({
                 <span>{t('welcome.byAuthor')}</span>
               </div>
               <button
+                ref={primaryBtnRef}
                 type="button"
                 className="primary"
-                onClick={() => setStep(2)}
+                onClick={() => setStep(isReplay ? 3 : 2)}
               >
                 {t('common.next')} →
               </button>
@@ -205,6 +219,7 @@ export function WelcomeFlow({
                 ← {t('common.back')}
               </button>
               <button
+                ref={primaryBtnRef}
                 type="button"
                 className="primary"
                 disabled={!acceptedTerms}
@@ -240,17 +255,18 @@ export function WelcomeFlow({
             </div>
 
             <div className="actions-row" style={{ justifyContent: 'space-between' }}>
-              <button type="button" onClick={() => setStep(2)}>
+              <button type="button" onClick={() => setStep(isReplay ? 1 : 2)}>
                 ← {t('common.back')}
               </button>
               <button
+                ref={primaryBtnRef}
                 type="button"
                 className="primary"
                 onClick={() => {
                   void onComplete(selectedLocale, selectedTextSize);
                 }}
               >
-                {t('welcome.startProfile')} →
+                {isReplay ? t('welcome.finishReplay') : t('welcome.startProfile')} →
               </button>
             </div>
           </>

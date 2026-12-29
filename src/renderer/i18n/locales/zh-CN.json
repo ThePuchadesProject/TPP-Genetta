@@ -51,6 +51,7 @@
   "welcome.tut4Title": "为手柄与沙发设计",
   "welcome.tut4Body": "适配 Steam Deck 与电视的可缩放界面、硬件解码与零遥测。",
   "welcome.startProfile": "创建我的第一个配置文件",
+  "welcome.finishReplay": "返回 TPP Genetta",
   "tabs.openTabs": "已打开标签页 ({count}/{max})",
   "tabs.maxReached": "最多打开 {max} 个标签页，请先关闭一个。",
   "tabs.closeTab": "关闭标签页",

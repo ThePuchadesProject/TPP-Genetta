@@ -51,6 +51,7 @@
   "welcome.tut4Title": "Sofa eta aginterako egina",
   "welcome.tut4Body": "Interfaze eskalagarria Steam Deck eta TBtarako, hardware deskodetzea eta zero telemetria.",
   "welcome.startProfile": "Sortu nire lehen profila",
+  "welcome.finishReplay": "Itzuli TPP Genetta-ra",
   "tabs.openTabs": "Irekitako fitxak ({count}/{max})",
   "tabs.maxReached": "Gehienez {max} fitxa irekita. Itxi bat beste bat irekitzeko.",
   "tabs.closeTab": "Itxi fitxa",

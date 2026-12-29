@@ -51,6 +51,7 @@
   "welcome.tut4Title": "Pensé pour la manette",
   "welcome.tut4Body": "Échelle adaptée à la Steam Deck et aux TV, décodage matériel et aucune télémétrie.",
   "welcome.startProfile": "Créer mon premier profil",
+  "welcome.finishReplay": "Retourner à TPP Genetta",
   "tabs.openTabs": "Onglets ouverts ({count}/{max})",
   "tabs.maxReached": "Maximum {max} onglets ouverts. Fermez-en un pour en ouvrir un autre.",
   "tabs.closeTab": "Fermer l'onglet",

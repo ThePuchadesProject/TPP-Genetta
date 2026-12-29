@@ -51,6 +51,7 @@
   "welcome.tut4Title": "Gebouwd voor bank & controller",
   "welcome.tut4Body": "Schaalbare UI voor Steam Deck en tv's, hardwaredecodering en geen telemetrie.",
   "welcome.startProfile": "Mijn eerste profiel maken",
+  "welcome.finishReplay": "Terug naar TPP Genetta",
   "tabs.openTabs": "Open tabbladen ({count}/{max})",
   "tabs.maxReached": "Maximaal {max} tabbladen open. Sluit er een om een nieuwe te openen.",
   "tabs.closeTab": "Tabblad sluiten",

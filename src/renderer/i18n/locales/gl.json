@@ -51,6 +51,7 @@
   "welcome.tut4Title": "Feito para sofá e mando",
   "welcome.tut4Body": "Interface escalable para Steam Deck e TV, descodificación hardware e cero telemetría.",
   "welcome.startProfile": "Crear o meu primeiro perfil",
+  "welcome.finishReplay": "Volver a TPP Genetta",
   "tabs.openTabs": "Pestanas abertas ({count}/{max})",
   "tabs.maxReached": "Máximo {max} pestanas abertas. Pecha unha para abrir outra.",
   "tabs.closeTab": "Pechar pestana",

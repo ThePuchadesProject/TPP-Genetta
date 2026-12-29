@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export type TourTarget = 'services' | 'actions' | 'profiles' | 'settings' | 'web';
 
@@ -18,6 +18,8 @@ const TOUR_STEPS: ReadonlyArray<{ target: TourTarget; titleKey: string; bodyKey:
 
 export function HomeTour({ t, onHighlightChange, onFinish }: HomeTourProps) {
   const [stepIndex, setStepIndex] = useState(0);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const nextBtnRef = useRef<HTMLButtonElement | null>(null);
   const current = TOUR_STEPS[stepIndex];
   const isLast = stepIndex === TOUR_STEPS.length - 1;
 
@@ -27,10 +29,33 @@ export function HomeTour({ t, onHighlightChange, onFinish }: HomeTourProps) {
   }, [current.target, onHighlightChange]);
 
   useEffect(() => {
+    nextBtnRef.current?.focus();
+  }, [stepIndex]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onFinish();
+        return;
+      }
+      if (e.key === 'Tab' && cardRef.current) {
+        const buttons = Array.from(
+          cardRef.current.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+        );
+        if (buttons.length === 0) return;
+        const first = buttons[0];
+        const last = buttons[buttons.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || !cardRef.current.contains(active) || active === first) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || !cardRef.current.contains(active) || active === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -38,8 +63,19 @@ export function HomeTour({ t, onHighlightChange, onFinish }: HomeTourProps) {
   }, [onFinish]);
 
   return (
-    <div className="tour-overlay" role="dialog" aria-modal="true" aria-label={t(current.titleKey)}>
-      <div className="tour-card">
+    <div
+      className="tour-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t(current.titleKey)}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          e.stopPropagation();
+          nextBtnRef.current?.focus();
+        }
+      }}
+    >
+      <div className="tour-card" ref={cardRef}>
         <div className="tour-header">
           <div className="step-dots" aria-label={`${stepIndex + 1} / ${TOUR_STEPS.length}`}>
             {TOUR_STEPS.map((s, idx) => (
@@ -68,6 +104,7 @@ export function HomeTour({ t, onHighlightChange, onFinish }: HomeTourProps) {
             ← {t('common.back')}
           </button>
           <button
+            ref={nextBtnRef}
             type="button"
             className="primary"
             onClick={() => {

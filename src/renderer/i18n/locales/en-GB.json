@@ -51,6 +51,7 @@
   "welcome.tut4Title": "Built for sofa & gamepad",
   "welcome.tut4Body": "Scalable UI for Steam Deck and TVs, hardware video decoding, and zero telemetry or trackers.",
   "welcome.startProfile": "Create my first profile",
+  "welcome.finishReplay": "Continue to TPP Genetta",
   "tabs.openTabs": "Open tabs ({count}/{max})",
   "tabs.maxReached": "Maximum {max} tabs open. Close one to open another.",
   "tabs.closeTab": "Close tab",

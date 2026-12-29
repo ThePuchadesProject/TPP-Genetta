@@ -51,6 +51,7 @@
   "welcome.tut4Title": "Feito para comando e TV",
   "welcome.tut4Body": "Escala adaptável para Steam Deck e TV, descodificação por hardware e zero telemetria.",
   "welcome.startProfile": "Criar o meu primeiro perfil",
+  "welcome.finishReplay": "Voltar ao TPP Genetta",
   "tabs.openTabs": "Separadores abertos ({count}/{max})",
   "tabs.maxReached": "Máximo de {max} separadores abertos. Feche um para abrir outro.",
   "tabs.closeTab": "Fechar separador",
