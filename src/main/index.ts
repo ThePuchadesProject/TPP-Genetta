@@ -28,8 +28,9 @@ if (ozonePlatform === 'x11') {
 const enableFeatures: string[] = [];
 if (process.env.GENETTA_VAAPI !== '0') {
   app.commandLine.appendSwitch('ignore-gpu-blocklist');
+  // Omit AcceleratedVideoDecodeLinuxZeroCopyGL: causes transient out-of-order/flickering
+  // frames and GBM buffer errors on AMD Van Gogh (Steam Deck) with VA-API on Wayland.
   enableFeatures.push(
-    'AcceleratedVideoDecodeLinuxZeroCopyGL',
     'AcceleratedVideoDecodeLinuxGL',
     'VaapiIgnoreDriverChecks',
   );
