@@ -286,5 +286,8 @@
   "storage.vpn": "إعدادات VPN",
   "storage.vpnPin": "مشفر (PIN)",
   "storage.vpnLocal": "مشفر (مفتاح محلي)",
-  "storage.partition": "ذاكرة الملف المؤقتة"
+  "storage.partition": "ذاكرة الملف المؤقتة",
+  "onboarding.importBackupHint": "لديك نسخة احتياطية؟ استعد الملفات والإعدادات دون إنشاء ملف جديد أولاً.",
+  "welcome.videoPause": "إيقاف مؤقت",
+  "welcome.videoPlay": "تشغيل"
 }

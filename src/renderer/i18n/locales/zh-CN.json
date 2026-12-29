@@ -286,5 +286,8 @@
   "storage.vpn": "VPN 配置",
   "storage.vpnPin": "已加密 (PIN)",
   "storage.vpnLocal": "已加密（本地密钥）",
-  "storage.partition": "配置文件缓存"
+  "storage.partition": "配置文件缓存",
+  "onboarding.importBackupHint": "已有备份？无需先创建配置文件，直接恢复即可。",
+  "welcome.videoPause": "暂停",
+  "welcome.videoPlay": "播放"
 }

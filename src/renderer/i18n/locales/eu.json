@@ -286,5 +286,8 @@
   "storage.vpn": "VPN konfigurazioa",
   "storage.vpnPin": "Zifratuta (PIN)",
   "storage.vpnLocal": "Zifratuta (gako lokala)",
-  "storage.partition": "Profilaren cachea"
+  "storage.partition": "Profilaren cachea",
+  "onboarding.importBackupHint": "Baduzu babeskopia? Berreskuratu profilak eta ezarpenak aurretik bat sortu gabe.",
+  "welcome.videoPause": "Pausatu",
+  "welcome.videoPlay": "Erreproduzitu"
 }

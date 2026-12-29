@@ -286,5 +286,8 @@
   "storage.vpn": "VPN 설정",
   "storage.vpnPin": "암호화됨 (PIN)",
   "storage.vpnLocal": "암호화됨 (로컬 키)",
-  "storage.partition": "프로필 캐시"
+  "storage.partition": "프로필 캐시",
+  "onboarding.importBackupHint": "백업이 있나요? 새 프로필을 만들지 않고 바로 복원할 수 있습니다.",
+  "welcome.videoPause": "일시정지",
+  "welcome.videoPlay": "재생"
 }

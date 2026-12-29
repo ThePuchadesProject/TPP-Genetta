@@ -286,5 +286,8 @@
   "storage.vpn": "VPN 設定",
   "storage.vpnPin": "暗号化（PIN）",
   "storage.vpnLocal": "暗号化（ローカル鍵）",
-  "storage.partition": "プロファイルキャッシュ"
+  "storage.partition": "プロファイルキャッシュ",
+  "onboarding.importBackupHint": "バックアップがありますか？先にプロファイルを作らず復元できます。",
+  "welcome.videoPause": "一時停止",
+  "welcome.videoPlay": "再生"
 }

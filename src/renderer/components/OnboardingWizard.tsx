@@ -22,6 +22,7 @@ interface OnboardingWizardProps {
   onToggleTheme: () => void;
   canCancel: boolean;
   onCancel: () => void;
+  onImportBackup: () => Promise<void>;
   onComplete: (input: CreateProfileInput) => Promise<void>;
 }
 
@@ -46,6 +47,7 @@ export function OnboardingWizard({
   onToggleTheme,
   canCancel,
   onCancel,
+  onImportBackup,
   onComplete,
 }: OnboardingWizardProps) {
   const [step, setStep] = useState<1 | 2>(1);
@@ -232,6 +234,18 @@ export function OnboardingWizard({
           style={{ margin: '16px auto' }}
           onSubmit={handleStep1Next}
         >
+          <div className="import-backup-row">
+            <span className="field-hint">{t('onboarding.importBackupHint')}</span>
+            <button
+              type="button"
+              onClick={() => {
+                void onImportBackup();
+              }}
+            >
+              {t('backup.import')}
+            </button>
+          </div>
+
           <div className="field">
             <label htmlFor="prof-name">{t('onboarding.nameLabel')}</label>
             <input

@@ -286,5 +286,8 @@
   "storage.vpn": "Config. VPN",
   "storage.vpnPin": "Xifrada (PIN)",
   "storage.vpnLocal": "Xifrada (clau local)",
-  "storage.partition": "Memòria cau"
+  "storage.partition": "Memòria cau",
+  "onboarding.importBackupHint": "Ja tens una còpia? Restaura perfils i ajustos sense crear-ne un abans.",
+  "welcome.videoPause": "Pausa",
+  "welcome.videoPlay": "Reproduir"
 }

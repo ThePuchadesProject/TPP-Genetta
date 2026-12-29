@@ -286,5 +286,8 @@
   "storage.vpn": "VPN config",
   "storage.vpnPin": "Encrypted (PIN)",
   "storage.vpnLocal": "Encrypted (local key)",
-  "storage.partition": "Profile cache"
+  "storage.partition": "Profile cache",
+  "onboarding.importBackupHint": "Already have a backup? Restore profiles and settings without creating one first.",
+  "welcome.videoPause": "Pause",
+  "welcome.videoPlay": "Play"
 }

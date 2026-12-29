@@ -181,7 +181,7 @@ function sanitizeKeyboardShortcuts(raw: unknown): KeyboardShortcuts {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  locale: 'en-US',
+  locale: 'en-GB',
   onboardingCompleted: false,
   textSize: 'normal',
   theme: 'dark',
@@ -214,7 +214,7 @@ const VALID_LOCALES = new Set<LocaleCode>([
 ]);
 
 function normalizeLocale(raw: unknown, fallback: LocaleCode): LocaleCode {
-  if (raw === 'en') return 'en-US';
+  if (raw === 'en') return 'en-GB';
   if (typeof raw === 'string' && VALID_LOCALES.has(raw as LocaleCode)) {
     return raw as LocaleCode;
   }

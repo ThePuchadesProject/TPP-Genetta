@@ -286,5 +286,8 @@
   "storage.vpn": "Config. VPN",
   "storage.vpnPin": "Cifrata (PIN)",
   "storage.vpnLocal": "Cifrata (chiave locale)",
-  "storage.partition": "Cache profilo"
+  "storage.partition": "Cache profilo",
+  "onboarding.importBackupHint": "Hai già un backup? Ripristina profili e impostazioni senza crearne uno prima.",
+  "welcome.videoPause": "Pausa",
+  "welcome.videoPlay": "Riproduci"
 }

@@ -48,7 +48,7 @@ export function App() {
   const [updateState, setUpdateState] = useState<UpdateStatePayload | null>(null);
   const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const localeRef = useRef<LocaleCode>('en-US');
+  const localeRef = useRef<LocaleCode>('en-GB');
   const settingsOpenRef = useRef(false);
   const webVisibleRef = useRef(false);
 
@@ -169,7 +169,7 @@ export function App() {
     return appState.profiles.find((p) => p.id === appState.activeProfileId) ?? null;
   }, [appState]);
 
-  const activeLocale: LocaleCode = activeProfile?.locale ?? appState?.settings.locale ?? 'en-US';
+  const activeLocale: LocaleCode = activeProfile?.locale ?? appState?.settings.locale ?? 'en-GB';
   localeRef.current = activeLocale;
   const t = useMemo(() => createTranslator(activeLocale), [activeLocale]);
 
@@ -368,6 +368,19 @@ export function App() {
       setAppState(res.state);
     }
     if (res.ok) {
+      if (res.state && res.state.profiles.length > 0) {
+        setCreatingProfile(false);
+        if (
+          res.state.profiles.length === 1 &&
+          !res.state.profiles[0].hasPin &&
+          !res.state.activeProfileId
+        ) {
+          const sel = await window.genetta.selectProfile(res.state.profiles[0].id);
+          if (sel.ok && sel.state) {
+            setAppState(sel.state);
+          }
+        }
+      }
       showToast(t('backup.imported', { count: res.importedProfiles ?? 0 }));
       return;
     }
@@ -558,6 +571,7 @@ export function App() {
           onToggleTheme={handleToggleTheme}
           canCancel={appState.profiles.length > 0}
           onCancel={() => setCreatingProfile(false)}
+          onImportBackup={handleImportBackup}
           onComplete={handleCreateProfile}
         />
       ) : appState.isIncognito || activeProfile ? (
