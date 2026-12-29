@@ -777,7 +777,7 @@ button.catalog-item.selected:hover:not(:disabled) {
 
 .pip-bar {
   width: 100%;
-  height: 32px;
+  height: 40px;
   background: var(--bg);
   border-bottom: 1px solid var(--hairline);
   display: flex;
@@ -788,7 +788,7 @@ button.catalog-item.selected:hover:not(:disabled) {
 }
 
 .pip-title {
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
@@ -806,12 +806,11 @@ button.catalog-item.selected:hover:not(:disabled) {
 }
 
 .pip-btn {
-  min-width: 26px;
-  min-height: 24px;
-  width: 26px;
-  height: 24px;
+  min-width: 36px;
+  min-height: 32px;
+  width: 36px;
+  height: 32px;
   padding: 0;
-  font-size: 0.85rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;

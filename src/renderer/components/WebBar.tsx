@@ -45,7 +45,11 @@ export function WebBar({
             aria-label={t('controls.kbdPlayPause')}
             onClick={onPlayPause}
           >
-            ⏯
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polygon points="5 5 13 12 5 19 5 5" fill="currentColor" stroke="none" />
+              <line x1="16" y1="6" x2="16" y2="18" />
+              <line x1="20" y1="6" x2="20" y2="18" />
+            </svg>
           </button>
           <button
             type="button"
@@ -54,7 +58,12 @@ export function WebBar({
             aria-label={t('web.pipExit')}
             onClick={() => onSetPip(false)}
           >
-            ⤢
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <rect x="11" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none" />
+              <polyline points="8 12 5 9 8 9" />
+              <line x1="5" y1="9" x2="10" y2="14" />
+            </svg>
           </button>
           <button
             type="button"
@@ -63,7 +72,12 @@ export function WebBar({
             aria-label={t('web.fullscreen')}
             onClick={onToggleFullscreen}
           >
-            ⛶
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="4 9 4 4 9 4" />
+              <polyline points="20 9 20 4 15 4" />
+              <polyline points="4 15 4 20 9 20" />
+              <polyline points="20 15 20 20 15 20" />
+            </svg>
           </button>
         </div>
       </header>

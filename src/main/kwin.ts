@@ -5,6 +5,9 @@ import path from 'path';
 
 const SCRIPT_NAME = 'tpp-genetta-pip';
 let cachedQdbus: string | null | undefined;
+let helperLoaded = false;
+let helperLoading: Promise<void> | null = null;
+let helperTmpFile: string | null = null;
 
 function findQdbus(): string | null {
   if (cachedQdbus !== undefined) return cachedQdbus;
@@ -38,62 +41,147 @@ function runExecFile(bin: string, args: string[]): Promise<boolean> {
   });
 }
 
+function buildKWinScript(pid: number): string {
+  return [
+    '(function () {',
+    `  const targetPid = ${pid};`,
+    '  let inPip = false;',
+    '  let savedNormalGeo = null;',
+    '  let savedPipGeo = null;',
+    '  const hooked = [];',
+    '',
+    '  function copyGeo(g) {',
+    '    return { x: g.x, y: g.y, width: g.width, height: g.height };',
+    '  }',
+    '',
+    '  function applyForCaption(w) {',
+    '    if (!w || w.pid !== targetPid) return;',
+    '    const cap = w.caption || "";',
+    '    if (cap === "TPP Genetta · PiP") {',
+    '      if (!inPip && !w.fullScreen && !savedNormalGeo) {',
+    '        savedNormalGeo = copyGeo(w.frameGeometry);',
+    '      }',
+    '      w.keepAbove = true;',
+    '      w.onAllDesktops = true;',
+    '      if (savedPipGeo) {',
+    '        w.frameGeometry = copyGeo(savedPipGeo);',
+    '      }',
+    '      inPip = true;',
+    '    } else if (cap === "TPP Genetta · Fullscreen") {',
+    '      if (inPip) {',
+    '        savedPipGeo = copyGeo(w.frameGeometry);',
+    '      }',
+    '      w.keepAbove = false;',
+    '      w.onAllDesktops = false;',
+    '      inPip = false;',
+    '    } else if (cap === "TPP Genetta") {',
+    '      if (inPip) {',
+    '        savedPipGeo = copyGeo(w.frameGeometry);',
+    '      }',
+    '      w.keepAbove = false;',
+    '      w.onAllDesktops = false;',
+    '      inPip = false;',
+    '      if (savedNormalGeo && !w.fullScreen) {',
+    '        w.frameGeometry = copyGeo(savedNormalGeo);',
+    '        savedNormalGeo = null;',
+    '      }',
+    '    }',
+    '  }',
+    '',
+    '  function hookWindow(w) {',
+    '    if (!w || w.pid !== targetPid) return;',
+    '    if (hooked.indexOf(w) !== -1) return;',
+    '    hooked.push(w);',
+    '    if (w.captionChanged && typeof w.captionChanged.connect === "function") {',
+    '      w.captionChanged.connect(function () { applyForCaption(w); });',
+    '    }',
+    '    applyForCaption(w);',
+    '  }',
+    '',
+    '  const wins = typeof workspace.windowList === "function" ? workspace.windowList() : workspace.clientList();',
+    '  for (let i = 0; i < wins.length; i++) {',
+    '    hookWindow(wins[i]);',
+    '  }',
+    '  if (workspace.windowAdded && typeof workspace.windowAdded.connect === "function") {',
+    '    workspace.windowAdded.connect(hookWindow);',
+    '  } else if (workspace.clientAdded && typeof workspace.clientAdded.connect === "function") {',
+    '    workspace.clientAdded.connect(hookWindow);',
+    '  }',
+    '})();',
+    '',
+  ].join('\n');
+}
+
 /**
- * Sets KWin keepAbove/onAllDesktops for this process's window on KDE Wayland
- * (xdg-shell has no standard keep-above protocol for clients).
+ * Loads a lightweight session-scoped KWin script on KDE Wayland so PiP keeps
+ * keepAbove, onAllDesktops, and exact frameGeometry across transitions
+ * (xdg-shell exposes none of these to Wayland clients).
  * Silently no-ops on non-KDE or non-Wayland sessions.
  */
-export async function setKWinKeepAbove(enabled: boolean): Promise<void> {
+export async function ensureKWinPipHelper(): Promise<void> {
   if (process.platform !== 'linux' || process.env.XDG_SESSION_TYPE !== 'wayland') {
     return;
   }
+  if (helperLoaded) return;
+  if (helperLoading) return helperLoading;
+
   const qdbus = findQdbus();
   if (!qdbus) return;
 
-  const pid = process.pid;
-  const flag = enabled ? 'true' : 'false';
-  const scriptContent = [
-    'const wins = typeof workspace.windowList === "function" ? workspace.windowList() : workspace.clientList();',
-    'for (const w of wins) {',
-    `  if (w.pid === ${pid}) {`,
-    `    w.keepAbove = ${flag};`,
-    `    w.onAllDesktops = ${flag};`,
-    '  }',
-    '}',
-    '',
-  ].join('\n');
+  helperLoading = (async () => {
+    const pid = process.pid;
+    const tmpFile = path.join(os.tmpdir(), `${SCRIPT_NAME}-${pid}.js`);
+    try {
+      fs.writeFileSync(tmpFile, buildKWinScript(pid), { encoding: 'utf-8', mode: 0o600 });
+      helperTmpFile = tmpFile;
+      await runExecFile(qdbus, [
+        'org.kde.KWin',
+        '/Scripting',
+        'org.kde.kwin.Scripting.unloadScript',
+        SCRIPT_NAME,
+      ]);
+      const loaded = await runExecFile(qdbus, [
+        'org.kde.KWin',
+        '/Scripting',
+        'org.kde.kwin.Scripting.loadScript',
+        tmpFile,
+        SCRIPT_NAME,
+      ]);
+      if (!loaded) {
+        fs.rmSync(tmpFile, { force: true });
+        helperTmpFile = null;
+        return;
+      }
+      const started = await runExecFile(qdbus, [
+        'org.kde.KWin',
+        '/Scripting',
+        'org.kde.kwin.Scripting.start',
+      ]);
+      helperLoaded = started;
+    } catch {
+      // Best-effort compositor integration; never crash the app
+    } finally {
+      helperLoading = null;
+    }
+  })();
 
-  const tmpFile = path.join(os.tmpdir(), `${SCRIPT_NAME}-${pid}.js`);
-  try {
-    fs.writeFileSync(tmpFile, scriptContent, { encoding: 'utf-8', mode: 0o600 });
+  return helperLoading;
+}
+
+export async function cleanupKWinPipHelper(): Promise<void> {
+  const qdbus = findQdbus();
+  const tmpFile = helperTmpFile;
+  helperTmpFile = null;
+  helperLoaded = false;
+  if (qdbus && process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland') {
     await runExecFile(qdbus, [
       'org.kde.KWin',
       '/Scripting',
       'org.kde.kwin.Scripting.unloadScript',
       SCRIPT_NAME,
     ]);
-    const loaded = await runExecFile(qdbus, [
-      'org.kde.KWin',
-      '/Scripting',
-      'org.kde.kwin.Scripting.loadScript',
-      tmpFile,
-      SCRIPT_NAME,
-    ]);
-    if (!loaded) return;
-    await runExecFile(qdbus, [
-      'org.kde.KWin',
-      '/Scripting',
-      'org.kde.kwin.Scripting.start',
-    ]);
-    await runExecFile(qdbus, [
-      'org.kde.KWin',
-      '/Scripting',
-      'org.kde.kwin.Scripting.unloadScript',
-      SCRIPT_NAME,
-    ]);
-  } catch {
-    // Best-effort compositor integration; never crash the app
-  } finally {
+  }
+  if (tmpFile) {
     try {
       fs.rmSync(tmpFile, { force: true });
     } catch {
