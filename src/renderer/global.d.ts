@@ -8,6 +8,9 @@ import type {
   ImageFilterProfile,
   LocaleCode,
   LogicalButton,
+  M3uFetchResponse,
+  M3uPlaylist,
+  M3uStatePayload,
   MediaControlAction,
   ProfileSummary,
   ProfileStorageInfo,
@@ -119,6 +122,41 @@ export interface GenettaApi {
   ) => () => void;
   onWebStateChanged: (cb: (state: WebStatePayload) => void) => () => void;
   onBlockedKids: (cb: (payload: BlockedKidsPayload) => void) => () => void;
+  getM3uState: () => Promise<M3uStatePayload>;
+  importM3uFile: () => Promise<{
+    ok: boolean;
+    canceled?: boolean;
+    playlist?: M3uPlaylist;
+    state?: M3uStatePayload;
+    error?: string;
+  }>;
+  importM3uUrl: (
+    url: string,
+    name?: string,
+  ) => Promise<{
+    ok: boolean;
+    playlist?: M3uPlaylist;
+    state?: M3uStatePayload;
+    error?: string;
+  }>;
+  refreshM3uPlaylist: (playlistId: string) => Promise<{
+    ok: boolean;
+    state?: M3uStatePayload;
+    error?: string;
+  }>;
+  removeM3uPlaylist: (playlistId: string) => Promise<{
+    ok: boolean;
+    state: M3uStatePayload;
+  }>;
+  toggleM3uFavorite: (channelUrl: string) => Promise<{
+    ok: boolean;
+    state: M3uStatePayload;
+  }>;
+  fetchM3uResource: (
+    url: string,
+    responseType: 'text' | 'arraybuffer',
+  ) => Promise<M3uFetchResponse>;
+  setM3uPlaying: (playing: boolean) => Promise<void>;
 }
 
 declare global {

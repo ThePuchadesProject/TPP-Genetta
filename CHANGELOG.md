@@ -4,6 +4,18 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-29
+
+### Added
+- **Empty M3U / HLS Live TV player (`hls.js v1.7.5`, `Apache-2.0`):** accessible from Home via **Live TV (M3U)** (hidden in Kids profiles). Zero preloaded playlists or third-party links — bring your own local `.m3u` / `.m3u8` files or `http(s)` playlist / direct stream URLs.
+- **Playlist & channel tools:** multiple playlists per profile (up to 12, stored separately in `userData/m3u/<profileId>.json`, RAM-only in Incognito), refresh for URL playlists, live search, `All` / `★ Favorites` toggle, `group-title` filter, chunked rendering (`200` at a time) for up to `5,000` channels per list, and strict `http:`/`https:` URL validation.
+- **Full HLS controls:** quality selector (`Auto` + levels with live resolution/bitrate), audio track selector, subtitle track selector, volume/mute, previous/next channel (`[`/`]`, `PageUp`/`PageDown`), reload (`R`), fullscreen (`Esc`), `Space` play/pause, `M` mute, automatic retry on transient network/media errors, and `powerSaveBlocker` integration during playback.
+- **Secure main-process fetch proxy:** routes HLS manifests and segments through `contentSession.fetch()` so streams inherit Incognito RAM mode and optional per-profile WireGuard VPN, avoid CORS blocks on public broadcasts, and keep `connect-src 'none'` locked down (`media-src 'self' blob:`).
+- **Full 18-language parity:** added 35 `m3u.*` UI strings across all 18 locales.
+
+### Docs
+- Updated `LEGAL.md` (`hls.js` `Apache-2.0` + Section 9 neutral M3U policy), `DECISIONS.md`, and `README.md`.
+
 ## [0.1.7] - 2026-12-29
 
 ### Added

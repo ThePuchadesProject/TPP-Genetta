@@ -22,6 +22,9 @@ import {
   type CreateProfileInput,
   type ImageFilterProfile,
   type LocaleCode,
+  type M3uFetchResponse,
+  type M3uPlaylist,
+  type M3uStatePayload,
   type MediaControlAction,
   type ProfileVpnInfo,
   type ServiceShortcut,
@@ -60,6 +63,14 @@ import {
   ensureKWinPipHelper,
   triggerOwnMprisPlayPause,
 } from './kwin.js';
+import {
+  MAX_M3U_BYTES,
+  MAX_PLAYLISTS_PER_PROFILE,
+  deleteProfileM3uState,
+  loadProfileM3uState,
+  parseM3uContent,
+  saveProfileM3uState,
+} from './m3u.js';
 
 const WEB_BAR_HEIGHT = 40;
 const PIP_BAR_HEIGHT = 40;
@@ -107,6 +118,8 @@ let vpnTransientError: string | undefined;
 let incognitoActive = false;
 let incognitoPartition: string | null = null;
 const incognitoFilters = new Map<string, ImageFilterProfile>();
+let incognitoM3uState: M3uStatePayload = { playlists: [], favoriteUrls: [] };
+let m3uPlaying = false;
 let webVisible = false;
 let webBarVisible = true;
 let mediaPanelOpen = false;
@@ -754,7 +767,7 @@ function updatePowerSaveBlocker(): void {
       }
     }
   }
-  if (enabled && anyAudible) {
+  if (enabled && (anyAudible || m3uPlaying)) {
     if (powerSaveBlockerId === null || !powerSaveBlocker.isStarted(powerSaveBlockerId)) {
       powerSaveBlockerId = powerSaveBlocker.start('prevent-display-sleep');
     }
@@ -1395,9 +1408,11 @@ async function clearIncognitoSession(partitionName: string | null): Promise<void
 
 function enterIncognito(): void {
   destroyAllTabs();
+  m3uPlaying = false;
   vpnTransientError = undefined;
   void vpnManager?.stop(activeProfileId ? getProfileSession(activeProfileId) : undefined);
   incognitoFilters.clear();
+  incognitoM3uState = { playlists: [], favoriteUrls: [] };
   incognitoPartition = `incognito-${crypto.randomUUID()}`;
   incognitoActive = true;
   emitAppState();
@@ -1406,7 +1421,9 @@ function enterIncognito(): void {
 
 async function exitIncognito(): Promise<void> {
   destroyAllTabs();
+  m3uPlaying = false;
   incognitoFilters.clear();
+  incognitoM3uState = { playlists: [], favoriteUrls: [] };
   const part = incognitoPartition;
   incognitoPartition = null;
   incognitoActive = false;
@@ -1416,6 +1433,121 @@ async function exitIncognito(): Promise<void> {
   }
   emitAppState();
   emitWebState();
+}
+
+function isActiveProfileKids(): boolean {
+  if (incognitoActive || !activeProfileId) return false;
+  return Boolean(store.getRawProfile(activeProfileId)?.isKids);
+}
+
+function getActiveM3uState(): M3uStatePayload {
+  if (isActiveProfileKids()) {
+    return { playlists: [], favoriteUrls: [] };
+  }
+  if (incognitoActive) {
+    return {
+      playlists: incognitoM3uState.playlists,
+      favoriteUrls: incognitoM3uState.favoriteUrls,
+    };
+  }
+  if (!activeProfileId) {
+    return { playlists: [], favoriteUrls: [] };
+  }
+  return loadProfileM3uState(app.getPath('userData'), activeProfileId);
+}
+
+function saveActiveM3uState(state: M3uStatePayload): void {
+  if (isActiveProfileKids()) return;
+  if (incognitoActive) {
+    incognitoM3uState = {
+      playlists: state.playlists.slice(0, MAX_PLAYLISTS_PER_PROFILE),
+      favoriteUrls: Array.from(new Set(state.favoriteUrls)),
+    };
+    return;
+  }
+  if (!activeProfileId) return;
+  saveProfileM3uState(app.getPath('userData'), activeProfileId, state);
+}
+
+function getActiveContentSession(): Electron.Session | null {
+  if (incognitoActive && incognitoPartition) {
+    const incSession = session.fromPartition(incognitoPartition);
+    const ua = buildHonestUserAgent(incSession.getUserAgent());
+    honestUserAgent = ua;
+    incSession.setUserAgent(ua, localeToAcceptLanguage(store.getSettings().locale));
+    return incSession;
+  }
+  if (!activeProfileId) return null;
+  const partSession = getProfileSession(activeProfileId);
+  const ua = buildHonestUserAgent(partSession.getUserAgent());
+  honestUserAgent = ua;
+  const profileLocale =
+    store.getRawProfile(activeProfileId)?.locale ?? store.getSettings().locale;
+  partSession.setUserAgent(ua, localeToAcceptLanguage(profileLocale));
+  return partSession;
+}
+
+async function fetchViaActiveSession(
+  rawUrl: string,
+  maxBytes: number,
+  timeoutMs: number,
+): Promise<{
+  ok: boolean;
+  status: number;
+  url: string;
+  bytes?: Uint8Array;
+  error?: string;
+}> {
+  const checked = validateServiceUrl(rawUrl);
+  if (!checked.ok || !checked.url) {
+    return { ok: false, status: 0, url: rawUrl, error: 'invalid-url' };
+  }
+  const contentSession = getActiveContentSession();
+  if (!contentSession) {
+    return { ok: false, status: 0, url: checked.url, error: 'no-session' };
+  }
+  try {
+    const res = await contentSession.fetch(checked.url, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const finalUrl = res.url || checked.url;
+    if (!validateServiceUrl(finalUrl).ok) {
+      return { ok: false, status: res.status, url: finalUrl, error: 'invalid-redirect' };
+    }
+    const contentLengthHeader = res.headers.get('content-length');
+    if (contentLengthHeader) {
+      const expected = Number(contentLengthHeader);
+      if (Number.isFinite(expected) && expected > maxBytes) {
+        return { ok: false, status: res.status, url: finalUrl, error: 'too-large' };
+      }
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        url: finalUrl,
+        error: res.statusText || `HTTP ${res.status}`,
+      };
+    }
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength > maxBytes) {
+      return { ok: false, status: res.status, url: finalUrl, error: 'too-large' };
+    }
+    return {
+      ok: true,
+      status: res.status,
+      url: finalUrl,
+      bytes: new Uint8Array(buf),
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      url: checked.url,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
 }
 
 function createTabForProfile(
@@ -1602,6 +1734,8 @@ function registerIpcHandlers(): void {
     const summary = store.createProfile(payload);
     const prevProfileId = activeProfileId;
     destroyAllTabs();
+    m3uPlaying = false;
+    updatePowerSaveBlocker();
     vpnTransientError = undefined;
     await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
     activeProfileId = summary.id;
@@ -1624,6 +1758,8 @@ function registerIpcHandlers(): void {
     if (profileId === null) {
       const prevProfileId = activeProfileId;
       destroyAllTabs();
+      m3uPlaying = false;
+      updatePowerSaveBlocker();
       vpnTransientError = undefined;
       await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
       activeProfileId = null;
@@ -1643,6 +1779,8 @@ function registerIpcHandlers(): void {
     if (activeProfileId !== profileId) {
       const prevProfileId = activeProfileId;
       destroyAllTabs();
+      m3uPlaying = false;
+      updatePowerSaveBlocker();
       vpnTransientError = undefined;
       await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
       activeProfileId = profileId;
@@ -1672,8 +1810,11 @@ function registerIpcHandlers(): void {
 
     const removed = store.deleteProfile(profileId);
     if (removed) {
+      deleteProfileM3uState(app.getPath('userData'), profileId);
       if (activeProfileId === profileId) {
         destroyAllTabs();
+        m3uPlaying = false;
+        updatePowerSaveBlocker();
         vpnTransientError = undefined;
         await vpnManager?.stop(getProfileSession(profileId));
         activeProfileId = null;
@@ -2262,6 +2403,253 @@ function registerIpcHandlers(): void {
     assertTrustedIpcSender(event);
     gamepad?.setCaptureMode(Boolean(enabled));
   });
+
+  ipcMain.handle('m3u:get-state', (event) => {
+    assertTrustedIpcSender(event);
+    return getActiveM3uState();
+  });
+
+  ipcMain.handle('m3u:import-file', async (event) => {
+    assertTrustedIpcSender(event);
+    if (isActiveProfileKids()) {
+      return { ok: false, error: 'kids-blocked' };
+    }
+    if (!incognitoActive && !activeProfileId) {
+      return { ok: false, error: 'no-profile' };
+    }
+    const result = await dialog.showOpenDialog(mainWindow ?? undefined!, {
+      title: 'Import M3U playlist',
+      properties: ['openFile'],
+      filters: [{ name: 'M3U Playlists', extensions: ['m3u', 'm3u8'] }],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    const filePath = result.filePaths[0];
+    try {
+      const stat = fs.statSync(filePath);
+      if (!stat.isFile() || stat.size > MAX_M3U_BYTES) {
+        return { ok: false, error: 'too-large' };
+      }
+      const rawText = fs.readFileSync(filePath, 'utf-8');
+      const fallbackName = path.basename(filePath, path.extname(filePath)).slice(0, 80) || 'Playlist';
+      const channels = parseM3uContent(rawText, fallbackName);
+      if (channels.length === 0) {
+        return { ok: false, error: 'empty' };
+      }
+      const state = getActiveM3uState();
+      if (state.playlists.length >= MAX_PLAYLISTS_PER_PROFILE) {
+        return { ok: false, error: 'max-playlists' };
+      }
+      const playlist: M3uPlaylist = {
+        id: crypto.randomUUID(),
+        name: fallbackName,
+        sourceType: 'file',
+        updatedAt: Date.now(),
+        channels,
+      };
+      const next: M3uStatePayload = {
+        playlists: [...state.playlists, playlist],
+        favoriteUrls: state.favoriteUrls,
+      };
+      saveActiveM3uState(next);
+      return { ok: true, playlist, state: next };
+    } catch {
+      return { ok: false, error: 'import-failed' };
+    }
+  });
+
+  ipcMain.handle(
+    'm3u:import-url',
+    async (event, rawUrl: unknown, customName?: unknown) => {
+      assertTrustedIpcSender(event);
+      if (isActiveProfileKids()) {
+        return { ok: false, error: 'kids-blocked' };
+      }
+      if (!incognitoActive && !activeProfileId) {
+        return { ok: false, error: 'no-profile' };
+      }
+      if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+        return { ok: false, error: 'invalid-url' };
+      }
+      const checked = validateServiceUrl(rawUrl);
+      if (!checked.ok || !checked.url) {
+        return { ok: false, error: 'invalid-url' };
+      }
+      const fetched = await fetchViaActiveSession(checked.url, MAX_M3U_BYTES, 15_000);
+      if (!fetched.ok || !fetched.bytes) {
+        return { ok: false, error: fetched.error || 'fetch-failed' };
+      }
+      try {
+        const rawText = Buffer.from(fetched.bytes).toString('utf-8');
+        let fallbackName =
+          typeof customName === 'string' ? customName.trim().slice(0, 80) : '';
+        if (!fallbackName) {
+          try {
+            const u = new URL(fetched.url);
+            const seg = u.pathname.split('/').filter(Boolean).pop();
+            fallbackName =
+              (seg ? decodeURIComponent(seg).replace(/\.m3u8?$/i, '') : u.hostname).slice(
+                0,
+                80,
+              ) || u.hostname;
+          } catch {
+            fallbackName = 'Playlist';
+          }
+        }
+        const channels = parseM3uContent(rawText, fallbackName, fetched.url);
+        if (channels.length === 0) {
+          return { ok: false, error: 'empty' };
+        }
+        const state = getActiveM3uState();
+        const existingIdx = state.playlists.findIndex(
+          (p) => p.sourceType === 'url' && p.sourceUrl === checked.url,
+        );
+        if (existingIdx === -1 && state.playlists.length >= MAX_PLAYLISTS_PER_PROFILE) {
+          return { ok: false, error: 'max-playlists' };
+        }
+        const playlist: M3uPlaylist = {
+          id: existingIdx !== -1 ? state.playlists[existingIdx].id : crypto.randomUUID(),
+          name: fallbackName,
+          sourceType: 'url',
+          sourceUrl: checked.url,
+          updatedAt: Date.now(),
+          channels,
+        };
+        const playlists =
+          existingIdx !== -1
+            ? state.playlists.map((p, i) => (i === existingIdx ? playlist : p))
+            : [...state.playlists, playlist];
+        const next: M3uStatePayload = { playlists, favoriteUrls: state.favoriteUrls };
+        saveActiveM3uState(next);
+        return { ok: true, playlist, state: next };
+      } catch {
+        return { ok: false, error: 'import-failed' };
+      }
+    },
+  );
+
+  ipcMain.handle('m3u:refresh-playlist', async (event, playlistId: unknown) => {
+    assertTrustedIpcSender(event);
+    if (isActiveProfileKids()) {
+      return { ok: false, error: 'kids-blocked' };
+    }
+    if (typeof playlistId !== 'string') {
+      return { ok: false, error: 'invalid' };
+    }
+    const state = getActiveM3uState();
+    const target = state.playlists.find((p) => p.id === playlistId);
+    if (!target || target.sourceType !== 'url' || !target.sourceUrl) {
+      return { ok: false, error: 'not-refreshable' };
+    }
+    const fetched = await fetchViaActiveSession(target.sourceUrl, MAX_M3U_BYTES, 15_000);
+    if (!fetched.ok || !fetched.bytes) {
+      return { ok: false, error: fetched.error || 'fetch-failed' };
+    }
+    try {
+      const rawText = Buffer.from(fetched.bytes).toString('utf-8');
+      const channels = parseM3uContent(rawText, target.name, fetched.url);
+      if (channels.length === 0) {
+        return { ok: false, error: 'empty' };
+      }
+      const next: M3uStatePayload = {
+        playlists: state.playlists.map((p) =>
+          p.id === playlistId ? { ...p, channels, updatedAt: Date.now() } : p,
+        ),
+        favoriteUrls: state.favoriteUrls,
+      };
+      saveActiveM3uState(next);
+      return { ok: true, state: next };
+    } catch {
+      return { ok: false, error: 'import-failed' };
+    }
+  });
+
+  ipcMain.handle('m3u:remove-playlist', (event, playlistId: unknown) => {
+    assertTrustedIpcSender(event);
+    if (isActiveProfileKids()) {
+      return { ok: false, state: { playlists: [], favoriteUrls: [] } };
+    }
+    if (typeof playlistId !== 'string') {
+      return { ok: false, state: getActiveM3uState() };
+    }
+    const state = getActiveM3uState();
+    const next: M3uStatePayload = {
+      playlists: state.playlists.filter((p) => p.id !== playlistId),
+      favoriteUrls: state.favoriteUrls,
+    };
+    saveActiveM3uState(next);
+    return { ok: true, state: next };
+  });
+
+  ipcMain.handle('m3u:toggle-favorite', (event, channelUrl: unknown) => {
+    assertTrustedIpcSender(event);
+    if (isActiveProfileKids()) {
+      return { ok: false, state: { playlists: [], favoriteUrls: [] } };
+    }
+    if (typeof channelUrl !== 'string') {
+      return { ok: false, state: getActiveM3uState() };
+    }
+    const checked = validateServiceUrl(channelUrl);
+    if (!checked.ok || !checked.url) {
+      return { ok: false, state: getActiveM3uState() };
+    }
+    const state = getActiveM3uState();
+    const exists = state.favoriteUrls.includes(checked.url);
+    const favoriteUrls = exists
+      ? state.favoriteUrls.filter((u) => u !== checked.url)
+      : [...state.favoriteUrls, checked.url];
+    const next: M3uStatePayload = { playlists: state.playlists, favoriteUrls };
+    saveActiveM3uState(next);
+    return { ok: true, state: next };
+  });
+
+  ipcMain.handle(
+    'm3u:fetch',
+    async (
+      event,
+      rawUrl: unknown,
+      responseType: unknown,
+    ): Promise<M3uFetchResponse> => {
+      assertTrustedIpcSender(event);
+      if (isActiveProfileKids()) {
+        return { ok: false, status: 403, url: '', error: 'kids-blocked' };
+      }
+      if (typeof rawUrl !== 'string') {
+        return { ok: false, status: 0, url: '', error: 'invalid-url' };
+      }
+      const isBinary = responseType === 'arraybuffer';
+      const fetched = await fetchViaActiveSession(rawUrl, 32 * 1024 * 1024, 15_000);
+      if (!fetched.ok || !fetched.bytes) {
+        return {
+          ok: false,
+          status: fetched.status,
+          url: fetched.url,
+          error: fetched.error || 'fetch-failed',
+        };
+      }
+      if (isBinary) {
+        return {
+          ok: true,
+          status: fetched.status,
+          url: fetched.url,
+          buffer: fetched.bytes,
+        };
+      }
+      return {
+        ok: true,
+        status: fetched.status,
+        url: fetched.url,
+        text: Buffer.from(fetched.bytes).toString('utf-8'),
+      };
+    },
+  );
+
+  ipcMain.handle('m3u:set-playing', (event, playing: unknown) => {
+    assertTrustedIpcSender(event);
+    m3uPlaying = Boolean(playing);
+    updatePowerSaveBlocker();
+  });
 }
 
 async function createMainWindow(): Promise<void> {
@@ -2617,6 +3005,7 @@ app.whenReady().then(async () => {
 app.on('will-quit', () => {
   clearSleepTimer();
   stopProgressTimer();
+  m3uPlaying = false;
   stopPowerSaveBlocker();
   gamepad?.stop();
   gamepad = null;

@@ -168,3 +168,8 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
   - Confirmar el orden de la hoja de ruta: **`v0.2.0`** reproductor **M3U/HLS** vacío (`hls.js`, sin listas precargadas) y **`v0.3.0`** modo **Multipantalla (2–4 pestañas)** con todos los layouts acordados (50/50, 2 centrados 16:9, arriba/abajo, foco+lateral, 2×2), color de fondo personalizable, «Solo audio de esta» e intercambio de huecos.
 - **Motivo:** Mejorar el feedback visual al controlar medios desde Inicio, corregir el conflicto `im-steam`/Chromium en Gamescope y dejar documentado el orden de versiones siguientes.
 - **Estado:** Aprobada (2026-12-29).
+
+### v0.2.0: reproductor M3U/HLS vacío con `hls.js`
+- **Decisión:** Integrar un reproductor **M3U / M3U8 / HLS vacío** (`src/main/m3u.ts`, `src/renderer/media/genettaHlsLoader.ts`, `src/renderer/components/LiveTvView.tsx`) usando `hls.js v1.7.5` (`Apache-2.0`, compatible con `GPL-3.0-or-later`). **Cero listas precargadas** ni enlaces a terceros. Todas las descargas de listas, manifiestos y segmentos se enrutan por el proceso principal mediante `contentSession.fetch()` (heredando modo Incógnito en RAM y VPN WireGuard opcional, evitando problemas de CORS y manteniendo `connect-src 'none'`; solo se añade `blob:` a `media-src`). Almacenamiento aislado por perfil en `userData/m3u/<profileId>.json` (límite `8 MB`, `5000` canales/lista, `12` listas/perfil; solo memoria en Incógnito; desactivado en perfiles infantiles).
+- **Motivo:** Permitir ver emisiones públicas/en abierto o listas propias sin salir de TPP Genetta ni asumir riesgos legales de redistribuir listas ajenas.
+- **Estado:** Aprobada (2026-12-29).

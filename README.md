@@ -63,6 +63,7 @@ Most streaming services do not offer native Linux or sofa-friendly TV apps. Inst
 - **Local Continue watching** — Remembers where you left off on long videos (`>= 2 min`) on your own device, with zero cloud accounts.
 - **Private when you want it** — One-click **Incognito mode** runs 100% in RAM with WebRTC local-IP protection (verified working with Netflix DRM).
 - **Optional per-profile WireGuard VPN** — Bring your own `.conf` file (100% optional, no built-in servers). Configs are encrypted with `AES-256-GCM`, run via bundled `wireproxy v1.1.3` with remote SOCKS5 DNS, WebRTC protection, and a **real kill switch** (no `DIRECT` fallback).
+- **Empty M3U / HLS Live TV player** — Bring your own legal `.m3u`/`.m3u8` files or stream URLs (powered by `hls.js`, zero preloaded playlists), with groups, favourites, search, and quality/audio/subtitle selectors.
 - **One-click Steam integration** — Add TPP Genetta as a non-Steam game with custom matte artwork directly from Settings (duplicate-safe).
 
 ## What it is based on
@@ -70,6 +71,7 @@ Most streaming services do not offer native Linux or sofa-friendly TV apps. Inst
 - **Runtime:** Chromium via [castLabs Electron for Content Security](https://github.com/castlabs/electron-releases) (`v45.5.0+wvcus`) with official **Widevine CDM** (`4.10.3112.0`).
 - **Interface:** React `19.3.1`, TypeScript `5.9.3`, and Vite `8.4.6` following a clean boxless design with dark (default) and optional light themes.
 - **Optional VPN engine:** [wireproxy `v1.1.3`](https://github.com/windtf/wireproxy) (`ISC` licence), bundled and verified by `SHA-256`.
+- **Optional HLS playback:** [`hls.js` `v1.7.5`](https://github.com/video-dev/hls.js) (`Apache-2.0` licence) for user-supplied M3U/M3U8 streams.
 - **Honest User-Agent:** Identifies as standard Chrome for Linux — it never spoofs Windows, macOS, or Smart TVs to bypass service rules.
 
 ## Installation

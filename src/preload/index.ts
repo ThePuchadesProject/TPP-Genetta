@@ -110,4 +110,13 @@ contextBridge.exposeInMainWorld('genetta', {
     ipcRenderer.on('web:blocked-kids', listener);
     return () => ipcRenderer.removeListener('web:blocked-kids', listener);
   },
+  getM3uState: () => ipcRenderer.invoke('m3u:get-state'),
+  importM3uFile: () => ipcRenderer.invoke('m3u:import-file'),
+  importM3uUrl: (url: string, name?: string) => ipcRenderer.invoke('m3u:import-url', url, name),
+  refreshM3uPlaylist: (playlistId: string) => ipcRenderer.invoke('m3u:refresh-playlist', playlistId),
+  removeM3uPlaylist: (playlistId: string) => ipcRenderer.invoke('m3u:remove-playlist', playlistId),
+  toggleM3uFavorite: (channelUrl: string) => ipcRenderer.invoke('m3u:toggle-favorite', channelUrl),
+  fetchM3uResource: (url: string, responseType: 'text' | 'arraybuffer') =>
+    ipcRenderer.invoke('m3u:fetch', url, responseType),
+  setM3uPlaying: (playing: boolean) => ipcRenderer.invoke('m3u:set-playing', playing),
 });

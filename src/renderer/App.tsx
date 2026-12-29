@@ -20,6 +20,7 @@ import { ProfileSelector } from './components/ProfileSelector';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { HomeScreen } from './components/HomeScreen';
 import { HomeTour, type TourTarget } from './components/HomeTour';
+import { LiveTvView } from './components/LiveTvView';
 import { WebBar } from './components/WebBar';
 import { MediaPanel } from './components/MediaPanel';
 import { SettingsModal } from './components/SettingsModal';
@@ -48,6 +49,7 @@ export function App() {
   const [replayingIntro, setReplayingIntro] = useState(false);
   const [homeTourOpen, setHomeTourOpen] = useState(false);
   const [tourHighlight, setTourHighlight] = useState<TourTarget | null>(null);
+  const [liveTvOpen, setLiveTvOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateStatePayload | null>(null);
   const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null);
@@ -56,10 +58,12 @@ export function App() {
   const settingsOpenRef = useRef(false);
   const webVisibleRef = useRef(false);
   const homeTourOpenRef = useRef(false);
+  const liveTvOpenRef = useRef(false);
 
   settingsOpenRef.current = settingsOpen;
   webVisibleRef.current = webState.visible;
   homeTourOpenRef.current = homeTourOpen;
+  liveTvOpenRef.current = liveTvOpen;
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -90,9 +94,12 @@ export function App() {
     });
     const offWeb = window.genetta.onWebStateChanged((next) => {
       setWebState(next);
+      if (next.visible) {
+        setLiveTvOpen(false);
+      }
     });
     const offToggleSettings = window.genetta.onToggleSettings(() => {
-      if (!webVisibleRef.current && !homeTourOpenRef.current) {
+      if (!webVisibleRef.current && !homeTourOpenRef.current && !liveTvOpenRef.current) {
         setSettingsOpen((prev) => !prev);
       }
     });
@@ -127,11 +134,15 @@ export function App() {
           const buttons = Array.from(top.querySelectorAll<HTMLButtonElement>('button'));
           const cancelBtn = buttons.find((b) => !b.classList.contains('primary') && !b.classList.contains('danger'));
           cancelBtn?.click();
+          return;
+        }
+        if (liveTvOpenRef.current) {
+          setLiveTvOpen(false);
         }
         return;
       }
       if (action === 'menu') {
-        if (!homeTourOpenRef.current) {
+        if (!homeTourOpenRef.current && !liveTvOpenRef.current) {
           setSettingsOpen((prev) => !prev);
         }
       }
@@ -219,6 +230,7 @@ export function App() {
   );
 
   const handleToggleIncognito = async (next: boolean) => {
+    setLiveTvOpen(false);
     const updated = await window.genetta.setIncognito(next);
     setAppState(updated);
   };
@@ -309,6 +321,7 @@ export function App() {
   };
 
   const handleSelectProfile = async (profileId: string, pin?: string) => {
+    setLiveTvOpen(false);
     const res = await window.genetta.selectProfile(profileId, pin);
     if (res.ok && res.state) {
       setAppState(res.state);
@@ -317,6 +330,7 @@ export function App() {
   };
 
   const handleSwitchProfile = async () => {
+    setLiveTvOpen(false);
     if (appState.profiles.length <= 1) {
       setCreatingProfile(true);
       return;
@@ -654,6 +668,22 @@ export function App() {
           onImportBackup={handleImportBackup}
           onComplete={handleCreateProfile}
         />
+      ) : liveTvOpen && (appState.isIncognito || (activeProfile && !activeProfile.isKids)) ? (
+        <LiveTvView
+          t={t}
+          isFullscreen={webState.isFullscreen}
+          isIncognito={appState.isIncognito}
+          vpnStatus={appState.vpn.status}
+          onClose={() => {
+            if (webState.isFullscreen) {
+              void handleToggleFullscreen();
+            }
+            setLiveTvOpen(false);
+          }}
+          onToggleFullscreen={() => {
+            void handleToggleFullscreen();
+          }}
+        />
       ) : appState.isIncognito || activeProfile ? (
         <HomeScreen
           profile={
@@ -695,6 +725,7 @@ export function App() {
             void window.genetta.controlTabMedia(tabId, action);
           }}
           onUpdateShortcuts={handleUpdateShortcuts}
+          onOpenLiveTv={() => setLiveTvOpen(true)}
           onSwitchProfile={() => {
             void handleSwitchProfile();
           }}

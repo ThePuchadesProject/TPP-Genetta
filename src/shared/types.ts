@@ -374,3 +374,34 @@ export interface BlockedKidsPayload {
   url: string;
   domain: string;
 }
+
+export interface M3uChannel {
+  id: string;
+  name: string;
+  url: string;
+  group: string;
+  tvgId?: string;
+}
+
+export interface M3uPlaylist {
+  id: string;
+  name: string;
+  sourceType: 'file' | 'url';
+  sourceUrl?: string;
+  updatedAt: number;
+  channels: M3uChannel[];
+}
+
+export interface M3uStatePayload {
+  playlists: M3uPlaylist[];
+  favoriteUrls: string[];
+}
+
+export interface M3uFetchResponse {
+  ok: boolean;
+  status: number;
+  url: string;
+  text?: string;
+  buffer?: Uint8Array;
+  error?: string;
+}

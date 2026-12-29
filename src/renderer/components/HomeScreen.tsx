@@ -34,6 +34,7 @@ interface HomeScreenProps {
   onCloseTab: (tabId: string) => void;
   onControlTabMedia: (tabId: string, action: 'toggle-play' | 'toggle-mute') => void;
   onUpdateShortcuts: (shortcuts: ServiceShortcut[]) => Promise<void>;
+  onOpenLiveTv: () => void;
   onSwitchProfile: () => void;
   onOpenSettings: () => void;
 }
@@ -87,6 +88,7 @@ export function HomeScreen({
   onCloseTab,
   onControlTabMedia,
   onUpdateShortcuts,
+  onOpenLiveTv,
   onSwitchProfile,
   onOpenSettings,
 }: HomeScreenProps) {
@@ -421,6 +423,11 @@ export function HomeScreen({
                   {reordering ? t('common.done') : t('home.reorder')}
                 </button>
               </span>
+              {!profile.isKids && (
+                <button type="button" onClick={onOpenLiveTv}>
+                  {t('m3u.navButton')}
+                </button>
+              )}
               <span
                 className={`row-inline ${tourHighlight === 'profiles' ? 'tour-highlight' : ''}`}
                 data-tour="profiles"
@@ -439,13 +446,18 @@ export function HomeScreen({
             </>
           )}
           {isIncognito && (
-            <button
-              type="button"
-              className="primary"
-              onClick={() => onToggleIncognito(false)}
-            >
-              {t('incognito.exit')}
-            </button>
+            <>
+              <button type="button" onClick={onOpenLiveTv}>
+                {t('m3u.navButton')}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => onToggleIncognito(false)}
+              >
+                {t('incognito.exit')}
+              </button>
+            </>
           )}
           <button
             type="button"

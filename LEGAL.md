@@ -103,6 +103,7 @@ Para minimizar cualquier riesgo legal para el autor y de bloqueo de cuenta para 
 | castLabs Electron (ECS) | `castlabs/electron-releases` | `MIT` | Compatible | El CDM Widevine es externo/propietario (cubierto por la excepción §7 propuesta). |
 | MAKO | `eugeniosegala/MAKO` | `GPL-3.0-or-later` | Compatible | **No se empaqueta**; lo instala el usuario por separado. |
 | `wireproxy` | `windtf/wireproxy` (`v1.1.3`) | `ISC` | Compatible | Previsto para proxy local por perfil. |
+| `hls.js` | `video-dev/hls.js` (`v1.7.5`) | `Apache-2.0` | Compatible | Reproductor HLS en cliente para listas M3U/M3U8 aportadas por el usuario (sin listas precargadas). |
 | `lsfg-vk` | `PancakeTAS/lsfg-vk` | **Sin licencia declarada** | **No compatible / prohibido empaquetar** | Requiere además Lossless Scaling propietario; solo comparación puntual local fuera del repo. |
 | Dependencias npm (futuras) | Varios | Por verificar | Revisar caso por caso | Solo licencias compatibles con GPLv3 (`MIT`, `BSD-2/3-Clause`, `ISC`, `Apache-2.0`). Prohibido incluir código `GPL-2.0-only` o propietario incompatible. |
 
@@ -118,6 +119,14 @@ Al empaquetar cualquier versión distribuible se incluirá un inventario con los
 - **Transparencia obligatoria:** documentar en «Acerca de» y en la documentación pública que la aplicación realiza conexiones directas de red hacia:
   1. Los sitios web y plataformas que el usuario decida abrir.
   2. Los servidores de Google para descargar o actualizar el CDM Widevine (si está activado).
+
+---
+
+## 9. Reproductor M3U / HLS vacío (`hls.js`)
+
+- Desde `v0.2.0`, TPP Genetta incluye un reproductor **M3U / M3U8 / HLS vacío** basado en `hls.js` (`Apache-2.0`).
+- **Neutralidad y cumplimiento:** no se incluyen, precargan, enlazan ni recomiendan listas IPTV ni canales de terceros. El usuario importa únicamente sus propios archivos `.m3u` / `.m3u8` locales o URLs `http(s)` públicas/propias (por ejemplo, emisiones legales en abierto o su servidor personal).
+- **Seguridad:** solo se admiten esquemas `http://` y `https://` (se rechazan `file://`, `javascript:`, `rtmp://`, `udp://`, etc.) y las peticiones pasan por la sesión aislada del perfil activo en el proceso principal (heredando modo Incógnito en RAM y VPN WireGuard opcional si está activa).
   3. Los servidores de GitHub para comprobar y descargar lanzamientos publicados (activado por defecto, desactivable en Ajustes).
 
   Cada tercero aplica su propia política de privacidad.
