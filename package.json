@@ -1,6 +1,6 @@
 {
   "name": "tpp-genetta",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Open-source TV-style web media hub for Steam Deck and Linux",
   "license": "GPL-3.0-or-later",
   "private": true,

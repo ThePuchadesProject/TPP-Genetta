@@ -690,10 +690,17 @@ export function App() {
         <LiveTvView
           t={t}
           isFullscreen={webState.isFullscreen}
+          isPip={webState.isPip}
           isIncognito={appState.isIncognito}
           vpnStatus={appState.vpn.status}
           sleepTimerEndsAt={webState.sleepTimerEndsAt}
+          onSetPip={(next) => {
+            void window.genetta.setPipMode(next);
+          }}
           onClose={() => {
+            if (webState.isPip) {
+              void window.genetta.setPipMode(false);
+            }
             if (webState.isFullscreen) {
               void handleToggleFullscreen();
             }

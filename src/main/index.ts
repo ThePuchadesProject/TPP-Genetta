@@ -120,6 +120,7 @@ let incognitoPartition: string | null = null;
 const incognitoFilters = new Map<string, ImageFilterProfile>();
 let incognitoM3uState: M3uStatePayload = { playlists: [], favoriteUrls: [] };
 let m3uPlaying = false;
+let liveTvActive = false;
 let webVisible = false;
 let webBarVisible = true;
 let mediaPanelOpen = false;
@@ -1078,7 +1079,7 @@ function destroyTab(tabId: string): void {
     activeTabId = tabOrder.length > 0 ? tabOrder[tabOrder.length - 1] : null;
   }
   if (tabOrder.length === 0) {
-    if (pipMode) {
+    if (pipMode && !liveTvActive) {
       setPipMode(false);
     }
     webVisible = false;
@@ -1125,7 +1126,7 @@ function setPipMode(next: boolean): boolean {
   if (next === pipMode) return pipMode;
 
   if (next) {
-    if (!webVisible || !activeTabId) return false;
+    if ((!webVisible || !activeTabId) && !liveTvActive) return false;
     void ensureKWinPipHelper();
     if (mainWindow.isFullScreen()) {
       mainWindow.setFullScreen(false);
@@ -1285,13 +1286,13 @@ function handleGlobalShortcutInput(
     return;
   }
 
-  if (!webVisible || !activeTabId) return;
-
-  if (combo === shortcuts.togglePip) {
+  if (combo === shortcuts.togglePip && (liveTvActive || (webVisible && activeTabId))) {
     event.preventDefault();
     setPipMode(!pipMode);
     return;
   }
+
+  if (!webVisible || !activeTabId) return;
 
   if (combo === shortcuts.togglePanel) {
     if (pipMode) return;
@@ -1412,6 +1413,7 @@ async function clearIncognitoSession(partitionName: string | null): Promise<void
 function enterIncognito(): void {
   destroyAllTabs();
   m3uPlaying = false;
+  liveTvActive = false;
   vpnTransientError = undefined;
   void vpnManager?.stop(activeProfileId ? getProfileSession(activeProfileId) : undefined);
   incognitoFilters.clear();
@@ -1425,6 +1427,7 @@ function enterIncognito(): void {
 async function exitIncognito(): Promise<void> {
   destroyAllTabs();
   m3uPlaying = false;
+  liveTvActive = false;
   incognitoFilters.clear();
   incognitoM3uState = { playlists: [], favoriteUrls: [] };
   const part = incognitoPartition;
@@ -1738,6 +1741,7 @@ function registerIpcHandlers(): void {
     const prevProfileId = activeProfileId;
     destroyAllTabs();
     m3uPlaying = false;
+    liveTvActive = false;
     updatePowerSaveBlocker();
     vpnTransientError = undefined;
     await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
@@ -1762,6 +1766,7 @@ function registerIpcHandlers(): void {
       const prevProfileId = activeProfileId;
       destroyAllTabs();
       m3uPlaying = false;
+      liveTvActive = false;
       updatePowerSaveBlocker();
       vpnTransientError = undefined;
       await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
@@ -1783,6 +1788,7 @@ function registerIpcHandlers(): void {
       const prevProfileId = activeProfileId;
       destroyAllTabs();
       m3uPlaying = false;
+      liveTvActive = false;
       updatePowerSaveBlocker();
       vpnTransientError = undefined;
       await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
@@ -1817,6 +1823,7 @@ function registerIpcHandlers(): void {
       if (activeProfileId === profileId) {
         destroyAllTabs();
         m3uPlaying = false;
+        liveTvActive = false;
         updatePowerSaveBlocker();
         vpnTransientError = undefined;
         await vpnManager?.stop(getProfileSession(profileId));
@@ -2725,6 +2732,14 @@ function registerIpcHandlers(): void {
     updatePowerSaveBlocker();
   });
 
+  ipcMain.handle('m3u:set-active', (event, active: unknown) => {
+    assertTrustedIpcSender(event);
+    liveTvActive = Boolean(active);
+    if (!liveTvActive && (pipMode || returnToPipAfterFullscreen) && !webVisible) {
+      setPipMode(false);
+    }
+  });
+
   ipcMain.handle('m3u:get-filter', (event) => {
     assertTrustedIpcSender(event);
     if (incognitoActive) {
@@ -2790,7 +2805,11 @@ async function createMainWindow(): Promise<void> {
     if (returnToPipAfterFullscreen) {
       returnToPipAfterFullscreen = false;
       const timer = setTimeout(() => {
-        if (mainWindow && !mainWindow.isDestroyed() && webVisible && activeTabId) {
+        if (
+          mainWindow &&
+          !mainWindow.isDestroyed() &&
+          ((webVisible && activeTabId) || liveTvActive)
+        ) {
           setPipMode(true);
         }
       }, 90);
@@ -3104,6 +3123,7 @@ app.on('will-quit', () => {
   clearSleepTimer();
   stopProgressTimer();
   m3uPlaying = false;
+  liveTvActive = false;
   stopPowerSaveBlocker();
   gamepad?.stop();
   gamepad = null;

@@ -12,9 +12,11 @@ import { GenettaHlsLoader } from '../media/genettaHlsLoader';
 interface LiveTvViewProps {
   t: (key: string, params?: Record<string, string | number>) => string;
   isFullscreen: boolean;
+  isPip: boolean;
   isIncognito: boolean;
   vpnStatus: VpnStatus;
   sleepTimerEndsAt: number | null;
+  onSetPip: (next: boolean) => void;
   onClose: () => void;
   onToggleFullscreen: () => void;
 }
@@ -80,9 +82,11 @@ function sanitizeCueText(raw: string): string[] {
 export function LiveTvView({
   t,
   isFullscreen,
+  isPip,
   isIncognito,
   vpnStatus,
   sleepTimerEndsAt,
+  onSetPip,
   onClose,
   onToggleFullscreen,
 }: LiveTvViewProps) {
@@ -145,6 +149,7 @@ export function LiveTvView({
 
   useEffect(() => {
     let mounted = true;
+    void window.genetta.setM3uActive(true);
     Promise.all([window.genetta.getM3uState(), window.genetta.getM3uFilter()]).then(
       ([state, savedFilter]) => {
         if (!mounted) return;
@@ -167,8 +172,15 @@ export function LiveTvView({
       mounted = false;
       offSleep();
       void window.genetta.setM3uPlaying(false);
+      void window.genetta.setM3uActive(false);
     };
   }, []);
+
+  useEffect(() => {
+    if (isPip) {
+      setOpenMenu('none');
+    }
+  }, [isPip]);
 
   useEffect(() => {
     if (!sleepTimerEndsAt) return;
@@ -614,11 +626,15 @@ export function LiveTvView({
           setOpenMenu('none');
         } else if (isFullscreen) {
           onToggleFullscreen();
+        } else if (isPip) {
+          onSetPip(false);
         } else {
           onClose();
         }
       } else if (action === 'menu') {
-        setOpenMenu((prev) => (prev === 'panel' ? 'none' : 'panel'));
+        if (!isPip) {
+          setOpenMenu((prev) => (prev === 'panel' ? 'none' : 'panel'));
+        }
       } else if (action === 'prev-tab') {
         stepChannel(-1);
       } else if (action === 'next-tab') {
@@ -627,7 +643,7 @@ export function LiveTvView({
     };
     window.addEventListener('genetta:livetv-gamepad', onGamepad);
     return () => window.removeEventListener('genetta:livetv-gamepad', onGamepad);
-  }, [openMenu, isFullscreen, onToggleFullscreen, onClose, stepChannel, bumpControlsVisibility]);
+  }, [openMenu, isFullscreen, isPip, onSetPip, onToggleFullscreen, onClose, stepChannel, bumpControlsVisibility]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -674,6 +690,8 @@ export function LiveTvView({
           setOpenMenu('none');
         } else if (isFullscreen) {
           onToggleFullscreen();
+        } else if (isPip) {
+          onSetPip(false);
         } else {
           onClose();
         }
@@ -686,6 +704,8 @@ export function LiveTvView({
     stepChannel,
     openMenu,
     isFullscreen,
+    isPip,
+    onSetPip,
     onToggleFullscreen,
     onClose,
     bumpControlsVisibility,
@@ -842,7 +862,7 @@ export function LiveTvView({
     );
   }
 
-  const showOsd = Boolean(selectedChannel && openMenu === 'none' && controlsVisible);
+  const showOsd = Boolean(selectedChannel && openMenu === 'none' && controlsVisible && !isPip);
 
   return (
     <div
@@ -877,7 +897,58 @@ export function LiveTvView({
         </svg>
       )}
 
-      {!isFullscreen && (
+      {!isFullscreen && isPip && (
+        <header className="pip-bar">
+          <span className="pip-title" title={selectedChannel?.name}>
+            {selectedChannel?.name ?? t('m3u.title')}
+          </span>
+          <div className="pip-actions">
+            <button
+              type="button"
+              className="icon-btn pip-btn"
+              title={t('controls.kbdPlayPause')}
+              aria-label={t('controls.kbdPlayPause')}
+              onClick={togglePlay}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polygon points="5 5 13 12 5 19 5 5" fill="currentColor" stroke="none" />
+                <line x1="16" y1="6" x2="16" y2="18" />
+                <line x1="20" y1="6" x2="20" y2="18" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="icon-btn pip-btn"
+              title={t('web.pipExit')}
+              aria-label={t('web.pipExit')}
+              onClick={() => onSetPip(false)}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <rect x="11" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none" />
+                <polyline points="8 12 5 9 8 9" />
+                <line x1="5" y1="9" x2="10" y2="14" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="icon-btn pip-btn"
+              title={t('web.fullscreen')}
+              aria-label={t('web.fullscreen')}
+              onClick={onToggleFullscreen}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polyline points="4 9 4 4 9 4" />
+                <polyline points="20 9 20 4 15 4" />
+                <polyline points="4 15 4 20 9 20" />
+                <polyline points="20 15 20 20 15 20" />
+              </svg>
+            </button>
+          </div>
+        </header>
+      )}
+
+      {!isFullscreen && !isPip && (
         <header className="web-bar livetv-topbar">
           <div className="livetv-topbar-left">
             <button type="button" className="livetv-back-btn" onClick={onClose}>
@@ -924,6 +995,14 @@ export function LiveTvView({
               onClick={() => setOpenMenu((prev) => (prev === 'panel' ? 'none' : 'panel'))}
             >
               {t('media.panelTitle')}
+            </button>
+            <button
+              type="button"
+              className="web-nav-btn"
+              disabled={!selectedChannel}
+              onClick={() => onSetPip(true)}
+            >
+              {t('web.pip')}
             </button>
             <button type="button" className="web-nav-btn" onClick={onToggleFullscreen}>
               {t('web.fullscreen')}
@@ -1393,15 +1472,25 @@ export function LiveTvView({
             <aside className="livetv-panel" aria-label={t('media.panelTitle')}>
               <div className="media-panel-header">
                 <strong>{t('media.panelTitle')}</strong>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  title={t('common.close')}
-                  aria-label={t('common.close')}
-                  onClick={() => setOpenMenu('none')}
-                >
-                  ✕
-                </button>
+                <div className="row-inline">
+                  <button
+                    type="button"
+                    className="web-nav-btn"
+                    disabled={!selectedChannel}
+                    onClick={() => onSetPip(true)}
+                  >
+                    {t('web.pip')}
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    title={t('common.close')}
+                    aria-label={t('common.close')}
+                    onClick={() => setOpenMenu('none')}
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
 
               <section className="media-section">

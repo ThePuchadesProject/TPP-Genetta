@@ -166,6 +166,7 @@ export interface GenettaApi {
     responseType: 'text' | 'arraybuffer',
   ) => Promise<M3uFetchResponse>;
   setM3uPlaying: (playing: boolean) => Promise<void>;
+  setM3uActive: (active: boolean) => Promise<void>;
   getM3uFilter: () => Promise<ImageFilterProfile>;
   setM3uFilter: (filter: Partial<ImageFilterProfile>) => Promise<ImageFilterProfile>;
   onSleepTimerFired: (cb: () => void) => () => void;

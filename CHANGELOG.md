@@ -4,6 +4,11 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.3] - 2026-12-30
+
+### Added
+- **Picture-in-Picture (PiP) in Live TV (M3U / HLS):** enter floating always-on-top PiP (with `kwin_wayland` keep-above helper on SteamOS Desktop Mode) from the Live TV top bar, the TV Panel header, or the `Alt+I` shortcut, matching the compact `.pip-bar` controls (`Play/Pause`, `Exit PiP`, `Fullscreen`) and preserving full round-trip back to PiP when exiting fullscreen.
+
 ## [0.2.2] - 2026-12-30
 
 ### Improved
