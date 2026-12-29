@@ -23,7 +23,6 @@ TPP Genetta is a desktop and gaming-mode browser designed for watching video and
 - Isolated `WebContentsView` per website, tabs, bookmarks, history, basic downloads, and real fullscreen scaling for `1280x800` and TV displays.
 - DRM playback via castLabs Electron with Widevine, strictly respecting the quality limits each service enforces on Linux (without VMP).
 - Video filters, real playback statistics, per-service image profiles, MPRIS/media keys, picture-in-picture on desktop, and background audio.
-- Optional support for user-installed MAKO frame generation only if testing confirms a measurable benefit.
 - Per-profile WireGuard VPN support via local proxy (user-supplied configuration, no built-in servers), zero telemetry, and UI localization in Spanish, English, and Valencian.
 
 ### What it does right now
@@ -32,6 +31,7 @@ TPP Genetta is a desktop and gaming-mode browser designed for watching video and
 - Legal and compliance review documented in [LEGAL.md](LEGAL.md).
 - Hardware video decode capabilities verified on Steam Deck OLED via `libva` (`H.264`, `HEVC`, `VP9`, and `AV1`; AV1 720p24 tested with `ffmpeg` VA-API).
 - Minimal diagnostic prototype built on castLabs ECS `v45.5.0+wvcus` (Chromium `156.0.8078.109`): isolated `WebContentsView`, honest Linux Chrome User-Agent, Widevine CDM (`4.10.3112.0` verified ready), real-time playback stats, CSS video filters, JSON log export, and local test-video generator (`H.264`, `HEVC`, `VP9`, `AV1` + VTT subtitles).
+- Netflix desktop playback verified at `1920×1080` (~24 fps, 0 dropped frames); MAKO frame generation tested across 4 Vulkan/Zink paths and **dropped** (see [COMPATIBILITY.md](COMPATIBILITY.md) and [DECISIONS.md](DECISIONS.md)).
 - There is **no** final TV-style browser UI, controller navigation, or installable build yet.
 
 ### Tech Stack
@@ -42,7 +42,7 @@ TPP Genetta is a desktop and gaming-mode browser designed for watching video and
 * **Language & UI:** TypeScript, React
 * **Packaging:** AppImage / Flatpak (to be decided after testing)
 * **Dev Environment:** Distrobox (Arch Linux) on SteamOS
-* **Optional Integrations:** MAKO (user-installed, `GPL-3.0-or-later`), wireproxy `v1.1.3` (`ISC`, per-profile WireGuard proxy)
+* **Optional Integrations:** wireproxy `v1.1.3` (`ISC`, per-profile WireGuard proxy)
 
 ### Local Installation
 
@@ -80,8 +80,7 @@ TPP Genetta es un navegador para modo escritorio y modo juego pensado para ver v
 - Navegación completa con mando, pantalla táctil, teclado y ratón, incluyendo cursor virtual, integración con Steam Input y un botón «Añadir a Steam» con carátulas propias.
 - Aislamiento de cada web en su propia `WebContentsView`, pestañas, favoritos, historial, descargas básicas y pantalla completa real adaptada a `1280x800` y TV.
 - Reproducción con DRM mediante castLabs Electron con Widevine, respetando estrictamente los límites de calidad que impone cada servicio en Linux (sin VMP).
-- Filtros de vídeo, estadísticas reales de reproducción, perfiles de imagen por servicio, MPRIS y teclas multimedia, picture-in-picture en escritorio y audio en segundo plano.
-- Soporte opcional para frame generation con MAKO instalado por el usuario, solo si las pruebas confirman una mejora medible.
+- Controles multimedia, filtros de vídeo, estadísticas reales de reproducción, perfiles de imagen por servicio, MPRIS y teclas multimedia, picture-in-picture en escritorio y audio en segundo plano.
 - VPN WireGuard por perfil mediante proxy local (configuración aportada por el usuario, sin servidores propios), cero telemetría e interfaz en español, inglés y valenciano.
 
 ### Qué hace ahora mismo
@@ -90,6 +89,7 @@ TPP Genetta es un navegador para modo escritorio y modo juego pensado para ver v
 - Análisis legal y de cumplimiento documentado en [LEGAL.md](LEGAL.md).
 - Capacidades de decodificación por hardware verificadas en Steam Deck OLED mediante `libva` (`H.264`, `HEVC`, `VP9` y `AV1`; prueba de AV1 720p24 ejecutada con `ffmpeg` VA-API).
 - Prototipo mínimo de diagnóstico sobre castLabs ECS `v45.5.0+wvcus` (Chromium `156.0.8078.109`): `WebContentsView` aislada, User-Agent honesto de Chrome para Linux, Widevine CDM (`4.10.3112.0` verificado), estadísticas en tiempo real, filtros CSS, exportación de log JSON y generador local de vídeos de prueba (`H.264`, `HEVC`, `VP9`, `AV1` + subtítulos VTT).
+- Reproducción de Netflix verificada en escritorio a `1920×1080` (~24 fps, 0 fotogramas perdidos); frame generation con MAKO probado en 4 vías Vulkan/Zink y **descartado** (ver [COMPATIBILITY.md](COMPATIBILITY.md) y [DECISIONS.md](DECISIONS.md)).
 - **Todavía no hay** interfaz final tipo TV, control con mando ni versión instalable.
 
 ### Tech Stack
@@ -100,7 +100,7 @@ TPP Genetta es un navegador para modo escritorio y modo juego pensado para ver v
 * **Lenguaje e interfaz:** TypeScript, React
 * **Empaquetado:** AppImage / Flatpak (por decidir tras las pruebas)
 * **Entorno de desarrollo:** Distrobox (Arch Linux) sobre SteamOS
-* **Integraciones opcionales:** MAKO (instalado por el usuario, `GPL-3.0-or-later`), wireproxy `v1.1.3` (`ISC`, proxy WireGuard por perfil)
+* **Integraciones opcionales:** wireproxy `v1.1.3` (`ISC`, proxy WireGuard por perfil)
 
 ### Instalación local
 

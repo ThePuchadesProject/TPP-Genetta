@@ -56,7 +56,12 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Motivo:** Mantener el proyecto manejable, seguro y alineado con el objetivo de reproducción multimedia limpia.
 - **Estado:** Aprobada.
 
-### Frame generation: `lsfg-vk` solo como comparación opcional
-- **Decisión:** Evaluar principalmente MAKO (modelo MAKO FG, sin Lossless Scaling). Si se compara con `lsfg-vk`, será estrictamente fuera del paquete y como referencia puntual.
-- **Motivo:** `PancakeTAS/lsfg-vk` no tiene licencia declarada en GitHub y requiere una copia comercial de Lossless Scaling. MAKO es `GPL-3.0-or-later` e incluye un modelo propio libre de Lossless Scaling.
-- **Estado:** Aprobada (la inclusión del soporte de MAKO en la app depende del veredicto de la fase 0).
+### Frame generation: `lsfg-vk` descartado
+- **Decisión:** No incluir `lsfg-vk` ni ningún soporte de frame generation en TPP Genetta.
+- **Motivo:** `PancakeTAS/lsfg-vk` no tiene licencia declarada en GitHub y requiere una copia comercial de Lossless Scaling. Además, las pruebas de fase 0 confirmaron que la presentación Vulkan en Chromium no convive de forma funcional con aceleración GPU/VA-API (ver entrada siguiente).
+- **Estado:** Definitiva (2026-12-29).
+
+### Frame generation (MAKO) descartado tras pruebas de fase 0
+- **Decisión:** No incluir soporte de frame generation ni shaders de MAKO en TPP Genetta.
+- **Motivo:** Probado el 2026-12-29 en Steam Deck OLED con castLabs ECS `45.5.0` (Chromium `156.0.8078.109`) y MAKO Renderer `v5.9.0` en las 4 combinaciones viables (`default`/Wayland, `angle-vulkan --x11`, `zink`/Wayland y `zink --x11` con `LIBVA_DRIVER_NAME=radeonsi`). Ninguna consigue presentación Vulkan funcional junto con aceleración GPU/VA-API: Wayland rechaza Vulkan, X11+ANGLE Vulkan falla al crear la superficie Vulkan y cae a software, y Zink rompe VA-API y provoca 3 fallos `SIGSEGV` (`exit_code=139`) del proceso GPU hasta caer a software. Ver evidencia completa en [COMPATIBILITY.md](COMPATIBILITY.md).
+- **Estado:** Definitiva (2026-12-29).
