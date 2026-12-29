@@ -14,7 +14,7 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 ### Licencia: GPL-3.0-or-later
 - **Decisión:** Publicar el proyecto bajo GNU GPL v3 o posterior (`GPL-3.0-or-later`).
 - **Motivo:** Proyecto de código abierto compatible con MAKO (`GPL-3.0-or-later`), castLabs Electron (`MIT`) y wireproxy (`ISC`).
-- **Estado:** Aprobada. La posible excepción adicional (GPL-3 §7) para el uso del CDM Widevine propietario descargado en tiempo de ejecución queda pendiente de redacción y revisión en `LEGAL.md`.
+- **Estado:** Aprobada. Excepción adicional GPLv3 §7 para Widevine incorporada en `LICENSE` (2026-12-29).
 
 ### User-Agent honesto: Chrome para Linux
 - **Decisión:** Identificar el navegador como Chrome para Linux de la misma versión de Chromium integrada, sin el token `Electron/…`. Nunca falsear el sistema operativo (no fingir Windows ni macOS).
@@ -36,10 +36,10 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Motivo:** SteamOS sobrescribe `/` en cada actualización. Distrobox vive en el directorio del usuario, comparte pantalla/GPU/audio y permite disponer de paquetes recientes de Mesa, Node, pnpm, `vainfo` y herramientas de empaquetado sin afectar al sistema anfitrión.
 - **Estado:** Aprobada (pendiente de creación en fase 0).
 
-### Empaquetado: AppImage vs Flatpak pendiente de pruebas
-- **Decisión:** Usar AppImage para pruebas en fase 0 y evaluar Flatpak como formato objetivo tras comprobar cómo se comportan Widevine y las extensiones Vulkan de MAKO en ambos formatos.
-- **Motivo:** Flatpak es mejor para integración con Discover y actualizaciones, pero queda por confirmar si Flathub acepta el manejo de Widevine (`extra-data` frente a descarga en tiempo de ejecución) y si las extensiones Flatpak de MAKO se aplican correctamente a una app que no es un juego. AppImage evita el aislamiento de capas Vulkan del host.
-- **Estado:** Pendiente de experimentos de fase 0 y revisión en `LEGAL.md`.
+### Empaquetado: AppImage vs repositorio Flatpak propio (Flathub descartado)
+- **Decisión:** Descartar **Flathub** y elegir entre **AppImage** y un **repositorio Flatpak propio** tras comprobar cómo se comportan Widevine y las extensiones Vulkan de MAKO en ambos formatos. Usar AppImage para las pruebas iniciales de fase 0.
+- **Motivo:** Flathub exige `extra-data` con URL fija y checksum para componentes propietarios no redistribuibles y cuestiona descargas dinámicas en tiempo de ejecución, lo que choca con la rotación de versiones del CDM Widevine. AppImage evita el aislamiento de capas Vulkan del host, mientras que un repositorio Flatpak propio permitiría conservar integración y actualizaciones sin las restricciones de Flathub.
+- **Estado:** Flathub descartado (2026-12-29); elección final entre AppImage y repo Flatpak propio pendiente de los experimentos de fase 0.
 
 ### Integración con Steam: botón "Añadir a Steam"
 - **Decisión:** Incluir un botón en la app (y en la bienvenida) para añadir TPP Genetta como juego ajeno a Steam mediante `/usr/bin/steamos-add-to-steam` (verificado presente en la Deck) y copiar las carátulas a `userdata/<id>/config/grid/`.

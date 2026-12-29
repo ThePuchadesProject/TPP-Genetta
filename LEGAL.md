@@ -11,7 +11,7 @@
 - **Conflicto técnico-jurídico:** la GNU GPL v3 exige entregar el *Código Fuente Correspondiente* de toda obra combinada o enlazada. Sin embargo, el módulo de descifrado de Google (**Widevine CDM**) es propietario y cerrado, y no es posible entregar su código fuente.
 - **Solución prevista por la propia GPLv3:** la **Sección 7 (*Additional Terms*) de la GNU GPL v3** permite expresamente a los titulares de los derechos de autor del programa conceder permisos adicionales limitados para cubrir integraciones concretas con módulos cerrados. Quienes reciban o modifiquen el programa pueden optar por retirar esos permisos adicionales si desean distribuir una versión estrictamente copyleft.
 - **Condición:** únicamente los titulares del copyright pueden otorgar esta excepción. Conviene incorporarla al proyecto antes de aceptar contribuciones externas.
-- **Texto exacto propuesto (pendiente de aprobación del usuario antes de añadirlo a `LICENSE`):**
+- **Texto exacto incorporado en `LICENSE` (aprobado el 2026-12-29):**
 
 > *Additional permission under GNU GPL version 3 section 7:*
 >
@@ -36,7 +36,7 @@ Según la documentación oficial de Flathub (`docs.flathub.org`) y Flatpak:
 - Todo contenido alojado directamente en los servidores de Flathub debe ser **legalmente redistribuible**.
 - Para componentes propietarios no redistribuibles, Flathub exige utilizar el mecanismo **`extra-data`**, que descarga el archivo directamente desde su origen oficial durante la instalación del usuario verificando URL fija, `sha256` y `size` exacto en bytes (procesado por un script `apply_extra` en un sandbox sin red).
 - Flathub revisa por separado los permisos de red y suele rechazar o cuestionar aplicaciones que descargan binarios ejecutables dinámicamente en tiempo de ejecución.
-- **Implicación práctica:** dado que el CDM Widevine rota versiones en los servidores de Google, una publicación en Flathub exigiría mantener un origen `extra-data` fijado y actualizado con cada cambio de versión del CDM. Si esto resulta inviable o Flathub no acepta la descarga en tiempo de ejecución, las alternativas viables son distribuir **AppImage** o un **repositorio Flatpak propio**. La decisión se tomará tras las pruebas técnicas.
+- **Implicación práctica y decisión (2026-12-29):** dado que el CDM Widevine rota versiones en los servidores de Google, mantener `extra-data` en Flathub resultaría frágil. El 2026-12-29 se ha decidido **descartar Flathub** y distribuir mediante **AppImage** o un **repositorio Flatpak propio** (a elegir tras las pruebas técnicas).
 
 **Fuentes primarias:** `README.md`, `LICENSE`, wiki `CDM.md` y wiki `EVS.md` de `castlabs/electron-releases`; documentación oficial de Flathub y Flatpak sobre `extra-data` y requisitos de envío.
 
@@ -126,7 +126,7 @@ Al empaquetar cualquier versión distribuible se incluirá un inventario con los
 
 ## Checklist antes de publicar una versión
 
-- [ ] Aprobar e incorporar la excepción adicional **GPLv3 §7** para Widevine en `LICENSE` (y en las cabeceras de licencia si procede).
+- [x] Aprobar e incorporar la excepción adicional **GPLv3 §7** para Widevine en `LICENSE` (y en las cabeceras de licencia si procede).
 - [ ] Mantener el aviso explícito de independencia / no afiliación en `README.md` y en la pantalla «Acerca de».
 - [ ] Verificar que no se incluye ningún logotipo ni icono oficial de plataformas de terceros en el repositorio ni en los paquetes.
 - [ ] Incluir el aviso de responsabilidad de uso (restricciones territoriales y condiciones de cada servicio) en la interfaz de configuración VPN.
