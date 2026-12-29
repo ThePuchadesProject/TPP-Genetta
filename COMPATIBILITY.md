@@ -9,11 +9,11 @@ Resultados reales de pruebas en **TPP Genetta**. No se da nada por supuesto: cad
 | Netflix | escritorio | Deck OLED | Sí | 1920×1080 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-29-55-592Z.json`) | 2026-12-29 | castLabs ECS 45.5.0 / Chrome 156 / Widevine 4.10.3112.0 (EME ok); ~24 fps (1472 frames en 61,2 s), 0 perdidos, 0 corruptos |
 | Prime Video | — | — | sin probar | — | — | — | — |
 | HBO Max | — | — | sin probar | — | — | — | — |
-| Disney+ | — | — | sin probar | — | — | — | — |
+| Disney+ | escritorio | Deck OLED | Sí | 854×480 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-43-01-897Z.json`) | 2026-12-29 | Widevine EME ok, 0 perdidos (clip de 44 s; confirmar si el episodio principal sube a 720p) |
 | DAZN | — | — | sin probar | — | — | — | — |
-| Movistar Plus+ | — | — | sin probar | — | — | — | Usuario confirma que funciona en Chrome Linux |
+| Movistar Plus+ | escritorio | Deck OLED | parcial (anuncio) | 1920×1080 (pre-roll) | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-45-22-904Z.json`) | 2026-12-29 | JSON capturado durante un anuncio pre-roll (32,4 s, `cloudfront.net/creatives/`); falta exportar tras el anuncio durante reproducción DRM |
 | Spotify | — | — | sin probar | — | — | — | — |
-| YouTube (web) | — | — | sin probar | — | — | — | Modo `/tv` descartado |
+| YouTube (web) | escritorio | Deck OLED | Sí | 1280×720 | `<video>` + `getVideoPlaybackQuality` (`diag-2026-12-29T13-45-56-864Z.json`) | 2026-12-29 | 0 perdidos (clip de 15 s); modo `/tv` descartado |
 
 ## Decodificación por hardware (VA-API)
 
