@@ -292,5 +292,18 @@
   "welcome.videoPlay": "재생",
   "settings.blockTrackers": "기본 추적기 차단",
   "settings.blockTrackersHint": "선택적 타사 분석 필터 (동영상 재생 및 DRM에는 영향 없음).",
-  "about.replayIntro": "소개 다시 보기"
+  "about.replayIntro": "소개 다시 보기",
+  "region.nl": "네덜란드",
+  "home.dragHint": "항목을 드래그해 순서를 바꾸세요.",
+  "tour.skip": "건너뛰기",
+  "tour.step1Title": "내 플랫폼",
+  "tour.step1Body": "클릭해서 여세요. 동영상과 오디오/팟캐스트가 자동으로 깔끔하게 묶입니다.",
+  "tour.step2Title": "추가 및 순서 변경",
+  "tour.step2Body": "+ 웹사이트 추가를 쓰거나 순서 변경을 켜서 드래그 또는 화살표로 이동하세요.",
+  "tour.step3Title": "프로필 및 시크릿",
+  "tour.step3Body": "계정과 언어를 분리하려면 프로필을 전환하고, RAM 전용 시크릿 모드를 써보세요.",
+  "tour.step4Title": "설정 및 백업",
+  "tour.step4Body": "컨트롤러, 단축키, 테마, JSON 백업, 추적기 필터, 선택적 WireGuard VPN을 설정하세요.",
+  "tour.step5Title": "웹사이트 내부",
+  "tour.step5Body": "패널에서 밝기·GPU 선명도·타이머·통계를 조절하고 PiP나 Esc/F11을 사용하세요."
 }

@@ -292,5 +292,18 @@
   "welcome.videoPlay": "Play",
   "settings.blockTrackers": "Block basic trackers",
   "settings.blockTrackersHint": "Optional third-party analytics filter (leaves video players and DRM untouched).",
-  "about.replayIntro": "View introduction again"
+  "about.replayIntro": "View introduction again",
+  "region.nl": "Netherlands",
+  "home.dragHint": "Drag items to reorder.",
+  "tour.skip": "Skip tour",
+  "tour.step1Title": "Your platforms",
+  "tour.step1Body": "Click any item to open it. Video and audio/podcasts are automatically grouped cleanly.",
+  "tour.step2Title": "Add & reorder",
+  "tour.step2Body": "Use + Add website for new links or turn on Reorder to drag items or use the arrows.",
+  "tour.step3Title": "Profiles & Incognito",
+  "tour.step3Body": "Switch profiles for isolated logins and language, or open Incognito (100% in RAM).",
+  "tour.step4Title": "Settings & backups",
+  "tour.step4Body": "Configure controller bindings, keyboard shortcuts, theme, JSON backup, tracker filter, and optional WireGuard VPN.",
+  "tour.step5Title": "Inside websites",
+  "tour.step5Body": "Open Panel for brightness, GPU sharpness, sleep timer, and stats; use PiP or Esc/F11 for fullscreen."
 }

@@ -13,6 +13,7 @@ import type {
   WebStatePayload,
 } from '../../shared/types.js';
 import { ThemeToggle } from './ThemeToggle';
+import type { TourTarget } from './HomeTour';
 import genettaLogo from '../../../assets/brand/genetta-2048.png';
 
 interface HomeScreenProps {
@@ -21,6 +22,7 @@ interface HomeScreenProps {
   hasMultipleProfiles: boolean;
   webState: WebStatePayload;
   theme: ThemeMode;
+  tourHighlight?: TourTarget | null;
   onToggleTheme: () => void;
   onToggleIncognito: (next: boolean) => void;
   t: (key: string, params?: Record<string, string | number>) => string;
@@ -64,6 +66,7 @@ export function HomeScreen({
   hasMultipleProfiles,
   webState,
   theme,
+  tourHighlight,
   onToggleTheme,
   onToggleIncognito,
   t,
@@ -79,6 +82,8 @@ export function HomeScreen({
   onOpenSettings,
 }: HomeScreenProps) {
   const [reordering, setReordering] = useState(false);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [addName, setAddName] = useState('');
   const [addUrl, setAddUrl] = useState('');
@@ -174,12 +179,66 @@ export function HomeScreen({
     await onUpdateShortcuts(next);
   };
 
+  const moveShortcutToIndex = async (fromIdx: number, toIdx: number) => {
+    if (
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= profile.shortcuts.length ||
+      toIdx >= profile.shortcuts.length
+    ) {
+      return;
+    }
+    const next = [...profile.shortcuts];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    await onUpdateShortcuts(next);
+  };
+
   const renderShortcutList = (
     items: Array<{ shortcut: ServiceShortcut; index: number }>,
   ) => (
     <div className="service-list">
       {items.map(({ shortcut, index }, pos) => (
-        <div key={shortcut.id} className="service-row">
+        <div
+          key={shortcut.id}
+          className={`service-row ${draggedIndex === index ? 'dragging' : ''} ${dragOverIndex === index && draggedIndex !== index ? 'drag-over' : ''}`}
+          draggable={reordering}
+          onDragStart={(e) => {
+            if (!reordering) return;
+            setDraggedIndex(index);
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(index));
+          }}
+          onDragOver={(e) => {
+            if (!reordering || draggedIndex === null) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            if (dragOverIndex !== index) setDragOverIndex(index);
+          }}
+          onDragLeave={() => {
+            if (dragOverIndex === index) setDragOverIndex(null);
+          }}
+          onDrop={(e) => {
+            if (!reordering) return;
+            e.preventDefault();
+            const from = draggedIndex ?? Number(e.dataTransfer.getData('text/plain'));
+            setDraggedIndex(null);
+            setDragOverIndex(null);
+            if (Number.isFinite(from)) {
+              void moveShortcutToIndex(from, index);
+            }
+          }}
+          onDragEnd={() => {
+            setDraggedIndex(null);
+            setDragOverIndex(null);
+          }}
+        >
+          {reordering && (
+            <span className="drag-handle" aria-hidden="true" title={t('home.dragHint')}>
+              ⋮⋮
+            </span>
+          )}
           <button
             type="button"
             className="service-row-btn"
@@ -325,32 +384,56 @@ export function HomeScreen({
         <div className="topbar-actions">
           {!isIncognito && (
             <>
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  setAddError('');
-                  setAddModalOpen(true);
-                }}
+              <span
+                className={`row-inline ${tourHighlight === 'actions' ? 'tour-highlight' : ''}`}
+                data-tour="actions"
               >
-                + {t('home.addUrl')}
-              </button>
-              <button type="button" onClick={() => setReordering((v) => !v)}>
-                {reordering ? t('common.done') : t('home.reorder')}
-              </button>
-              <button type="button" onClick={onSwitchProfile}>
-                {hasMultipleProfiles ? t('profile.switch') : t('profile.new')}
-              </button>
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    setAddError('');
+                    setAddModalOpen(true);
+                  }}
+                >
+                  + {t('home.addUrl')}
+                </button>
+                <button type="button" onClick={() => setReordering((v) => !v)}>
+                  {reordering ? t('common.done') : t('home.reorder')}
+                </button>
+              </span>
+              <span
+                className={`row-inline ${tourHighlight === 'profiles' ? 'tour-highlight' : ''}`}
+                data-tour="profiles"
+              >
+                <button type="button" onClick={onSwitchProfile}>
+                  {hasMultipleProfiles ? t('profile.switch') : t('profile.new')}
+                </button>
+                <button
+                  type="button"
+                  className={isIncognito ? 'primary' : ''}
+                  onClick={() => onToggleIncognito(!isIncognito)}
+                >
+                  {isIncognito ? t('incognito.exit') : t('incognito.enter')}
+                </button>
+              </span>
             </>
+          )}
+          {isIncognito && (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => onToggleIncognito(false)}
+            >
+              {t('incognito.exit')}
+            </button>
           )}
           <button
             type="button"
-            className={isIncognito ? 'primary' : ''}
-            onClick={() => onToggleIncognito(!isIncognito)}
+            className={tourHighlight === 'settings' ? 'tour-highlight' : ''}
+            data-tour="settings"
+            onClick={onOpenSettings}
           >
-            {isIncognito ? t('incognito.exit') : t('incognito.enter')}
-          </button>
-          <button type="button" onClick={onOpenSettings}>
             {t('home.settings')}
           </button>
           <ThemeToggle
@@ -363,7 +446,7 @@ export function HomeScreen({
 
       {reordering && (
         <p className="field-hint" style={{ marginTop: '-12px', marginBottom: '16px' }}>
-          {t('home.editDeleteHint')}
+          {t('home.editDeleteHint')} {t('home.dragHint')}
         </p>
       )}
 
@@ -521,7 +604,10 @@ export function HomeScreen({
           </button>
         </div>
       ) : showGroupedSections ? (
-        <main className="home-groups">
+        <main
+          className={`home-groups ${tourHighlight === 'services' ? 'tour-highlight' : ''}`}
+          data-tour="services"
+        >
           <section className="home-group">
             <h2 className="section-title">{t('home.sectionVideo')}</h2>
             {renderShortcutList(videoShortcuts)}
@@ -532,7 +618,10 @@ export function HomeScreen({
           </section>
         </main>
       ) : (
-        <main>
+        <main
+          className={tourHighlight === 'services' ? 'tour-highlight' : ''}
+          data-tour="services"
+        >
           {renderShortcutList(
             profile.shortcuts.map((shortcut, index) => ({ shortcut, index })),
           )}

@@ -11,6 +11,7 @@ import de from './locales/de.json';
 import it from './locales/it.json';
 import pt from './locales/pt.json';
 import ptBr from './locales/pt-BR.json';
+import nl from './locales/nl.json';
 import pl from './locales/pl.json';
 import ja from './locales/ja.json';
 import ko from './locales/ko.json';
@@ -32,6 +33,7 @@ const DICTIONARIES: Record<LocaleCode, Messages> = {
   it,
   pt,
   'pt-BR': ptBr,
+  nl,
   pl,
   ja,
   ko,

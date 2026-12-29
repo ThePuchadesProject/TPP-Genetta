@@ -292,5 +292,18 @@
   "welcome.videoPlay": "Odtwórz",
   "settings.blockTrackers": "Blokuj podstawowe trackery",
   "settings.blockTrackersHint": "Opcjonalny filtr analityki firm trzecich (nie wpływa na odtwarzacze i DRM).",
-  "about.replayIntro": "Zobacz wprowadzenie ponownie"
+  "about.replayIntro": "Zobacz wprowadzenie ponownie",
+  "region.nl": "Holandia",
+  "home.dragHint": "Przeciągnij elementy, aby zmienić kolejność.",
+  "tour.skip": "Pomiń",
+  "tour.step1Title": "Twoje platformy",
+  "tour.step1Body": "Kliknij, aby otworzyć. Wideo i audio/podcasty są grupowane automatycznie.",
+  "tour.step2Title": "Dodawaj i sortuj",
+  "tour.step2Body": "Użyj + Dodaj stronę lub włącz Zmień kolejność, aby przeciągać lub używać strzałek.",
+  "tour.step3Title": "Profile i Incognito",
+  "tour.step3Body": "Zmieniaj profile dla osobnych kont lub otwórz Incognito (100% w RAM).",
+  "tour.step4Title": "Ustawienia i kopie",
+  "tour.step4Body": "Kontroler, skróty, motyw, kopia JSON, filtr trackerów i opcjonalny WireGuard VPN.",
+  "tour.step5Title": "Wewnątrz stron",
+  "tour.step5Body": "Otwórz Panel dla jasności, ostrości GPU, timera i statystyk; użyj PiP lub Esc/F11."
 }

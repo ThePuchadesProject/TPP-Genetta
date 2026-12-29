@@ -292,5 +292,18 @@
   "welcome.videoPlay": "Abspielen",
   "settings.blockTrackers": "Einfache Tracker blockieren",
   "settings.blockTrackersHint": "Optionaler Analyse-Filter (lässt Videoplayer und DRM unberührt).",
-  "about.replayIntro": "Einführung erneut ansehen"
+  "about.replayIntro": "Einführung erneut ansehen",
+  "region.nl": "Niederlande",
+  "home.dragHint": "Ziehen, um neu zu sortieren.",
+  "tour.skip": "Überspringen",
+  "tour.step1Title": "Deine Plattformen",
+  "tour.step1Body": "Klicke zum Öffnen. Video und Audio/Podcasts werden automatisch gruppiert.",
+  "tour.step2Title": "Hinzufügen & sortieren",
+  "tour.step2Body": "Nutze + Website hinzufügen oder aktiviere Sortieren zum Ziehen oder für die Pfeiltasten.",
+  "tour.step3Title": "Profile & Inkognito",
+  "tour.step3Body": "Wechsle Profile für getrennte Konten oder öffne Inkognito (100 % im RAM).",
+  "tour.step4Title": "Einstellungen & Backups",
+  "tour.step4Body": "Steuerung, Kürzel, Design, JSON-Backup, Tracker-Filter und optionales WireGuard-VPN.",
+  "tour.step5Title": "Auf Websites",
+  "tour.step5Body": "Öffne Panel für Helligkeit, GPU-Schärfe, Timer und Stats; nutze PiP oder Esc/F11."
 }

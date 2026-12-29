@@ -292,5 +292,18 @@
   "welcome.videoPlay": "Lire",
   "settings.blockTrackers": "Bloquer les traceurs de base",
   "settings.blockTrackersHint": "Filtre analytique tiers optionnel (n'affecte pas les lecteurs ni le DRM).",
-  "about.replayIntro": "Revoir l'introduction"
+  "about.replayIntro": "Revoir l'introduction",
+  "region.nl": "Pays-Bas",
+  "home.dragHint": "Glissez les éléments pour réorganiser.",
+  "tour.skip": "Passer",
+  "tour.step1Title": "Vos plateformes",
+  "tour.step1Body": "Cliquez pour ouvrir. Vidéo et audio/podcasts sont regroupés automatiquement.",
+  "tour.step2Title": "Ajouter et trier",
+  "tour.step2Body": "Utilisez + Ajouter un site ou activez Réorganiser pour glisser-déposer ou utiliser les flèches.",
+  "tour.step3Title": "Profils et navigation privée",
+  "tour.step3Body": "Changez de profil pour isoler vos comptes, ou ouvrez la session privée (100 % en RAM).",
+  "tour.step4Title": "Paramètres et sauvegardes",
+  "tour.step4Body": "Configurez manette, raccourcis, thème, sauvegarde JSON, filtre de traceurs et VPN WireGuard.",
+  "tour.step5Title": "Dans un site web",
+  "tour.step5Body": "Ouvrez Panneau pour filtres, netteté GPU, minuterie et stats ; utilisez PiP ou Esc/F11."
 }

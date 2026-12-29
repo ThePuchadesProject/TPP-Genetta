@@ -191,6 +191,7 @@ function localeToAcceptLanguage(locale: LocaleCode): string {
     it: 'it-IT,it,en',
     pt: 'pt-PT,pt,en',
     'pt-BR': 'pt-BR,pt,en',
+    nl: 'nl-NL,nl,en',
     pl: 'pl-PL,pl,en',
     ja: 'ja-JP,ja,en',
     ko: 'ko-KR,ko,en',

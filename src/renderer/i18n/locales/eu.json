@@ -292,5 +292,18 @@
   "welcome.videoPlay": "Erreproduzitu",
   "settings.blockTrackers": "Blokeatu oinarrizko jarraitzaileak",
   "settings.blockTrackersHint": "Hirugarrenen analitika iragazki aukerakoa (ez du DRM ukitzen).",
-  "about.replayIntro": "Ikusi sarrera berriro"
+  "about.replayIntro": "Ikusi sarrera berriro",
+  "region.nl": "Herbehereak",
+  "home.dragHint": "Arrastatu elementuak ordenatzeko.",
+  "tour.skip": "Saltatu",
+  "tour.step1Title": "Zure plataformak",
+  "tour.step1Body": "Sakatu edozein lasterbide irekitzeko. Bideoa eta audioa automatikoki taldekatzen dira.",
+  "tour.step2Title": "Gehitu eta ordenatu",
+  "tour.step2Body": "Erabili + Gehitu webgunea edo aktibatu Berrantolatu arrastatzeko edo geziak erabiltzeko.",
+  "tour.step3Title": "Profilak eta Ezkutukoa",
+  "tour.step3Body": "Aldatu profila kontuak bereizteko, edo ireki Ezkutukoa (%100 RAM).",
+  "tour.step4Title": "Ezarpenak eta kopiak",
+  "tour.step4Body": "Konfiguratu agintea, lasterbideak, gaia, JSON kopia, jarraitzaile iragazkia eta aukerako VPN.",
+  "tour.step5Title": "Webguneen barruan",
+  "tour.step5Body": "Ireki Panela iragazki, GPU zorroztasun eta estatistiketarako; erabili PiP edo Esc/F11."
 }

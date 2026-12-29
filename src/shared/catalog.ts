@@ -13,6 +13,7 @@ export const LOCALE_OPTIONS: ReadonlyArray<{ code: LocaleCode; nativeName: strin
   { code: 'it', nativeName: 'Italiano' },
   { code: 'pt', nativeName: 'Português (PT)' },
   { code: 'pt-BR', nativeName: 'Português (BR)' },
+  { code: 'nl', nativeName: 'Nederlands' },
   { code: 'pl', nativeName: 'Polski' },
   { code: 'ja', nativeName: '日本語' },
   { code: 'ko', nativeName: '한국어' },
@@ -30,6 +31,7 @@ export const REGION_CODES: ReadonlyArray<RegionCode> = [
   'it',
   'pt',
   'pt-BR',
+  'nl',
   'pl',
   'ja',
   'ko',
@@ -265,7 +267,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://www.skyshowtime.com',
     category: 'movies',
     accentColor: '#2D6BFF',
-    regions: ['es'],
+    regions: ['es', 'nl'],
   },
   {
     id: 'filmin',
@@ -341,7 +343,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://www.dazn.com',
     category: 'sports',
     accentColor: '#F8F8F8',
-    regions: ['es', 'en-GB', 'fr', 'de', 'it', 'pt', 'ja'],
+    regions: ['es', 'en-GB', 'fr', 'de', 'it', 'pt', 'nl', 'ja'],
   },
   {
     id: 'laliga-plus',
@@ -572,6 +574,32 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     category: 'movies',
     accentColor: '#FF2D46',
     regions: ['pt-BR'],
+  },
+
+  // NL (Netherlands)
+  {
+    id: 'npo-start',
+    name: 'NPO Start',
+    url: 'https://npo.nl/start',
+    category: 'movies',
+    accentColor: '#FF6B00',
+    regions: ['nl'],
+  },
+  {
+    id: 'videoland',
+    name: 'Videoland',
+    url: 'https://www.videoland.com',
+    category: 'movies',
+    accentColor: '#E5002B',
+    regions: ['nl'],
+  },
+  {
+    id: 'kijk',
+    name: 'KIJK',
+    url: 'https://www.kijk.nl',
+    category: 'movies',
+    accentColor: '#00A9E0',
+    regions: ['nl'],
   },
 
   // PL (Poland)

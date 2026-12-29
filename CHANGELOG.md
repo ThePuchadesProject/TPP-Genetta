@@ -4,6 +4,13 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.5] - 2026-12-29
+
+### Added
+- **Dutch (`nl` — Nederlands)** as the 18th language, with full UI translation, `Accept-Language: nl-NL,nl,en`, regional platforms (`NPO Start`, `Videoland`, `KIJK`, `SkyShowtime`, `DAZN`), and `docs/readme/README.nl.md`.
+- **Drag-and-drop reordering** in Home while reordering (with `⋮⋮` drag handle and drop highlight), keeping the `↑`/`↓`/`✕` buttons for gamepad and keyboard.
+- **Interactive 5-step post-profile tour** introducing Home sections (`Platforms`, `Add & reorder`, `Profiles & Incognito`, `Settings`, and `Quick Media Panel / PiP / Fullscreen`) with **Skip**, **Back**, and **Next**. Existing users with completed onboarding are not interrupted.
+
 ## [0.1.4] - 2026-12-29
 
 ### Fixed

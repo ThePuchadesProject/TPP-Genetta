@@ -8,7 +8,7 @@
     <img src="https://img.shields.io/badge/Plateforme-Linux%20x86__64-1B202B?style=flat-square" alt="Plateforme: Linux x86_64" />
     <img src="https://img.shields.io/badge/DRM-Widevine%20CDM-1B202B?style=flat-square" alt="DRM: Widevine CDM" />
     <img src="https://img.shields.io/badge/T%C3%A9l%C3%A9m%C3%A9trie-Z%C3%A9ro-872E48?style=flat-square" alt="Télémétrie: Zéro" />
-    <img src="https://img.shields.io/badge/Langues-17-1B202B?style=flat-square" alt="Langues: 17" />
+    <img src="https://img.shields.io/badge/Langues-18-1B202B?style=flat-square" alt="Langues: 18" />
   </p>
 
   <p>
@@ -24,6 +24,7 @@
     <a href="./README.it.md">Italiano</a> ·
     <a href="./README.pt.md">Português (PT)</a> ·
     <a href="./README.pt-BR.md">Português (BR)</a> ·
+    <a href="./README.nl.md">Nederlands</a> ·
     <a href="./README.pl.md">Polski</a> ·
     <a href="./README.ja.md">日本語</a> ·
     <a href="./README.ko.md">한국어</a> ·

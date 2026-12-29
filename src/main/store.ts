@@ -190,6 +190,7 @@ function sanitizeKeyboardShortcuts(raw: unknown): KeyboardShortcuts {
 const DEFAULT_SETTINGS: AppSettings = {
   locale: 'en-GB',
   onboardingCompleted: false,
+  homeTourCompleted: false,
   textSize: 'normal',
   theme: 'dark',
   animationsEnabled: true,
@@ -214,6 +215,7 @@ const VALID_LOCALES = new Set<LocaleCode>([
   'it',
   'pt',
   'pt-BR',
+  'nl',
   'ja',
   'ko',
   'zh-CN',
@@ -302,6 +304,10 @@ export class GenettaStore {
           typeof parsed.settings?.onboardingCompleted === 'boolean'
             ? parsed.settings.onboardingCompleted
             : false,
+        homeTourCompleted:
+          typeof parsed.settings?.homeTourCompleted === 'boolean'
+            ? parsed.settings.homeTourCompleted
+            : Boolean(parsed.settings?.onboardingCompleted),
         textSize:
           parsed.settings && VALID_TEXT_SIZES.has(parsed.settings.textSize)
             ? parsed.settings.textSize
@@ -390,6 +396,9 @@ export class GenettaStore {
     }
     if (typeof patch.onboardingCompleted === 'boolean') {
       this.data.settings.onboardingCompleted = patch.onboardingCompleted;
+    }
+    if (typeof patch.homeTourCompleted === 'boolean') {
+      this.data.settings.homeTourCompleted = patch.homeTourCompleted;
     }
     if (patch.textSize && VALID_TEXT_SIZES.has(patch.textSize)) {
       this.data.settings.textSize = patch.textSize;

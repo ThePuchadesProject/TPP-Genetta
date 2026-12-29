@@ -292,5 +292,18 @@
   "welcome.videoPlay": "Reproduir",
   "settings.blockTrackers": "Bloquejar rastrejadors bàsics",
   "settings.blockTrackersHint": "Filtre opcional d'analítica de tercers (no toca reproductors ni DRM).",
-  "about.replayIntro": "Veure introducció de nou"
+  "about.replayIntro": "Veure introducció de nou",
+  "region.nl": "Països Baixos",
+  "home.dragHint": "Arrossega els elements per a reordenar.",
+  "tour.skip": "Saltar",
+  "tour.step1Title": "Les teues plataformes",
+  "tour.step1Body": "Polsa qualsevol accés per a obrir-lo. Vídeo i àudio/pòdcasts s'agrupen automàticament.",
+  "tour.step2Title": "Afegir i reordenar",
+  "tour.step2Body": "Utilitza + Afegir web per a nous enllaços o activa Reordenar per a arrossegar o usar les fletxes.",
+  "tour.step3Title": "Perfils i Incògnit",
+  "tour.step3Body": "Canvia de perfil per a aïllar comptes i idioma, o obri Incògnit (100 % en RAM).",
+  "tour.step4Title": "Configuració i còpies",
+  "tour.step4Body": "Configura comandament, dreceres, tema, còpia JSON, filtre de rastrejadors i VPN WireGuard opcional.",
+  "tour.step5Title": "Dins d'una web",
+  "tour.step5Body": "Obri Panell per a brillantor, nitidesa GPU, temporitzador i estadístiques; usa PiP o Esc/F11."
 }

@@ -292,5 +292,18 @@
   "welcome.videoPlay": "Reproducir",
   "settings.blockTrackers": "Bloquear rastrexadores básicos",
   "settings.blockTrackersHint": "Filtro opcional de analítica de terceiros (non toca reprodutores nin DRM).",
-  "about.replayIntro": "Ver introdución de novo"
+  "about.replayIntro": "Ver introdución de novo",
+  "region.nl": "Países Baixos",
+  "home.dragHint": "Arrastra os elementos para reordenar.",
+  "tour.skip": "Saltar",
+  "tour.step1Title": "As túas plataformas",
+  "tour.step1Body": "Preme calquera atallo para abrilo. Vídeo e audio/podcasts agrúpanse automaticamente.",
+  "tour.step2Title": "Engadir e reordenar",
+  "tour.step2Body": "Usa + Engadir web ou activa Reordenar para arrastrar ou usar as frechas.",
+  "tour.step3Title": "Perfís e Incógnito",
+  "tour.step3Body": "Cambia de perfil para illar contas e idioma, ou abre Incógnito (100 % en RAM).",
+  "tour.step4Title": "Axustes e copias",
+  "tour.step4Body": "Configura mando, atallos, tema, copia JSON, filtro de rastrexadores e VPN WireGuard opcional.",
+  "tour.step5Title": "Dentro dunha web",
+  "tour.step5Body": "Abre Panel para brillo, nitidez GPU, temporizador e estatísticas; usa PiP ou Esc/F11."
 }

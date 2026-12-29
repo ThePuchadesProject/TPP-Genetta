@@ -11,6 +11,7 @@ export type LocaleCode =
   | 'it'
   | 'pt'
   | 'pt-BR'
+  | 'nl'
   | 'ja'
   | 'ko'
   | 'zh-CN'
@@ -27,6 +28,7 @@ export type RegionCode =
   | 'it'
   | 'pt'
   | 'pt-BR'
+  | 'nl'
   | 'ja'
   | 'ko'
   | 'zh-CN'
@@ -251,6 +253,7 @@ export interface ProfileSummary {
 export interface AppSettings {
   locale: LocaleCode;
   onboardingCompleted: boolean;
+  homeTourCompleted: boolean;
   textSize: TextSize;
   theme: ThemeMode;
   animationsEnabled: boolean;

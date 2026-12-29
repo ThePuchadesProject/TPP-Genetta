@@ -292,5 +292,18 @@
   "welcome.videoPlay": "Riproduci",
   "settings.blockTrackers": "Blocca tracker di base",
   "settings.blockTrackersHint": "Filtro opzionale di analitica di terze parti (non tocca player o DRM).",
-  "about.replayIntro": "Rivedi introduzione"
+  "about.replayIntro": "Rivedi introduzione",
+  "region.nl": "Paesi Bassi",
+  "home.dragHint": "Trascina gli elementi per riordinarli.",
+  "tour.skip": "Salta",
+  "tour.step1Title": "Le tue piattaforme",
+  "tour.step1Body": "Clicca per aprire. Video e audio/podcast sono raggruppati automaticamente.",
+  "tour.step2Title": "Aggiungi e riordina",
+  "tour.step2Body": "Usa + Aggiungi sito o attiva Riordina per trascinare o usare le frecce.",
+  "tour.step3Title": "Profili e Incognito",
+  "tour.step3Body": "Cambia profilo per isolare account e lingua, oppure apri Incognito (100% in RAM).",
+  "tour.step4Title": "Impostazioni e backup",
+  "tour.step4Body": "Configura controller, scorciatoie, tema, backup JSON, filtro tracker e VPN WireGuard opzionale.",
+  "tour.step5Title": "Dentro un sito",
+  "tour.step5Body": "Apri Pannello per filtri, nitidezza GPU, timer e statistiche; usa PiP o Esc/F11."
 }

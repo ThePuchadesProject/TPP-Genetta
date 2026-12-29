@@ -19,6 +19,7 @@ import { WelcomeFlow } from './components/WelcomeFlow';
 import { ProfileSelector } from './components/ProfileSelector';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { HomeScreen } from './components/HomeScreen';
+import { HomeTour, type TourTarget } from './components/HomeTour';
 import { WebBar } from './components/WebBar';
 import { MediaPanel } from './components/MediaPanel';
 import { SettingsModal } from './components/SettingsModal';
@@ -45,6 +46,8 @@ export function App() {
   const [webState, setWebState] = useState<WebStatePayload>(EMPTY_WEB_STATE);
   const [creatingProfile, setCreatingProfile] = useState(false);
   const [replayingIntro, setReplayingIntro] = useState(false);
+  const [homeTourOpen, setHomeTourOpen] = useState(false);
+  const [tourHighlight, setTourHighlight] = useState<TourTarget | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateStatePayload | null>(null);
   const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null);
@@ -286,6 +289,15 @@ export function App() {
     const res = await window.genetta.createProfile(input);
     setAppState(res.state);
     setCreatingProfile(false);
+    if (!res.state.settings.homeTourCompleted) {
+      setHomeTourOpen(true);
+    }
+  };
+
+  const handleFinishHomeTour = async () => {
+    setHomeTourOpen(false);
+    setTourHighlight(null);
+    await handleUpdateSettings({ homeTourCompleted: true });
   };
 
   const handleSelectProfile = async (profileId: string, pin?: string) => {
@@ -646,6 +658,7 @@ export function App() {
           hasMultipleProfiles={appState.profiles.length > 1}
           webState={webState}
           theme={appState.settings.theme}
+          tourHighlight={homeTourOpen ? tourHighlight : null}
           onToggleTheme={handleToggleTheme}
           onToggleIncognito={(next) => {
             void handleToggleIncognito(next);
@@ -691,6 +704,16 @@ export function App() {
           onDelete={handleDeleteProfile}
           onCreateNew={() => setCreatingProfile(true)}
           onOpenSettings={() => setSettingsOpen(true)}
+        />
+      )}
+
+      {homeTourOpen && !webState.visible && !settingsOpen && (
+        <HomeTour
+          t={t}
+          onHighlightChange={setTourHighlight}
+          onFinish={() => {
+            void handleFinishHomeTour();
+          }}
         />
       )}
 

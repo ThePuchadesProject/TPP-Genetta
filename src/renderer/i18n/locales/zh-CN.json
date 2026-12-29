@@ -292,5 +292,18 @@
   "welcome.videoPlay": "播放",
   "settings.blockTrackers": "拦截基础追踪器",
   "settings.blockTrackersHint": "可选的第三方分析过滤（不影响视频播放与 DRM）。",
-  "about.replayIntro": "重新查看介绍"
+  "about.replayIntro": "重新查看介绍",
+  "region.nl": "荷兰",
+  "home.dragHint": "拖拽项目即可调整顺序。",
+  "tour.skip": "跳过",
+  "tour.step1Title": "你的平台",
+  "tour.step1Body": "点击即可打开，视频与音频/播客会自动分组显示。",
+  "tour.step2Title": "添加与排序",
+  "tour.step2Body": "点击“+ 添加网站”新增链接，或开启“排序”后拖拽或使用箭头。",
+  "tour.step3Title": "配置文件与无痕",
+  "tour.step3Body": "切换配置文件可隔离账号与语言，也可开启纯内存无痕模式。",
+  "tour.step4Title": "设置与备份",
+  "tour.step4Body": "自定义手柄、快捷键、主题、JSON 备份、追踪器过滤与可选 WireGuard VPN。",
+  "tour.step5Title": "网页内操作",
+  "tour.step5Body": "打开“面板”调节亮度、GPU 锐化、定时与统计，或使用画中画与 Esc/F11 全屏。"
 }

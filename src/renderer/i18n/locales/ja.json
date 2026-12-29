@@ -292,5 +292,18 @@
   "welcome.videoPlay": "再生",
   "settings.blockTrackers": "基本トラッカーをブロック",
   "settings.blockTrackersHint": "任意のサードパーティ分析フィルター（動画再生・DRM には影響しません）。",
-  "about.replayIntro": "紹介をもう一度見る"
+  "about.replayIntro": "紹介をもう一度見る",
+  "region.nl": "オランダ",
+  "home.dragHint": "ドラッグして並び替えできます。",
+  "tour.skip": "スキップ",
+  "tour.step1Title": "プラットフォーム一覧",
+  "tour.step1Body": "クリックして開きます。動画と音声・ポッドキャストは自動でグループ分けされます。",
+  "tour.step2Title": "追加と並び替え",
+  "tour.step2Body": "「+ ウェブサイトを追加」で登録し、「並び替え」でドラッグまたは矢印キーを使えます。",
+  "tour.step3Title": "プロファイルとシークレット",
+  "tour.step3Body": "プロファイルごとにアカウントと言語を分離。シークレットは RAM のみで動作します。",
+  "tour.step4Title": "設定とバックアップ",
+  "tour.step4Body": "コントローラー、ショートカット、テーマ、JSON バックアップ、トラッカー遮断、任意 VPN を設定。",
+  "tour.step5Title": "Web ページ内",
+  "tour.step5Body": "「パネル」で明るさ・GPU シャープネス・タイマー・統計。PiP や Esc/F11 で全画面。"
 }
