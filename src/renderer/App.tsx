@@ -355,7 +355,7 @@ export function App() {
             void handleToggleFullscreen();
           }}
         />
-        {webState.panelOpen && !webState.isFullscreen && (
+        {webState.panelOpen && (
           <MediaPanel
             webState={webState}
             t={t}

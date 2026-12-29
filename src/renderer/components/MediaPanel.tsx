@@ -76,7 +76,10 @@ export function MediaPanel({
   };
 
   return (
-    <aside className="media-panel" aria-label={t('media.panelTitle')}>
+    <aside
+      className={`media-panel ${webState.isFullscreen || !webState.barVisible ? 'fullscreen' : ''}`}
+      aria-label={t('media.panelTitle')}
+    >
       <div className="media-panel-header">
         <strong>{t('media.panelTitle')}</strong>
         <button

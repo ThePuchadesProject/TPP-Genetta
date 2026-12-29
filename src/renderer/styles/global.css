@@ -1023,6 +1023,10 @@ button.catalog-item.selected:hover:not(:disabled) {
   z-index: 30;
 }
 
+.media-panel.fullscreen {
+  top: 0;
+}
+
 .media-panel-header {
   display: flex;
   align-items: center;
@@ -1040,8 +1044,17 @@ button.catalog-item.selected:hover:not(:disabled) {
 
 .option-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: 1fr 1.5fr 1fr;
   gap: var(--space-2);
+}
+
+.option-row button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--space-2) var(--space-1);
+  white-space: nowrap;
 }
 
 .speed-row {

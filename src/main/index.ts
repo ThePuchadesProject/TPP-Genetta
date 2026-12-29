@@ -121,7 +121,7 @@ function getActiveTabBounds(): { width: number; height: number } {
   const [width, height] = mainWindow.getContentSize();
   const isFs = mainWindow.isFullScreen();
   const topOffset = isFs || !webBarVisible ? 0 : WEB_BAR_HEIGHT;
-  const rightOffset = mediaPanelOpen && !isFs ? MEDIA_PANEL_WIDTH : 0;
+  const rightOffset = mediaPanelOpen ? MEDIA_PANEL_WIDTH : 0;
   return {
     width: Math.max(1, width - rightOffset),
     height: Math.max(1, height - topOffset),
@@ -201,9 +201,6 @@ function handleGamepadWebButton(btn: GamepadWebButton): void {
     return;
   }
   if (btn === 'toggle-panel') {
-    if (mainWindow?.isFullScreen()) {
-      setFullscreenMode(false);
-    }
     mediaPanelOpen = !mediaPanelOpen;
     updateWebViewBounds();
     emitWebState();
@@ -551,7 +548,7 @@ function updateWebViewBounds(): void {
   const [width, height] = mainWindow.getContentSize();
   const isFs = mainWindow.isFullScreen();
   const topOffset = isFs || !webBarVisible ? 0 : WEB_BAR_HEIGHT;
-  const rightOffset = mediaPanelOpen && !isFs ? MEDIA_PANEL_WIDTH : 0;
+  const rightOffset = mediaPanelOpen ? MEDIA_PANEL_WIDTH : 0;
 
   for (const [id, tab] of tabs.entries()) {
     if (tab.view.webContents.isDestroyed()) continue;
@@ -624,6 +621,13 @@ function handleGlobalShortcutInput(
   }
 
   if (input.key === 'Escape') {
+    if (webVisible && mediaPanelOpen) {
+      event.preventDefault();
+      mediaPanelOpen = false;
+      updateWebViewBounds();
+      emitWebState();
+      return;
+    }
     if (mainWindow?.isFullScreen()) {
       event.preventDefault();
       setFullscreenMode(false);

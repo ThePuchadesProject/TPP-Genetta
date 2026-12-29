@@ -63,23 +63,43 @@ async function applyFilterNow(
 
   const useSharp = filter.sharpness > 0.005;
   if (useSharp) {
-    const s = Number((filter.sharpness * 0.65).toFixed(4));
+    const s = Number((filter.sharpness * 1.1).toFixed(4));
     const center = Number((1 + 4 * s).toFixed(4));
     const neg = Number((-s).toFixed(4));
     const matrix = `0 ${neg} 0 ${neg} ${center} ${neg} 0 ${neg} 0`;
     const svgScript = `(() => {
+      const NS = 'http://www.w3.org/2000/svg';
       let svg = document.getElementById('__genetta_filter_svg');
-      if (!svg) {
-        svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      let mat = svg ? svg.querySelector('feConvolveMatrix') : null;
+      if (!svg || !mat) {
+        if (svg) svg.remove();
+        svg = document.createElementNS(NS, 'svg');
         svg.id = '__genetta_filter_svg';
         svg.setAttribute('width', '0');
         svg.setAttribute('height', '0');
-        svg.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:0;height:0;pointer-events:none;';
-        svg.innerHTML = '<defs><filter id="__genetta_sharpen"><feConvolveMatrix order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" preserveAlpha="true"/></filter></defs>';
-        document.documentElement.appendChild(svg);
+        svg.style.position = 'fixed';
+        svg.style.left = '-9999px';
+        svg.style.top = '-9999px';
+        svg.style.width = '0';
+        svg.style.height = '0';
+        svg.style.pointerEvents = 'none';
+        const defs = document.createElementNS(NS, 'defs');
+        const flt = document.createElementNS(NS, 'filter');
+        flt.setAttribute('id', '__genetta_sharpen');
+        mat = document.createElementNS(NS, 'feConvolveMatrix');
+        mat.setAttribute('order', '3');
+        mat.setAttribute('edgeMode', 'duplicate');
+        mat.setAttribute('preserveAlpha', 'true');
+        flt.appendChild(mat);
+        defs.appendChild(flt);
+        svg.appendChild(defs);
+        const host = document.body || document.documentElement;
+        if (host) host.appendChild(svg);
+      } else if (!svg.isConnected) {
+        const host = document.body || document.documentElement;
+        if (host) host.appendChild(svg);
       }
-      const mat = svg.querySelector('feConvolveMatrix');
-      if (mat) mat.setAttribute('kernelMatrix', '${matrix}');
+      mat.setAttribute('kernelMatrix', '${matrix}');
     })();`;
     await wc.executeJavaScript(svgScript, true).catch(() => {});
   } else {
