@@ -1309,10 +1309,17 @@ input[type='range'] {
   border-bottom: 1px solid var(--hairline);
 }
 
+.continue-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(320px, 42vw, 560px), 1fr));
+  gap: var(--space-2) var(--space-6);
+}
+
 .continue-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .continue-btn {
@@ -1329,9 +1336,8 @@ input[type='range'] {
 
 .continue-text {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-4);
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -1339,7 +1345,8 @@ input[type='range'] {
   font-size: 0.85rem;
   color: var(--text-muted);
   white-space: nowrap;
-  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-family: ui-monospace, monospace;
 }
 

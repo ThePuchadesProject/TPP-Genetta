@@ -256,5 +256,11 @@
   "vpn.errorStart": "Could not start the VPN tunnel. Traffic remains blocked until you reconnect or disconnect.",
   "vpn.notice": "100% optional. Bring your own WireGuard .conf file; TPP Genetta provides no servers and makes no regional-unblock promises.",
   "vpn.noPinHint": "Tip: set a profile PIN to encrypt this configuration with a key derived from your PIN.",
-  "vpn.binaryMissing": "Bundled wireproxy binary not found."
+  "vpn.binaryMissing": "Bundled wireproxy binary not found.",
+  "about.whatIsTitle": "What is TPP Genetta?",
+  "about.whatIsBody": "A TV-style web media hub for Steam Deck and Linux. Instead of juggling browser tabs or loose desktop shortcuts, it gathers your streaming, live TV, sport, anime, podcasts, and self-hosted Plex/Jellyfin/Emby servers in one clean, controller-friendly app.",
+  "about.basedOnTitle": "What it is based on",
+  "about.basedOnBody": "Powered by Chromium via castLabs Electron for Content Security with official Widevine DRM for streaming playback, plus an optional bundled wireproxy binary for per-profile WireGuard VPN tunnels without requiring admin privileges.",
+  "about.highlightsTitle": "What makes it different",
+  "about.highlightsBody": "Isolated profiles with optional PIN and kids allowlist, full gamepad navigation with virtual cursor and adaptive SVG remapping, floating desktop PiP, live image filters and GPU sharpening, background audio controls, local Continue watching, RAM-only Incognito, optional WireGuard VPN with real kill switch, and SHA-256 verified updates with zero telemetry."
 }

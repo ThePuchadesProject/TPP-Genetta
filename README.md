@@ -1,131 +1,141 @@
 <div align="center">
-  <img src="./assets/brand/genetta-2048.png" alt="TPP Genetta Logo" width="80" />
+  <img src="./assets/brand/genetta-2048.png" alt="TPP Genetta" width="96" />
   <h1>TPP Genetta</h1>
-  <p><a href="#english">English</a> | <a href="#español">Español</a></p>
+  <p><strong>Your streaming, live TV, sports, anime, and podcasts in one TV-style hub built for Steam Deck and Linux.</strong></p>
+
+  <p>
+    <a href="https://github.com/ThePuchadesProject/TPP-Genetta/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E14C79?style=flat-square" alt="License: GPL-3.0-or-later" /></a>
+    <img src="https://img.shields.io/badge/Platform-Linux%20x86__64-1B202B?style=flat-square" alt="Platform: Linux x86_64" />
+    <img src="https://img.shields.io/badge/DRM-Widevine%20CDM-1B202B?style=flat-square" alt="DRM: Widevine CDM" />
+    <img src="https://img.shields.io/badge/Telemetry-Zero-872E48?style=flat-square" alt="Telemetry: Zero" />
+    <img src="https://img.shields.io/badge/Languages-10-1B202B?style=flat-square" alt="Languages: 10" />
+  </p>
+
+  <p>
+    <strong>English (US)</strong> ·
+    <a href="./docs/readme/README.en-GB.md">English (UK)</a> ·
+    <a href="./docs/readme/README.es.md">Español</a> ·
+    <a href="./docs/readme/README.ca-valencia.md">Valencià</a> ·
+    <a href="./docs/readme/README.ca.md">Català</a> ·
+    <a href="./docs/readme/README.fr.md">Français</a> ·
+    <a href="./docs/readme/README.de.md">Deutsch</a> ·
+    <a href="./docs/readme/README.it.md">Italiano</a> ·
+    <a href="./docs/readme/README.pt.md">Português</a> ·
+    <a href="./docs/readme/README.ja.md">日本語</a>
+  </p>
 </div>
 
 ---
 
-<a name="english"></a>
+## Screenshots
 
-## English
+| Home (Dark) | Home (Light) |
+| :---: | :---: |
+| ![Home screen in dark theme](./assets/screenshots/home-dark.png) | ![Home screen in light theme](./assets/screenshots/home-light.png) |
 
-Open-source TV-style web media hub for Steam Deck and Linux: controller-first UI, profiles, DRM streaming via castLabs Electron, video filters and stats.
+| Controller & Shortcuts | Settings |
+| :---: | :---: |
+| ![Controller preview and remapping](./assets/screenshots/controls.png) | ![General settings](./assets/screenshots/settings-general.png) |
 
-**Status:** Early development — not usable yet.
+---
 
-### What it is expected to do
+## What is TPP Genetta?
 
-TPP Genetta is a controller-first web media hub designed for watching video and listening to music on Steam Deck and Linux HTPCs. It aims to provide:
+**TPP Genetta** is a free, open-source media hub for **Steam Deck** and **Linux PCs** (SteamOS, Bazzite, Ubuntu, Fedora, Arch, and other handheld PCs).
 
-- Profile selection on launch (with optional PIN and kids profile), onboarding platform picker (streaming, live video, sports, anime, music, and self-hosted Plex/Jellyfin/Emby), and custom URL shortcuts.
-- Full navigation with controller, touch screen, keyboard, and mouse, including a virtual cursor, Steam Input integration, on-screen keyboard support, and an "Add to Steam" button with custom artwork.
-- Isolated `WebContentsView` per website, minimal collapsible navigation bar (back, forward, reload, URL), and real fullscreen scaling for `1280x800` and TV displays.
-- DRM playback via castLabs Electron with Widevine, strictly respecting the quality limits each service enforces on Linux (without VMP).
-- Video color filters (brightness, contrast, saturation) and GPU sharpening via SVG `<feConvolveMatrix>`, saved per service, plus real playback statistics (with OLED refresh-rate recommendations), sleep timer, MPRIS/media keys, picture-in-picture on desktop, and background audio.
-- Hardware/software video decoding toggle, optional per-profile WireGuard VPN via local proxy (planned after core UI and media features, user-supplied config, no built-in servers), zero telemetry, and UI localization in 9 languages (`es`, `ca-valencia`, `ca`, `en`, `fr`, `de`, `it`, `pt`, `ja`).
+Most streaming services do not offer native Linux or couch-friendly TV apps. Instead of juggling browser tabs or maintaining dozens of separate Chrome shortcuts, TPP Genetta brings your favorite streaming platforms, live TV, sports, anime, podcasts, and home servers (**Plex**, **Jellyfin**, **Emby**) together in one clean, controller-first window.
 
-### What it does right now
+## Why TPP Genetta instead of Chrome or loose shortcuts?
 
-- Repository configured under `GPL-3.0-or-later` (with GPLv3 §7 additional permission for runtime-loaded Widevine CDM), app icons and brand assets organized, and legal review documented in [LEGAL.md](LEGAL.md).
-- React 19 + TypeScript + Vite 8 TV-style interface running on castLabs ECS `v45.5.0+wvcus` (Chromium `156.0.8078.109`, Widevine `4.10.3112.0`):
-  - Profile selector and creation wizard with optional `scrypt`-hashed PIN, kids profile domain allowlist, and region-aware platform catalog (global incl. Twitch/Plex/Jellyfin/Emby + regional picks incl. À Punt and 3Cat) plus custom URLs.
-  - TV-style home screen with large text/monogram cards (no official third-party logos), card reordering and deletion, and isolated `WebContentsView` per profile with a collapsible navigation bar and HTTP warning.
-  - 9 separate i18n locale files (including distinct Valencian and Catalan), UI scale (`1280×800` / `TV 1080p` / `TV 4K`), animation toggle, hardware/software decode setting, and About screen.
-- Playback validated on Steam Deck OLED: Netflix (`1080p`), DAZN (`1080p`), Movistar Plus+ (`576p–1080p` ABR), YouTube web (`1080p`), Prime Video (`960×400` SD), Disney+ (`480p` clip), and Spotify (audio); VA-API AV1 (`VaapiVideoDecoder`) and SVG sharpening confirmed; MAKO frame generation **dropped** (see [COMPATIBILITY.md](COMPATIBILITY.md) and [DECISIONS.md](DECISIONS.md)).
-- There is **no** full gamepad navigation, virtual cursor, Steam artwork/"Add to Steam" button, multimedia quick panel, or installable AppImage yet.
+- **Built for controllers & couches** — Works with Steam Deck, Xbox, PlayStation, and Nintendo Switch controllers out of the box, with 2D navigation, a virtual cursor, live SVG button previews, and customizable keyboard/gamepad bindings.
+- **Truly isolated profiles** — Every person gets their own separate logins, cookies, language, shortcuts, optional `scrypt`-hashed PIN, and kids mode with a strict domain allowlist.
+- **Media controls that actually help** — A docked **Quick Media Panel** gives you brightness, contrast, saturation, and GPU sharpening (`<feConvolveMatrix>`) saved per website, playback speed, sleep timer, and real-time FPS/resolution stats with OLED refresh-rate tips.
+- **Desktop Picture-in-Picture (PiP)** — Keep a compact floating window on top while working or browsing (includes a `kwin_wayland` helper for SteamOS Desktop Mode).
+- **Audio & podcasts in the background** — Dedicated section for Spotify, Audible, Pocket Casts, TuneIn, and iVoox, with live `♪` tab indicators and Play/Pause/Mute controls right on Home.
+- **Local Continue watching** — Remembers where you left off on long videos (`>= 2 min`) right on your device, with zero cloud accounts.
+- **Private when you want it** — One-click **Incognito mode** runs 100% in RAM with WebRTC local-IP protection (verified working with Netflix DRM).
+- **Optional per-profile WireGuard VPN** — Bring your own `.conf` file (100% optional, no built-in servers). Configs are encrypted with `AES-256-GCM`, run via bundled `wireproxy v1.1.3` with remote SOCKS5 DNS, WebRTC protection, and a **real kill switch** (no `DIRECT` fallback).
+- **One-click Steam integration** — Add TPP Genetta as a non-Steam game with custom matte artwork directly from Settings (duplicate-safe).
 
-### Tech Stack
+## What it is based on
 
-*(Active & planned stack — versions pinned.)*
+- **Runtime:** Chromium via [castLabs Electron for Content Security](https://github.com/castlabs/electron-releases) (`v45.5.0+wvcus`) with official **Widevine CDM** (`4.10.3112.0`).
+- **Interface:** React `19.3.1`, TypeScript `5.9.3`, and Vite `8.4.6` following a clean boxless design with dark (default) and optional light themes.
+- **Optional VPN engine:** [wireproxy `v1.1.3`](https://github.com/windtf/wireproxy) (`ISC` license), bundled and verified by `SHA-256`.
+- **Honest User-Agent:** Identifies as standard Chrome for Linux — it never spoofs Windows, macOS, or Smart TVs to bypass service rules.
 
-* **Runtime:** castLabs Electron for Content Security `v45.5.0+wvcus` (Widevine)
-* **Language & UI:** TypeScript `5.9.3`, React `19.3.1`, Vite `8.4.6`
-* **Packaging:** AppImage (v1); optional self-hosted Flatpak repo later
-* **Dev Environment:** Distrobox (Arch Linux) on SteamOS
-* **Optional Integrations:** wireproxy `v1.1.3` (`ISC`, per-profile WireGuard proxy)
+## Installation
 
-### Local Installation
+Download the latest release from [GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest):
 
-There is no installable build yet. To follow development:
+| Format | Best for | Auto-updates |
+| :--- | :--- | :---: |
+| **`TPP-Genetta-x86_64.AppImage`** | Recommended for Steam Deck (SteamOS), Bazzite, and most Linux distros. Works with **Add to Steam**. | Yes (`SHA-256`) |
+| **`TPP-Genetta-x86_64.tar.gz`** | Portable archive for Linux setups without FUSE/AppImage support. | Manual |
+
+### Run the AppImage
+
+```bash
+chmod +x TPP-Genetta-x86_64.AppImage
+./TPP-Genetta-x86_64.AppImage
+```
+
+### Verify the download (`SHA-256`)
+
+Download `SHA256SUMS.txt` alongside your artifact and run:
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS.txt
+```
+
+## Verified compatibility (Steam Deck OLED)
+
+Measured on real hardware — see [COMPATIBILITY.md](./COMPATIBILITY.md) for full logs and VA-API tables.
+
+| Service | Plays | Real resolution | Notes |
+| :--- | :---: | :--- | :--- |
+| Netflix | Yes | `1920×1080` | Widevine ok; also verified in RAM-only Incognito |
+| DAZN | Yes | `1920×1080` | Widevine ok, 0 dropped frames |
+| Movistar Plus+ | Yes | `1024×576` – `1920×1080` | Widevine ok with GPU sharpness |
+| YouTube (web) | Yes | `1920×1080` | `VaapiVideoDecoder` AV1 confirmed |
+| Prime Video | Yes | `960×400` | SD without VMP (service limit on Linux) |
+| Disney+ | Yes | `854×480` | Widevine ok (short test clip) |
+| Spotify | Yes | Audio | Web player + MPRIS media keys |
+
+## Privacy & what it intentionally does NOT do
+
+- **Zero telemetry:** no analytics, crash reporters, remote configs, or tracking.
+- **No TPP servers:** nothing is sent to ThePuchadesProject.
+- **Direct connections only:** traffic goes solely to websites you open, Google for Widevine CDM, and GitHub Releases for optional update checks (disableable in Settings).
+- **No DRM/region bypasses:** respects each platform's own quality limits and terms on Linux.
+- **No built-in VPN servers, no ad blocker, no cloud sync, no browser extensions** in v1.
+- **No frame generation (MAKO / `lsfg-vk`):** tested on Steam Deck OLED and dropped because Chromium Vulkan presentation does not coexist reliably with GPU/VA-API decoding.
+
+## Building from source
 
 ```bash
 git clone https://github.com/ThePuchadesProject/TPP-Genetta.git
 cd TPP-Genetta
+pnpm install
+pnpm run typecheck
+pnpm run package:appimage
 ```
 
-Build instructions will be added once a runnable prototype exists.
+Build outputs are written to `release/` (`TPP-Genetta-x86_64.AppImage`, `TPP-Genetta-x86_64.tar.gz`, and `SHA256SUMS.txt`).
 
-* [LEGAL.md](LEGAL.md) — legal and compliance review (licensing, DRM, trademarks, privacy)
-* [DECISIONS.md](DECISIONS.md) — architectural and product decisions log
-* [COMPATIBILITY.md](COMPATIBILITY.md) — real service compatibility and VA-API test results
-* [LICENSE](LICENSE) — GNU General Public License v3.0 (`GPL-3.0-or-later`)
+## Documentation
 
-*TPP Genetta is an independent project and is not affiliated with or endorsed by any third-party streaming platform mentioned in its documentation.*
+- [SECURITY.md](./SECURITY.md) — security architecture, honest threat model, and privacy guarantees
+- [COMPATIBILITY.md](./COMPATIBILITY.md) — real streaming & VA-API test results
+- [DECISIONS.md](./DECISIONS.md) — chronological technical & product decisions
+- [LEGAL.md](./LEGAL.md) — licensing, DRM, trademark, and compliance notes
+- [CHANGELOG.md](./CHANGELOG.md) — release history
+- [docs/steam-input.md](./docs/steam-input.md) — recommended Steam Input layout
+- [LICENSE](./LICENSE) — GNU GPL v3.0 (`GPL-3.0-or-later` with GPLv3 §7 Widevine exception)
 
 ---
 
-<a name="español"></a>
-
-## Español
-
-Centro multimedia web tipo TV de código abierto para Steam Deck y Linux: interfaz pensada para mando, perfiles, streaming con DRM mediante castLabs Electron, filtros de vídeo y estadísticas.
-
-**Estado:** En desarrollo inicial — aún no usable.
-
-### Qué se espera que haga
-
-TPP Genetta es un centro multimedia web pensado para mando, portátil y TV en Steam Deck y Linux HTPC. Su objetivo es ofrecer:
-
-- Selector de perfil al abrir (con PIN opcional y perfil infantil), catálogo inicial para elegir las plataformas que usas (streaming, directos, deportes, anime, música y servidor propio Plex/Jellyfin/Emby) y URLs personalizadas.
-- Navegación completa con mando, pantalla táctil, teclado y ratón, incluyendo cursor virtual, integración con Steam Input, teclado en pantalla y botón «Añadir a Steam» con carátulas propias.
-- Aislamiento de cada web en su propia `WebContentsView`, barra de navegación mínima ocultable (atrás, adelante, recargar, URL) y pantalla completa real adaptada a `1280x800` y TV.
-- Reproducción con DRM mediante castLabs Electron con Widevine, respetando estrictamente los límites de calidad que impone cada servicio en Linux (sin VMP).
-- Filtros de color (brillo, contraste, saturación) y nitidez por GPU mediante SVG `<feConvolveMatrix>` guardados por servicio, estadísticas reales (con recomendación de Hz en OLED), temporizador de apagado, MPRIS y teclas multimedia, picture-in-picture en escritorio y audio en segundo plano.
-- Selector de decodificación hardware/software, VPN WireGuard opcional por perfil mediante proxy local (prevista tras consolidar la interfaz y multimedia; configuración aportada por el usuario, sin servidores propios), cero telemetría e interfaz en 9 idiomas (`es`, `ca-valencia`, `ca`, `en`, `fr`, `de`, `it`, `pt`, `ja`).
-
-### Qué hace ahora mismo
-
-- Repositorio configurado bajo licencia `GPL-3.0-or-later` (con excepción adicional GPLv3 §7 para el CDM Widevine cargado en tiempo de ejecución), iconos de la app y recursos de marca organizados, y análisis legal documentado en [LEGAL.md](LEGAL.md).
-- Interfaz tipo TV en React 19 + TypeScript + Vite 8 sobre castLabs ECS `v45.5.0+wvcus` (Chromium `156.0.8078.109`, Widevine `4.10.3112.0`):
-  - Selector y asistente de perfiles con PIN opcional (`scrypt`), perfil infantil con lista blanca de dominios y catálogo regional de plataformas (globales incl. Twitch/Plex/Jellyfin/Emby + recomendadas por idioma incl. À Punt y 3Cat) más URLs personalizadas.
-  - Pantalla de inicio con tarjetas grandes en texto/monograma (sin logotipos oficiales), reordenar/eliminar y `WebContentsView` aislada por perfil con barra superior ocultable y aviso HTTP.
-  - 9 idiomas separados (con valenciano y catalán diferenciados), escala (`1280×800` / `TV 1080p` / `TV 4K`), animaciones desactivables, ajuste hardware/software y pantalla «Acerca de».
-- Reproducción validada en Steam Deck OLED: Netflix (`1080p`), DAZN (`1080p`), Movistar Plus+ (`576p–1080p` ABR), YouTube web (`1080p`), Prime Video (`960×400` SD), Disney+ (`480p` en clip) y Spotify (audio); AV1 VA-API (`VaapiVideoDecoder`) y nitidez SVG confirmados; frame generation con MAKO **descartado** (ver [COMPATIBILITY.md](COMPATIBILITY.md) y [DECISIONS.md](DECISIONS.md)).
-- **Todavía no hay** navegación completa con mando, cursor virtual, carátulas/botón «Añadir a Steam», panel rápido multimedia ni AppImage instalable.
-
-### Tech Stack
-
-*(Base activa y prevista — versiones fijadas.)*
-
-* **Runtime:** castLabs Electron for Content Security `v45.5.0+wvcus` (Widevine)
-* **Lenguaje e interfaz:** TypeScript `5.9.3`, React `19.3.1`, Vite `8.4.6`
-* **Empaquetado:** AppImage (v1); repositorio Flatpak propio opcional más adelante
-* **Entorno de desarrollo:** Distrobox (Arch Linux) sobre SteamOS
-* **Integraciones opcionales:** wireproxy `v1.1.3` (`ISC`, proxy WireGuard por perfil)
-
-### Instalación local
-
-Todavía no hay una versión instalable. Para seguir el desarrollo:
-
-```bash
-git clone https://github.com/ThePuchadesProject/TPP-Genetta.git
-cd TPP-Genetta
-```
-
-Las instrucciones de compilación se añadirán cuando exista un prototipo ejecutable.
-
-* [LEGAL.md](LEGAL.md) — análisis legal y de cumplimiento (licencias, DRM, marcas y privacidad)
-* [DECISIONS.md](DECISIONS.md) — registro de decisiones técnicas y de producto
-* [COMPATIBILITY.md](COMPATIBILITY.md) — compatibilidad real por servicio y resultados de pruebas VA-API
-* [LICENSE](LICENSE) — GNU General Public License v3.0 (`GPL-3.0-or-later`)
-
-*TPP Genetta es un proyecto independiente y no está afiliado ni respaldado por ninguna plataforma de streaming de terceros mencionada en su documentación.*
-
----
-
-## Author / Autor
-
-* **The Puchades Project** - [thepuchadesproject.com](https://thepuchadesproject.com)
-
-License / Licencia: [GPL-3.0-or-later](LICENSE)
+<div align="center">
+  <p>Made by <strong>The Puchades Project</strong> · <a href="https://thepuchadesproject.com">thepuchadesproject.com</a></p>
+  <p><sub>TPP Genetta is an independent project and is not affiliated with or endorsed by any third-party streaming platform.</sub></p>
+</div>

@@ -465,7 +465,7 @@ export function HomeScreen({
       {!isIncognito && profile.continueWatching.length > 0 && !reordering && (
         <section className="continue-section" aria-label={t('home.continueWatching')}>
           <h2 className="section-title">{t('home.continueWatching')}</h2>
-          <div className="service-list">
+          <div className="continue-list">
             {profile.continueWatching.map((item) => {
               const pct = Math.max(
                 0,

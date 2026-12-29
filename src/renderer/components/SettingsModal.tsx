@@ -523,6 +523,27 @@ export function SettingsModal({
               </div>
             </div>
 
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <h4 style={{ margin: '0 0 4px 0' }}>{t('about.whatIsTitle')}</h4>
+                <p className="muted-text" style={{ margin: 0 }}>
+                  {t('about.whatIsBody')}
+                </p>
+              </div>
+              <div>
+                <h4 style={{ margin: '0 0 4px 0' }}>{t('about.basedOnTitle')}</h4>
+                <p className="muted-text" style={{ margin: 0 }}>
+                  {t('about.basedOnBody')}
+                </p>
+              </div>
+              <div>
+                <h4 style={{ margin: '0 0 4px 0' }}>{t('about.highlightsTitle')}</h4>
+                <p className="muted-text" style={{ margin: 0 }}>
+                  {t('about.highlightsBody')}
+                </p>
+              </div>
+            </div>
+
             <dl className="about-grid">
               <dt>{t('about.version')}</dt>
               <dd>{versions.app}</dd>

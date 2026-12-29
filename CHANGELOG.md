@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to **TPP Genetta** are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-29
+
+First public release of **TPP Genetta** — an open-source TV-style web media hub for Steam Deck and Linux (`x86_64`).
+
+### Added
+- **castLabs ECS runtime (`v45.5.0+wvcus`)** with Chromium `156.0.8078.109` and official Widevine CDM (`4.10.3112.0`) for DRM streaming.
+- **Boxless TV-style interface** in React 19 + TypeScript + Vite 8 with dark (default) and optional light theme, dynamic `clamp()` scaling, and 4 text size presets.
+- **Isolated profiles** (`persist:profile-<id>` partitions), optional `scrypt`-hashed PIN lock, kids mode with domain allowlist, real data wipe / partition deletion, and first-launch welcome flow.
+- **Region-aware platform catalog** with separate Global and regional sections (including self-hosted Plex, Jellyfin, and Emby), accent-insensitive cross-region live search, custom URLs, and privacy-preserving local favicon caching.
+- **10 UI languages** with dedicated locale files and multilingual READMEs: `en-US`, `en-GB`, `es`, `ca-valencia` (AVL), `ca` (IEC), `fr`, `de`, `it`, `pt`, and `ja`.
+- **Gamepad & keyboard control** reading `/dev/input/js0`–`js3` with zero native dependencies: 2D spatial navigation, virtual cursor and scrolling inside web tabs, **Settings → Controls** with adaptive SVG silhouettes (`steamdeck`, `xbox`, `playstation`, `nintendo`), live highlight, physical button capture, and customizable keyboard shortcuts.
+- **Quick Media Panel & GPU image filters**: docked `310 px` panel (windowed & fullscreen) with playback/volume/speed controls, sleep timer, live stats (`resolution`, `fps` + OLED Hz recommendation, dropped frames, decode mode), and serialized CSS + SVG `<feConvolveMatrix>` sharpness saved per domain.
+- **Floating desktop Picture-in-Picture (PiP)** with `40 px` controls bar, `kwin_wayland` scripting helper for keep-above and geometry restore on KDE Plasma Wayland (SteamOS desktop), and smooth PiP ↔ fullscreen transitions.
+- **Audio & podcasts** section (`Audible`, `Pocket Casts`, `TuneIn`, `iVoox`), background tab media detection (`♪`/`🔇` in `WebBar`), Home strip controls (Play/Pause/Mute with MPRIS fallback), and optional `powerSaveBlocker` toggle during playback.
+- **Local Continue watching** per profile (videos `>= 2 min` between `2%` and `95%`, max 8 items, non-intrusive resume including native YouTube `?t=`).
+- **In-memory Incognito mode** (`incognito-<uuid>` RAM partition) with WebRTC `disable_non_proxied_udp` and zero disk writes. Verified working with Netflix DRM.
+- **Optional per-profile WireGuard VPN (`wireproxy v1.1.3`)**: user-supplied `.conf` (validated & sanitized), `AES-256-GCM` encryption at rest, ephemeral `/dev/shm` config deleted on connect, remote SOCKS5 DNS, WebRTC `disable_non_proxied_udp`, and fail-closed kill switch without `DIRECT` fallback.
+- **Packaging & updates**: `TPP-Genetta-x86_64.AppImage`, portable `TPP-Genetta-x86_64.tar.gz`, `SHA256SUMS.txt`, duplicate-safe **Add to Steam** button with matte editorial Swiss-grid artwork, and non-blocking GitHub Releases updater with mandatory `SHA-256` verification.
+- **Documentation**: `SECURITY.md`, `COMPATIBILITY.md`, `DECISIONS.md`, `LEGAL.md`, `docs/steam-input.md`, and Flow-Desktop-inspired READMEs in all 10 languages.

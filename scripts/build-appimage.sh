@@ -7,6 +7,8 @@ TOOLS_DIR="$ROOT/out/tools"
 RELEASE_DIR="$ROOT/release"
 APPIMAGETOOL="$TOOLS_DIR/appimagetool-x86_64.AppImage"
 OUT_APPIMAGE="$RELEASE_DIR/TPP-Genetta-x86_64.AppImage"
+OUT_TARBALL="$RELEASE_DIR/TPP-Genetta-x86_64.tar.gz"
+PORTABLE_DIR="$ROOT/out/portable/tpp-genetta"
 
 cd "$ROOT"
 
@@ -16,10 +18,10 @@ WIREPROXY_SHA256="e88c1d090740373fc606c1bafd81d9a5eadc642cce5667616e20e9d7a444f5
 WIREPROXY_TARBALL="$TOOLS_DIR/wireproxy-${WIREPROXY_VERSION}-linux-amd64.tar.gz"
 WIREPROXY_BIN="$TOOLS_DIR/wireproxy"
 
-echo "[1/6] Building TypeScript and renderer..."
+echo "[1/7] Building TypeScript and renderer..."
 pnpm run build
 
-echo "[2/6] Checking bundled wireproxy ${WIREPROXY_VERSION}..."
+echo "[2/7] Checking bundled wireproxy ${WIREPROXY_VERSION}..."
 mkdir -p "$TOOLS_DIR"
 if [ ! -f "$WIREPROXY_TARBALL" ]; then
   echo "Downloading wireproxy from $WIREPROXY_URL..."
@@ -35,7 +37,7 @@ if [ ! -x "$WIREPROXY_BIN" ] || [ "$WIREPROXY_TARBALL" -nt "$WIREPROXY_BIN" ]; t
   chmod 755 "$WIREPROXY_BIN"
 fi
 
-echo "[3/6] Preparing AppDir..."
+echo "[3/7] Preparing AppDir..."
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/lib/tpp-genetta/resources/app"
 mkdir -p "$APPDIR/usr/share/applications"
@@ -110,7 +112,7 @@ exec "$HERE/usr/lib/tpp-genetta/tpp-genetta" "$@"
 EOF
 chmod 755 "$APPDIR/AppRun"
 
-echo "[4/6] Checking appimagetool..."
+echo "[4/7] Checking appimagetool..."
 if [ ! -x "$APPIMAGETOOL" ]; then
   URL="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
   echo "Downloading appimagetool from $URL..."
@@ -122,13 +124,26 @@ if [ ! -x "$APPIMAGETOOL" ]; then
   chmod 755 "$APPIMAGETOOL"
 fi
 
-echo "[5/6] Building AppImage..."
+echo "[5/7] Building AppImage..."
 rm -f "$OUT_APPIMAGE"
 ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run "$APPDIR" "$OUT_APPIMAGE"
 chmod 755 "$OUT_APPIMAGE"
 
-echo "[6/6] Writing SHA256SUMS.txt..."
-(cd "$RELEASE_DIR" && sha256sum "$(basename "$OUT_APPIMAGE")" > SHA256SUMS.txt)
+echo "[6/7] Building portable tar.gz..."
+rm -rf "$PORTABLE_DIR" "$OUT_TARBALL"
+mkdir -p "$PORTABLE_DIR"
+cp -a "$APPDIR/usr/lib/tpp-genetta/." "$PORTABLE_DIR/"
+cat > "$PORTABLE_DIR/tpp-genetta.sh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/tpp-genetta" "$@"
+EOF
+chmod 755 "$PORTABLE_DIR/tpp-genetta.sh"
+tar -C "$ROOT/out/portable" -czf "$OUT_TARBALL" tpp-genetta
 
-ls -lh "$OUT_APPIMAGE" "$RELEASE_DIR/SHA256SUMS.txt"
+echo "[7/7] Writing SHA256SUMS.txt..."
+(cd "$RELEASE_DIR" && sha256sum "$(basename "$OUT_APPIMAGE")" "$(basename "$OUT_TARBALL")" > SHA256SUMS.txt)
+
+ls -lh "$OUT_APPIMAGE" "$OUT_TARBALL" "$RELEASE_DIR/SHA256SUMS.txt"
 cat "$RELEASE_DIR/SHA256SUMS.txt"

@@ -256,5 +256,11 @@
   "vpn.errorStart": "VPN-Tunnel konnte nicht gestartet werden. Der Datenverkehr bleibt blockiert, bis du neu verbindest oder trennst.",
   "vpn.notice": "100 % optional. Eigene WireGuard-.conf-Datei erforderlich; TPP Genetta bietet keine Server und keine Versprechen zur Entsperrung regionaler Inhalte.",
   "vpn.noPinHint": "Tipp: Lege eine Profil-PIN fest, um diese Konfiguration mit einem daraus abgeleiteten Schlüssel zu verschlüsseln.",
-  "vpn.binaryMissing": "Integriertes wireproxy-Binary nicht gefunden."
+  "vpn.binaryMissing": "Integriertes wireproxy-Binary nicht gefunden.",
+  "about.whatIsTitle": "Was ist TPP Genetta?",
+  "about.whatIsBody": "Ein TV-artiges Web-Mediacenter für Steam Deck und Linux. Statt Browser-Tabs oder einzelne Verknüpfungen zu verwalten, bündelt es Streaming, Live-TV, Sport, Anime, Podcasts und eigene Plex-/Jellyfin-/Emby-Server in einer auf Controller ausgelegten App.",
+  "about.basedOnTitle": "Worauf es basiert",
+  "about.basedOnBody": "Angetrieben von Chromium über castLabs Electron for Content Security mit offiziellem Widevine-DRM für die Wiedergabe sowie dem optional integrierten wireproxy-Binary für WireGuard-VPN-Tunnel pro Profil ohne Root-Rechte.",
+  "about.highlightsTitle": "Was es anders macht",
+  "about.highlightsBody": "Isolierte Profile mit optionaler PIN und Kindermodus, volle Controller-Steuerung mit virtuellem Cursor und adaptiver SVG-Neubelegung, schwebendes Desktop-PiP, Live-Bildfilter und GPU-Schärfe, Audio-Steuerung im Hintergrund, lokales Weiterschauen, RAM-Inkognitomodus, optionales WireGuard-VPN mit echtem Kill Switch sowie SHA-256-geprüfte Updates ohne Telemetrie."
 }

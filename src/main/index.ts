@@ -2109,6 +2109,56 @@ app.whenReady().then(async () => {
   });
 
   await createMainWindow();
+
+  const captureDir = process.env.GENETTA_CAPTURE_SCREENSHOTS;
+  if (captureDir && mainWindow) {
+    const win = mainWindow;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    try {
+      fs.mkdirSync(captureDir, { recursive: true });
+      await sleep(900);
+      const saveShot = async (name: string) => {
+        const img = await win.webContents.capturePage();
+        fs.writeFileSync(path.join(captureDir, name), img.toPNG());
+      };
+      await saveShot('home-dark.png');
+
+      await win.webContents.executeJavaScript(
+        `document.querySelector('.topbar-actions button.icon-btn')?.click();`,
+      );
+      await sleep(400);
+      await saveShot('home-light.png');
+
+      // Toggle back to dark theme
+      await win.webContents.executeJavaScript(
+        `document.querySelector('.topbar-actions button.icon-btn')?.click();`,
+      );
+      await sleep(300);
+
+      // Open Settings modal (button right before ThemeToggle)
+      await win.webContents.executeJavaScript(`(() => {
+        const btns = Array.from(document.querySelectorAll('.topbar-actions button'));
+        const idx = btns.findIndex((b) => b.classList.contains('icon-btn'));
+        if (idx > 0) btns[idx - 1].click();
+      })();`);
+      await sleep(400);
+      await saveShot('settings-general.png');
+
+      // Switch to Controls tab (second .tab-switch)
+      await win.webContents.executeJavaScript(
+        `document.querySelectorAll('.modal-panel .tab-switch')[1]?.click();`,
+      );
+      await sleep(450);
+      await saveShot('controls.png');
+    } catch (err) {
+      process.stderr.write(`Screenshot capture failed: ${String(err)}\n`);
+      app.exit(1);
+      return;
+    }
+    app.exit(0);
+    return;
+  }
+
   startGamepad();
 
   if (activeProfileId) {

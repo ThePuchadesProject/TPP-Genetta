@@ -256,5 +256,11 @@
   "vpn.errorStart": "VPN トンネルを開始できませんでした。再接続または切断するまで通信は遮断されます。",
   "vpn.notice": "完全に任意です。ご自身の WireGuard .conf を使用してください。TPP Genetta はサーバーを提供せず、地域制限の解除も保証しません。",
   "vpn.noPinHint": "ヒント：プロファイル PIN を設定すると、PIN 由来の鍵でこの設定を暗号化できます。",
-  "vpn.binaryMissing": "内蔵の wireproxy バイナリが見つかりません。"
+  "vpn.binaryMissing": "内蔵の wireproxy バイナリが見つかりません。",
+  "about.whatIsTitle": "TPP Genetta とは？",
+  "about.whatIsBody": "Steam Deck と Linux 向けのテレビ風 Web メディアハブです。バラバラのブラウザタブやショートカットを管理する代わりに、動画配信、ライブ TV、スポーツ、アニメ、ポッドキャスト、自宅の Plex / Jellyfin / Emby をコントローラー操作しやすい 1 つのアプリにまとめます。",
+  "about.basedOnTitle": "ベース技術",
+  "about.basedOnBody": "castLabs Electron for Content Security の Chromium と公式 Widevine DRM を採用し、管理者権限不要でプロファイルごとの WireGuard VPN を扱える wireproxy を任意機能として内蔵しています。",
+  "about.highlightsTitle": "他の方法との違い",
+  "about.highlightsBody": "PIN・キッズモード対応の分離プロファイル、仮想カーソルと適応型 SVG リマップを備えたコントローラー操作、デスクトップ PiP、リアルタイム画像フィルターと GPU シャープネス、バックグラウンド音声操作、ローカルの「続きを見る」、RAM 限定のシークレットモード、実キルスイッチ付き任意 WireGuard VPN、テレメトリなしの SHA-256 検証アップデート。"
 }
