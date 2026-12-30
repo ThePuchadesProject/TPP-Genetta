@@ -540,7 +540,7 @@
   "about.featControlsTitle": "Controller-first & Design",
   "about.featControlsBody": "Navigation für Steam Deck, Xbox, PlayStation & Switch mit SVG-Vorschau, Dunkel/OLED/Hell-Designs, 7 Akzenten und 20 Sprachen.",
   "about.featPrivacyTitle": "Datenschutz & Isolation",
-  "about.featPrivacyBody": "Null Telemetrie, keine TPP-Server, Offline-Tracker-Schutz, RAM-Inkognito, PIN/Kinder-Profile und AES-256-GCM WireGuard-VPN mit Kill-Switch.",
+  "about.featPrivacyBody": "Null Telemetrie, keine TPP-Server, Offline-Tracker-Schutz, RAM-Inkognito, PIN/Kinder-Profile und WireGuard-VPN (verschlüsselte Konfiguration) mit Kill-Switch.",
   "about.featEngineTitle": "Open Source & ehrlich",
   "about.featEngineBody": "GPL-3.0-or-later auf castLabs Electron + offiziellem Widevine CDM, ehrlichem Chrome-Linux-UA und SHA-256-geprüften Updates.",
   "about.replayTour": "Geführte Tour wiederholen",

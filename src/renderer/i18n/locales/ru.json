@@ -540,7 +540,7 @@
   "about.featControlsTitle": "Геймпад и темы",
   "about.featControlsBody": "Поддержка Steam Deck, Xbox, PlayStation и Switch с SVG-превью, темы Тёмная/OLED/Светлая, 7 акцентов и 20 языков.",
   "about.featPrivacyTitle": "Приватность и изоляция",
-  "about.featPrivacyBody": "Ноль телеметрии, без серверов TPP, офлайн-щит, инкогнито в ОЗУ, профили PIN/Дети и WireGuard AES-256-GCM с kill switch.",
+  "about.featPrivacyBody": "Ноль телеметрии, без серверов TPP, офлайн-щит, инкогнито в ОЗУ, профили PIN/Дети и WireGuard (зашифрованный конфиг) с kill switch.",
   "about.featEngineTitle": "Open source и честный движок",
   "about.featEngineBody": "GPL-3.0-or-later на castLabs Electron + Widevine CDM, честный Chrome-Linux UA и обновления с проверкой SHA-256.",
   "about.replayTour": "Повторить обучение",

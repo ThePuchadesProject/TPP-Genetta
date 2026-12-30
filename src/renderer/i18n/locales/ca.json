@@ -540,7 +540,7 @@
   "about.featControlsTitle": "Comandament natiu i personalització",
   "about.featControlsBody": "Navegació nativa per a Steam Deck, Xbox, PlayStation i Switch amb vista prèvia SVG, mapatge propi, temes Fosc/OLED/Clar, 7 accents i 20 idiomes.",
   "about.featPrivacyTitle": "Privadesa i aïllament",
-  "about.featPrivacyBody": "Zero telemetria, sense servidors propis, Escut fora de línia, Incògnit en RAM, perfils amb PIN/Infantil i VPN WireGuard AES-256-GCM amb kill switch.",
+  "about.featPrivacyBody": "Zero telemetria, sense servidors propis, Escut fora de línia, Incògnit en RAM, perfils amb PIN/Infantil i VPN WireGuard (configuració xifrada) amb kill switch.",
   "about.featEngineTitle": "Codi obert i honest",
   "about.featEngineBody": "GPL-3.0-or-later sobre castLabs Electron + Widevine CDM oficial, User-Agent honest de Chrome per a Linux i actualitzacions verificades per SHA-256.",
   "about.replayTour": "Repetir el tutorial guiat",

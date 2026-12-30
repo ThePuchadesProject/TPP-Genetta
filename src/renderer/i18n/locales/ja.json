@@ -540,7 +540,7 @@
   "about.featControlsTitle": "コントローラー＆外観",
   "about.featControlsBody": "Steam Deck / Xbox / PlayStation / Switch操作とSVGプレビュー、ダーク/OLED/ライトテーマ、7アクセント色、20言語。",
   "about.featPrivacyTitle": "プライバシーと分離",
-  "about.featPrivacyBody": "テレメトリゼロ、TPPサーバーなし、オフラインシールド、RAMシークレット、PIN/キッズプロフィール、AES-256-GCM WireGuard VPN。",
+  "about.featPrivacyBody": "テレメトリゼロ、TPPサーバーなし、オフラインシールド、RAMシークレット、PIN/キッズプロフィール、暗号化設定対応 WireGuard VPN。",
   "about.featEngineTitle": "オープンソース＆誠実な設計",
   "about.featEngineBody": "GPL-3.0-or-later、castLabs Electron + 公式Widevine CDM、誠実なChrome for Linux UA、SHA-256検証アップデート。",
   "about.replayTour": "ガイドツアーを再表示",

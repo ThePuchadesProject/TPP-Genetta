@@ -540,7 +540,7 @@
   "about.featControlsTitle": "Controller e temi",
   "about.featControlsBody": "Navigazione Steam Deck, Xbox, PlayStation e Switch con anteprima SVG, temi Scuro/OLED/Chiaro, 7 accenti e 20 lingue.",
   "about.featPrivacyTitle": "Privacy e isolamento",
-  "about.featPrivacyBody": "Zero telemetria, nessun server TPP, Scudo offline, Incognito in RAM, profili PIN/Bambini e WireGuard AES-256-GCM con kill switch.",
+  "about.featPrivacyBody": "Zero telemetria, nessun server TPP, Scudo offline, Incognito in RAM, profili PIN/Bambini e WireGuard (configurazione cifrata) con kill switch.",
   "about.featEngineTitle": "Open source e onesto",
   "about.featEngineBody": "GPL-3.0-or-later su castLabs Electron + Widevine CDM ufficiale, User-Agent onesto Chrome per Linux e aggiornamenti SHA-256.",
   "about.replayTour": "Ripeti tour guidato",

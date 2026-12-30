@@ -540,7 +540,7 @@
   "about.featControlsTitle": "Controller-first & personal",
   "about.featControlsBody": "Native Steam Deck, Xbox, PlayStation, and Switch navigation with live SVG previews, custom bindings, Dark/OLED/Light themes, 7 accent colors, and 20 languages.",
   "about.featPrivacyTitle": "Privacy & isolation",
-  "about.featPrivacyBody": "Zero telemetry, no TPP servers, optional offline Ad/Tracker Shield, RAM-only Incognito, isolated PIN/Kids profiles, and optional AES-256-GCM WireGuard VPN with kill switch.",
+  "about.featPrivacyBody": "Zero telemetry, no TPP servers, optional offline Ad/Tracker Shield, RAM-only Incognito, isolated PIN/Kids profiles, and optional WireGuard VPN (encrypted config) with kill switch.",
   "about.featEngineTitle": "Open source & honest engine",
   "about.featEngineBody": "GPL-3.0-or-later built on castLabs Electron + official Widevine CDM, honest Chrome-for-Linux User-Agent, and SHA-256 verified updates.",
   "about.replayTour": "Replay guided tour",

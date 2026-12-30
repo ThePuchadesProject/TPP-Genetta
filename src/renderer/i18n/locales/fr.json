@@ -540,7 +540,7 @@
   "about.featControlsTitle": "Manette native & thèmes",
   "about.featControlsBody": "Navigation Steam Deck, Xbox, PlayStation et Switch avec aperçu SVG, thèmes Sombre/OLED/Clair, 7 accents et 20 langues.",
   "about.featPrivacyTitle": "Confidentialité & isolation",
-  "about.featPrivacyBody": "Zéro télémétrie, aucun serveur TPP, Bouclier hors ligne, Incognito RAM, profils PIN/Enfants et WireGuard AES-256-GCM avec kill switch.",
+  "about.featPrivacyBody": "Zéro télémétrie, aucun serveur TPP, Bouclier hors ligne, Incognito RAM, profils PIN/Enfants et WireGuard (configuration chiffrée) avec kill switch.",
   "about.featEngineTitle": "Open source & honnête",
   "about.featEngineBody": "GPL-3.0-or-later sur castLabs Electron + Widevine CDM officiel, User-Agent Chrome pour Linux et mises à jour vérifiées SHA-256.",
   "about.replayTour": "Revoir le tutoriel guidé",

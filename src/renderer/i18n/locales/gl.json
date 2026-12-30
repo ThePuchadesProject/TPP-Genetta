@@ -540,7 +540,7 @@
   "about.featControlsTitle": "Mando nativo e personalización",
   "about.featControlsBody": "Navegación nativa para Steam Deck, Xbox, PlayStation e Switch con vista previa SVG, temas Escuro/OLED/Claro, 7 acentos e 20 idiomas.",
   "about.featPrivacyTitle": "Privacidade e illamento",
-  "about.featPrivacyBody": "Cero telemetría, sen servidores propios, Escudo sen conexión, Incógnito en RAM, perfís con PIN/Infantil e WireGuard AES-256-GCM con kill switch.",
+  "about.featPrivacyBody": "Cero telemetría, sen servidores propios, Escudo sen conexión, Incógnito en RAM, perfís con PIN/Infantil e WireGuard (configuración cifrada) con kill switch.",
   "about.featEngineTitle": "Código aberto e honesto",
   "about.featEngineBody": "GPL-3.0-or-later sobre castLabs Electron + Widevine CDM oficial, User-Agent honesto de Chrome para Linux e actualizacións SHA-256.",
   "about.replayTour": "Repetir tutorial guiado",

@@ -540,7 +540,7 @@
   "about.featControlsTitle": "Kontroler i motywy",
   "about.featControlsBody": "Obsługa Steam Deck, Xbox, PlayStation i Switch z podglądem SVG, motywy Ciemny/OLED/Jasny, 7 akcentów i 20 języków.",
   "about.featPrivacyTitle": "Prywatność i izolacja",
-  "about.featPrivacyBody": "Zero telemetrii, bez serwerów TPP, tarcza offline, incognito w RAM, profile PIN/Dzieci i VPN WireGuard AES-256-GCM z kill switch.",
+  "about.featPrivacyBody": "Zero telemetrii, bez serwerów TPP, tarcza offline, incognito w RAM, profile PIN/Dzieci i VPN WireGuard (zaszyfrowana konfiguracja) z kill switch.",
   "about.featEngineTitle": "Open source i uczciwość",
   "about.featEngineBody": "GPL-3.0-or-later na castLabs Electron + Widevine CDM, uczciwy Chrome-Linux-UA i aktualizacje weryfikowane SHA-256.",
   "about.replayTour": "Powtórz samouczek",

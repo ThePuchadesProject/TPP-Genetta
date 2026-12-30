@@ -540,7 +540,7 @@
   "about.featControlsTitle": "Aginte natiboa eta itxura",
   "about.featControlsBody": "Steam Deck, Xbox, PlayStation eta Switch nabigazioa SVG aurrebistarekin, gai Iluna/OLED/Argia, 7 azentu eta 20 hizkuntza.",
   "about.featPrivacyTitle": "Pribatutasuna eta isolamendua",
-  "about.featPrivacyBody": "Zero telemetria, zerbitzaririk gabe, lineaz kanpoko Ezkutua, RAM Inkognito, PIN/Haur profilak eta AES-256-GCM WireGuard VPN.",
+  "about.featPrivacyBody": "Zero telemetria, zerbitzaririk gabe, lineaz kanpoko Ezkutua, RAM Inkognito, PIN/Haur profilak eta WireGuard VPN (konfigurazio zifratua).",
   "about.featEngineTitle": "Kode irekia eta zintzoa",
   "about.featEngineBody": "GPL-3.0-or-later castLabs Electron + Widevine CDM ofizialarekin, Chrome-for-Linux User-Agent zintzoarekin eta SHA-256 eguneratzeekin.",
   "about.replayTour": "Errepikatu tutorial gidatua",

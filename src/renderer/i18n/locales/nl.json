@@ -540,7 +540,7 @@
   "about.featControlsTitle": "Controller-first & thema's",
   "about.featControlsBody": "Steam Deck-, Xbox-, PlayStation- en Switch-navigatie met SVG-voorbeeld, Donker/OLED/Licht, 7 accenten en 20 talen.",
   "about.featPrivacyTitle": "Privacy & isolatie",
-  "about.featPrivacyBody": "Geen telemetrie, geen TPP-servers, offline schild, RAM-incognito, PIN/Kinderprofielen en AES-256-GCM WireGuard-VPN met kill switch.",
+  "about.featPrivacyBody": "Geen telemetrie, geen TPP-servers, offline schild, RAM-incognito, PIN/Kinderprofielen en WireGuard-VPN (versleutelde configuratie) met kill switch.",
   "about.featEngineTitle": "Open source & eerlijk",
   "about.featEngineBody": "GPL-3.0-or-later op castLabs Electron + Widevine CDM, eerlijke Chrome-Linux-UA en SHA-256-geverifieerde updates.",
   "about.replayTour": "Rondleiding herhalen",
