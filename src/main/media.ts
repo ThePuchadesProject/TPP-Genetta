@@ -20,6 +20,7 @@ interface FpsSample {
 
 const filterStates = new WeakMap<WebContents, FilterQueueState>();
 const fpsSamples = new WeakMap<WebContents, FpsSample>();
+let svgFilterSeq = 0;
 
 function getFilterState(wc: WebContents): FilterQueueState {
   let state = filterStates.get(wc);
@@ -50,7 +51,10 @@ async function applyFilterNow(
     Math.abs(filter.brightness - 1) < 0.005 &&
     Math.abs(filter.contrast - 1) < 0.005 &&
     Math.abs(filter.saturate - 1) < 0.005 &&
-    filter.sharpness < 0.005;
+    filter.sharpness < 0.005 &&
+    Math.abs(filter.gamma - 1) < 0.005 &&
+    Math.abs(filter.warmth) < 0.005 &&
+    filter.fitMode === 'contain';
 
   if (isDefault) {
     await wc
@@ -63,44 +67,99 @@ async function applyFilterNow(
   }
 
   const useSharp = filter.sharpness > 0.005;
-  if (useSharp) {
-    const s = Number((filter.sharpness * 1.1).toFixed(4));
-    const center = Number((1 + 4 * s).toFixed(4));
-    const neg = Number((-s).toFixed(4));
-    const matrix = `0 ${neg} 0 ${neg} ${center} ${neg} 0 ${neg} 0`;
+  const useGamma = Math.abs(filter.gamma - 1) >= 0.005;
+  const useWarmth = Math.abs(filter.warmth) >= 0.005;
+  const useSvg = useSharp || useGamma || useWarmth;
+
+  let activeFilterId: string | null = null;
+  if (useSvg) {
+    activeFilterId = `__genetta_fx_${++svgFilterSeq}`;
+    const gammaExp = useGamma
+      ? Number((1 / Math.max(0.6, Math.min(1.4, filter.gamma))).toFixed(4))
+      : null;
+    const warmthVals = useWarmth
+      ? (() => {
+          const w = Math.max(-1, Math.min(1, filter.warmth));
+          const r = Number((w >= 0 ? 1 + w * 0.2 : 1 + w * 0.24).toFixed(4));
+          const g = Number((w >= 0 ? 1 - w * 0.02 : 1 + w * 0.04).toFixed(4));
+          const b = Number((w >= 0 ? 1 - w * 0.42 : 1 - w * 0.22).toFixed(4));
+          return `${r} 0 0 0 0  0 ${g} 0 0 0  0 0 ${b} 0 0  0 0 0 1 0`;
+        })()
+      : null;
+    const sharpMatrix = useSharp
+      ? (() => {
+          const s = Number((filter.sharpness * 1.1).toFixed(4));
+          const center = Number((1 + 4 * s).toFixed(4));
+          const neg = Number((-s).toFixed(4));
+          return `0 ${neg} 0 ${neg} ${center} ${neg} 0 ${neg} 0`;
+        })()
+      : null;
+
+    // Pure DOM construction via createElementNS — avoids Trusted Types CSP blocks
+    // on YouTube, Netflix, etc., and uses a fresh filter id on every update so
+    // Skia invalidates its cached GPU filter graph.
     const svgScript = `(() => {
       const NS = 'http://www.w3.org/2000/svg';
       let svg = document.getElementById('__genetta_filter_svg');
-      let mat = svg ? svg.querySelector('feConvolveMatrix') : null;
-      if (!svg || !mat) {
-        if (svg) svg.remove();
+      if (!svg) {
         svg = document.createElementNS(NS, 'svg');
         svg.id = '__genetta_filter_svg';
         svg.setAttribute('width', '0');
         svg.setAttribute('height', '0');
+        svg.setAttribute('aria-hidden', 'true');
         svg.style.position = 'fixed';
         svg.style.left = '-9999px';
         svg.style.top = '-9999px';
         svg.style.width = '0';
         svg.style.height = '0';
         svg.style.pointerEvents = 'none';
-        const defs = document.createElementNS(NS, 'defs');
-        const flt = document.createElementNS(NS, 'filter');
-        flt.setAttribute('id', '__genetta_sharpen');
-        mat = document.createElementNS(NS, 'feConvolveMatrix');
-        mat.setAttribute('order', '3');
-        mat.setAttribute('edgeMode', 'duplicate');
-        mat.setAttribute('preserveAlpha', 'true');
-        flt.appendChild(mat);
-        defs.appendChild(flt);
-        svg.appendChild(defs);
-        const host = document.body || document.documentElement;
-        if (host) host.appendChild(svg);
-      } else if (!svg.isConnected) {
+      }
+      if (!svg.isConnected) {
         const host = document.body || document.documentElement;
         if (host) host.appendChild(svg);
       }
-      mat.setAttribute('kernelMatrix', '${matrix}');
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      const defs = document.createElementNS(NS, 'defs');
+      const flt = document.createElementNS(NS, 'filter');
+      flt.setAttribute('id', ${JSON.stringify(activeFilterId)});
+      flt.setAttribute('color-interpolation-filters', 'sRGB');
+      flt.setAttribute('x', '0%');
+      flt.setAttribute('y', '0%');
+      flt.setAttribute('width', '100%');
+      flt.setAttribute('height', '100%');
+
+      const gExp = ${gammaExp === null ? 'null' : String(gammaExp)};
+      if (gExp !== null) {
+        const ct = document.createElementNS(NS, 'feComponentTransfer');
+        for (const ch of ['feFuncR', 'feFuncG', 'feFuncB']) {
+          const fn = document.createElementNS(NS, ch);
+          fn.setAttribute('type', 'gamma');
+          fn.setAttribute('exponent', String(gExp));
+          ct.appendChild(fn);
+        }
+        flt.appendChild(ct);
+      }
+
+      const wMat = ${warmthVals === null ? 'null' : JSON.stringify(warmthVals)};
+      if (wMat !== null) {
+        const cm = document.createElementNS(NS, 'feColorMatrix');
+        cm.setAttribute('type', 'matrix');
+        cm.setAttribute('values', wMat);
+        flt.appendChild(cm);
+      }
+
+      const sMat = ${sharpMatrix === null ? 'null' : JSON.stringify(sharpMatrix)};
+      if (sMat !== null) {
+        const conv = document.createElementNS(NS, 'feConvolveMatrix');
+        conv.setAttribute('order', '3');
+        conv.setAttribute('edgeMode', 'duplicate');
+        conv.setAttribute('preserveAlpha', 'true');
+        conv.setAttribute('kernelMatrix', sMat);
+        flt.appendChild(conv);
+      }
+
+      defs.appendChild(flt);
+      svg.appendChild(defs);
     })();`;
     await wc.executeJavaScript(svgScript, true).catch(() => {});
   } else {
@@ -112,23 +171,41 @@ async function applyFilterNow(
       .catch(() => {});
   }
 
-  const parts: string[] = [];
+  const filterParts: string[] = [];
   if (Math.abs(filter.brightness - 1) >= 0.005) {
-    parts.push(`brightness(${filter.brightness.toFixed(2)})`);
+    filterParts.push(`brightness(${filter.brightness.toFixed(2)})`);
   }
   if (Math.abs(filter.contrast - 1) >= 0.005) {
-    parts.push(`contrast(${filter.contrast.toFixed(2)})`);
+    filterParts.push(`contrast(${filter.contrast.toFixed(2)})`);
   }
   if (Math.abs(filter.saturate - 1) >= 0.005) {
-    parts.push(`saturate(${filter.saturate.toFixed(2)})`);
+    filterParts.push(`saturate(${filter.saturate.toFixed(2)})`);
   }
-  if (useSharp) {
-    parts.push('url(#__genetta_sharpen)');
+  if (activeFilterId) {
+    filterParts.push(`url(#${activeFilterId})`);
   }
 
-  if (parts.length > 0 && !wc.isDestroyed()) {
+  const cssRules: string[] = [];
+  if (filterParts.length > 0) {
+    cssRules.push(`filter: ${filterParts.join(' ')} !important;`);
+  }
+  if (filter.fitMode === 'cover') {
+    cssRules.push(
+      'object-fit: cover !important; width: 100% !important; height: 100% !important; left: 0 !important; top: 0 !important;',
+    );
+  } else if (filter.fitMode === 'zoom219') {
+    cssRules.push(
+      'transform: scale(1.33) !important; transform-origin: center center !important;',
+    );
+  } else if (filter.fitMode === 'fill') {
+    cssRules.push(
+      'object-fit: fill !important; width: 100% !important; height: 100% !important; left: 0 !important; top: 0 !important;',
+    );
+  }
+
+  if (cssRules.length > 0 && !wc.isDestroyed()) {
     try {
-      state.cssKey = await wc.insertCSS(`video { filter: ${parts.join(' ')} !important; }`);
+      state.cssKey = await wc.insertCSS(`video { ${cssRules.join(' ')} }`);
     } catch {
       // Ignore transient navigation failures
     }

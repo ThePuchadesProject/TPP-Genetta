@@ -31,6 +31,7 @@ import { OnboardingWizard } from './components/OnboardingWizard';
 import { HomeScreen } from './components/HomeScreen';
 import { HomeTour, type TourTarget } from './components/HomeTour';
 import { LiveTvView } from './components/LiveTvView';
+import { LocalPlayerView } from './components/LocalPlayerView';
 import { WebBar } from './components/WebBar';
 import { MediaPanel } from './components/MediaPanel';
 import { MultiViewPanel } from './components/MultiViewPanel';
@@ -40,7 +41,7 @@ const EMPTY_WEB_STATE: WebStatePayload = {
   visible: false,
   tabs: [],
   activeTabId: null,
-  maxTabs: 4,
+  maxTabs: 8,
   barVisible: true,
   isFullscreen: false,
   isPip: false,
@@ -74,6 +75,7 @@ export function App() {
   const [homeTourOpen, setHomeTourOpen] = useState(false);
   const [tourHighlight, setTourHighlight] = useState<TourTarget | null>(null);
   const [liveTvOpen, setLiveTvOpen] = useState(false);
+  const [localPlayerOpen, setLocalPlayerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [gamepadConnected, setGamepadConnected] = useState(false);
   const [focusRingIdle, setFocusRingIdle] = useState(false);
@@ -86,6 +88,7 @@ export function App() {
   const webStateRef = useRef<WebStatePayload>(EMPTY_WEB_STATE);
   const homeTourOpenRef = useRef(false);
   const liveTvOpenRef = useRef(false);
+  const localPlayerOpenRef = useRef(false);
   const focusIdleTimerRef = useRef<number | null>(null);
   const prevOverlayActiveRef = useRef(false);
   const startupActionRanRef = useRef<string | null>(null);
@@ -95,6 +98,7 @@ export function App() {
   webStateRef.current = webState;
   homeTourOpenRef.current = homeTourOpen;
   liveTvOpenRef.current = liveTvOpen;
+  localPlayerOpenRef.current = localPlayerOpen;
 
   const wakeFocusRing = () => {
     setFocusRingIdle(false);
@@ -147,10 +151,16 @@ export function App() {
       setWebState(next);
       if (next.visible) {
         setLiveTvOpen(false);
+        setLocalPlayerOpen(false);
       }
     });
     const offToggleSettings = window.genetta.onToggleSettings(() => {
-      if (!webVisibleRef.current && !homeTourOpenRef.current && !liveTvOpenRef.current) {
+      if (
+        !webVisibleRef.current &&
+        !homeTourOpenRef.current &&
+        !liveTvOpenRef.current &&
+        !localPlayerOpenRef.current
+      ) {
         setSettingsOpen((prev) => !prev);
       }
     });
@@ -259,7 +269,7 @@ export function App() {
       }
 
       if (
-        liveTvOpenRef.current &&
+        (liveTvOpenRef.current || localPlayerOpenRef.current) &&
         !settingsOpenRef.current &&
         document.querySelectorAll('.modal-backdrop').length === 0
       ) {
@@ -293,7 +303,7 @@ export function App() {
           cancelBtn?.click();
           return;
         }
-        if (liveTvOpenRef.current) {
+        if (liveTvOpenRef.current || localPlayerOpenRef.current) {
           window.dispatchEvent(
             new CustomEvent('genetta:livetv-gamepad', { detail: 'back' }),
           );
@@ -306,7 +316,7 @@ export function App() {
       }
       if (action === 'menu' || action === 'toggle-panel') {
         if (homeTourOpenRef.current) return;
-        if (liveTvOpenRef.current) {
+        if (liveTvOpenRef.current || localPlayerOpenRef.current) {
           window.dispatchEvent(
             new CustomEvent('genetta:livetv-gamepad', { detail: action }),
           );
@@ -325,7 +335,7 @@ export function App() {
           return;
         }
         if (
-          liveTvOpenRef.current &&
+          (liveTvOpenRef.current || localPlayerOpenRef.current) &&
           document.querySelectorAll('.modal-backdrop').length === 0
         ) {
           window.dispatchEvent(
@@ -335,6 +345,7 @@ export function App() {
         }
         if (
           !liveTvOpenRef.current &&
+          !localPlayerOpenRef.current &&
           !homeTourOpenRef.current &&
           document.querySelectorAll('.modal-backdrop').length === 0
         ) {
@@ -527,6 +538,7 @@ export function App() {
 
   const handleToggleIncognito = async (next: boolean) => {
     setLiveTvOpen(false);
+    setLocalPlayerOpen(false);
     const updated = await window.genetta.setIncognito(next);
     setAppState(updated);
   };
@@ -704,6 +716,7 @@ export function App() {
 
   const handleSelectProfile = async (profileId: string, pin?: string) => {
     setLiveTvOpen(false);
+    setLocalPlayerOpen(false);
     const res = await window.genetta.selectProfile(profileId, pin);
     if (res.ok && res.state) {
       setAppState(res.state);
@@ -713,6 +726,7 @@ export function App() {
 
   const handleSwitchProfile = async () => {
     setLiveTvOpen(false);
+    setLocalPlayerOpen(false);
     if (appState.profiles.length <= 1) {
       setCreatingProfile(true);
       return;
@@ -1130,10 +1144,14 @@ export function App() {
                 type="button"
                 className="primary"
                 onClick={() => {
-                  void handleInstallUpdate();
+                  if (updateState.canAutoInstall) {
+                    void handleInstallUpdate();
+                  } else {
+                    void window.genetta.openExternalLink('releases');
+                  }
                 }}
               >
-                {t('updates.updateNow')}
+                {updateState.canAutoInstall ? t('updates.updateNow') : t('about.viewReleases')}
               </button>
             </>
           )}
@@ -1170,6 +1188,32 @@ export function App() {
           onCancel={() => setCreatingProfile(false)}
           onImportBackup={handleImportBackup}
           onComplete={handleCreateProfile}
+        />
+      ) : localPlayerOpen && (appState.isIncognito || (activeProfile && !activeProfile.isKids)) ? (
+        <LocalPlayerView
+          t={t}
+          profileLocale={activeProfile?.locale ?? appState.settings.locale}
+          hasOpenSubtitlesApiKey={Boolean(appState.settings.openSubtitlesApiKey)}
+          gamepadConnected={gamepadConnected}
+          isGamingMode={appState.isGamingMode}
+          isFullscreen={webState.isFullscreen}
+          isPip={webState.isPip}
+          sleepTimerEndsAt={webState.sleepTimerEndsAt}
+          onSetPip={(next) => {
+            void window.genetta.setPipMode(next);
+          }}
+          onClose={() => {
+            if (webState.isPip) {
+              void window.genetta.setPipMode(false);
+            }
+            if (webState.isFullscreen) {
+              void handleToggleFullscreen();
+            }
+            setLocalPlayerOpen(false);
+          }}
+          onToggleFullscreen={() => {
+            void handleToggleFullscreen();
+          }}
         />
       ) : liveTvOpen && (appState.isIncognito || (activeProfile && !activeProfile.isKids)) ? (
         <LiveTvView
@@ -1247,7 +1291,14 @@ export function App() {
             void window.genetta.controlTabMedia(tabId, action);
           }}
           onUpdateShortcuts={handleUpdateShortcuts}
-          onOpenLiveTv={() => setLiveTvOpen(true)}
+          onOpenLiveTv={() => {
+            setLocalPlayerOpen(false);
+            setLiveTvOpen(true);
+          }}
+          onOpenLocalPlayer={() => {
+            setLiveTvOpen(false);
+            setLocalPlayerOpen(true);
+          }}
           onSwitchProfile={() => {
             void handleSwitchProfile();
           }}
@@ -1277,9 +1328,223 @@ export function App() {
         />
       )}
 
+      {homeTourOpen &&
+        !webState.visible &&
+        !settingsOpen &&
+        (tourHighlight === 'mock-webbar' ||
+          tourHighlight === 'mock-multiview' ||
+          tourHighlight === 'mock-panel' ||
+          tourHighlight === 'mock-pip') && (() => {
+          const isMulti = tourHighlight === 'mock-multiview';
+          const isPanel = tourHighlight === 'mock-panel';
+          const isPipPreview = tourHighlight === 'mock-pip';
+          const tourWebState: WebStatePayload = {
+            visible: true,
+            tabs: [
+              {
+                id: 'tour-tab-1',
+                title: 'Stream A',
+                url: 'https://example.media/watch',
+                isHttps: true,
+                isLoading: false,
+                isAudible: false,
+                isMuted: false,
+                hasPlayedMedia: true,
+                canGoBack: true,
+                canGoForward: false,
+              },
+              {
+                id: 'tour-tab-2',
+                title: 'Audio B',
+                url: 'https://example.media/audio',
+                isHttps: true,
+                isLoading: false,
+                isAudible: true,
+                isMuted: false,
+                hasPlayedMedia: true,
+                canGoBack: false,
+                canGoForward: false,
+              },
+            ],
+            activeTabId: 'tour-tab-1',
+            maxTabs: appState.settings.maxTabs,
+            barVisible: true,
+            isFullscreen: false,
+            isPip: false,
+            isGamingMode: appState.isGamingMode,
+            isIncognito: false,
+            vpnStatus: 'unconfigured',
+            warning: null,
+            panelOpen: isPanel,
+            webBarFocused: false,
+            sleepTimerEndsAt: null,
+            activeDomain: 'example.media',
+            activeFilter: {
+              brightness: 0.98,
+              contrast: 1.1,
+              saturate: 1.05,
+              sharpness: 0.15,
+              gamma: 1.04,
+              warmth: 0.12,
+              fitMode: 'contain',
+            },
+            multiView: {
+              layout: isMulti ? 'pip-overlay' : 'single',
+              panelOpen: isMulti,
+              backgroundColor: '#0E121B',
+              gap: 6,
+              overlayCorner: 'bottom-right',
+              overlaySize: 'medium',
+              slots: isMulti
+                ? [
+                    { slotIndex: 0, tabId: 'tour-tab-1', x: 0, y: 0, width: 970, height: 760 },
+                    {
+                      slotIndex: 1,
+                      tabId: 'tour-tab-2',
+                      x: 680,
+                      y: 560,
+                      width: 270,
+                      height: 160,
+                      isOverlay: true,
+                    },
+                  ]
+                : [],
+            },
+            blockedRequestsCount: 14,
+            shieldEnabled: appState.settings.blockTrackers,
+          };
+          const noop = () => {};
+          return (
+            <div
+              className="tour-stage-backdrop"
+              aria-hidden="true"
+              ref={(el) => {
+                if (el) {
+                  (el as HTMLDivElement & { inert: boolean }).inert = true;
+                }
+              }}
+            >
+              <WebBar
+                webState={tourWebState}
+                highlighted={tourHighlight === 'mock-webbar' || isPipPreview}
+                t={t}
+                onHome={noop}
+                onNav={noop}
+                onSwitchTab={noop}
+                onCloseTab={noop}
+                onNewTab={noop}
+                onToggleMultiView={noop}
+                onSoloAudio={noop}
+                onUnmuteAll={noop}
+                onTogglePanel={noop}
+                onSetPip={noop}
+                onPlayPause={noop}
+                onToggleFullscreen={noop}
+              />
+
+              <div
+                className={`tour-template-area ${isMulti || isPanel ? 'with-panel' : ''}`}
+              >
+                {isMulti ? (
+                  <div className="tour-template-multiview">
+                    <div className="tour-template-tile active">
+                      <span className="tour-template-badge">Stream A</span>
+                      <span className="tour-template-meta">1920×1080 · {t('multiview.soloAudio')}</span>
+                    </div>
+                    <div className="tour-template-pip-float tour-highlight">
+                      <span className="tour-template-badge">Audio B</span>
+                      <span className="tour-template-meta">Overlay</span>
+                    </div>
+                  </div>
+                ) : isPipPreview ? (
+                  <div className="tour-template-desktop">
+                    <span className="tour-template-meta">Desktop Mode (SteamOS / Linux)</span>
+                    <div className="tour-template-pip-window tour-highlight">
+                      <div className="pip-bar">
+                        <span className="pip-title">Stream A</span>
+                      </div>
+                      <div className="tour-template-pip-body">
+                        <span className="tour-template-badge">▶ {t('web.pip')}</span>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={`tour-template-frame ${isPanel ? 'cinema' : ''}`}>
+                    <span className="tour-template-play" aria-hidden="true">▶</span>
+                    <span className="tour-template-badge">Stream A</span>
+                    <span className="tour-template-meta">
+                      {isPanel
+                        ? '1920×1080 · 24 fps · Cinema OLED'
+                        : '1920×1080 · Widevine · ♪ Audio B'}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {isMulti && (
+                <MultiViewPanel
+                  webState={tourWebState}
+                  highlighted={true}
+                  gamepadConnected={gamepadConnected}
+                  t={t}
+                  onSetLayout={noop}
+                  onAssignSlot={noop}
+                  onSwapSlots={noop}
+                  onSoloAudio={noop}
+                  onUnmuteAll={noop}
+                  onToggleMute={noop}
+                  onNewTab={noop}
+                  onStyleChange={noop}
+                  onSavePreset={async () => false}
+                  onClose={noop}
+                />
+              )}
+
+              {isPanel && (
+                <MediaPanel
+                  webState={tourWebState}
+                  highlighted={true}
+                  gamepadConnected={gamepadConnected}
+                  t={t}
+                  previewStats={{
+                    hasVideo: true,
+                    hasMedia: true,
+                    paused: false,
+                    muted: false,
+                    volume: 1,
+                    playbackRate: 1,
+                    width: 1920,
+                    height: 1080,
+                    fps: 24,
+                    suggestedHz: 48,
+                    suggestedHzOptions: [48, 72],
+                    totalFrames: 1440,
+                    droppedFrames: 0,
+                    decodeMode: 'hardware',
+                    currentTime: 245,
+                    duration: 5400,
+                  }}
+                  onControl={async () => {}}
+                  onFilterChange={noop}
+                  onApplyFilterAll={noop}
+                  onSwitchTab={noop}
+                  onToggleTabMute={noop}
+                  onPauseAll={noop}
+                  onSoloAudio={noop}
+                  onUnmuteAll={noop}
+                  onSetSleepTimer={noop}
+                  onClose={noop}
+                />
+              )}
+            </div>
+          );
+        })()}
+
       {homeTourOpen && !webState.visible && !settingsOpen && (
         <HomeTour
           t={t}
+          isGamingMode={appState.isGamingMode}
+          isKids={Boolean(activeProfile?.isKids)}
           onHighlightChange={setTourHighlight}
           onFinish={() => {
             void handleFinishHomeTour();
@@ -1307,6 +1572,10 @@ export function App() {
           onReplayIntro={() => {
             setSettingsOpen(false);
             setReplayingIntro(true);
+          }}
+          onReplayTour={() => {
+            setSettingsOpen(false);
+            setHomeTourOpen(true);
           }}
           onAddToSteam={handleAddToSteam}
           onCheckUpdates={handleCheckUpdates}

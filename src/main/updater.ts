@@ -36,6 +36,23 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
+export function isTrustedGitHubAssetUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'github.com' ||
+      host === 'objects.githubusercontent.com' ||
+      host === 'release-assets.githubusercontent.com' ||
+      host.endsWith('.githubusercontent.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
 function parseSha256ForAsset(sumsText: string, assetName: string): string | null {
   const lines = sumsText.split(/\r?\n/);
   for (const line of lines) {
@@ -144,8 +161,16 @@ export class GenettaUpdater {
       const assets = Array.isArray(release.assets) ? release.assets : [];
       const appImageAsset = assets.find((a) => a.name === ASSET_NAME);
       const sumsAsset = assets.find((a) => a.name === SUMS_NAME);
-      this.assetDownloadUrl = appImageAsset?.browser_download_url ?? null;
-      this.sumsDownloadUrl = sumsAsset?.browser_download_url ?? null;
+      this.assetDownloadUrl =
+        appImageAsset?.browser_download_url &&
+        isTrustedGitHubAssetUrl(appImageAsset.browser_download_url)
+          ? appImageAsset.browser_download_url
+          : null;
+      this.sumsDownloadUrl =
+        sumsAsset?.browser_download_url &&
+        isTrustedGitHubAssetUrl(sumsAsset.browser_download_url)
+          ? sumsAsset.browser_download_url
+          : null;
 
       const combinedText = `${release.name ?? ''} ${release.body ?? ''}`;
       const isSecurityUpdate = /\b(security|cve-\d{4}-\d+)\b/i.test(combinedText);
@@ -180,6 +205,14 @@ export class GenettaUpdater {
 
     if (!this.assetDownloadUrl || !this.sumsDownloadUrl) {
       this.setState({ status: 'error', error: 'missing-assets' });
+      return this.getState();
+    }
+
+    if (
+      !isTrustedGitHubAssetUrl(this.assetDownloadUrl) ||
+      !isTrustedGitHubAssetUrl(this.sumsDownloadUrl)
+    ) {
+      this.setState({ status: 'error', error: 'untrusted-url' });
       return this.getState();
     }
 

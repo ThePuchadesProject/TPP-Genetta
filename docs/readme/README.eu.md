@@ -1,7 +1,6 @@
 <div align="center">
-  <img src="../../assets/brand/genetta-2048.png" alt="TPP Genetta" width="96" />
-  <h1>TPP Genetta</h1>
-  <p><strong>Zure streaming, zuzeneko TB, kirolak, animea eta podcastak TB estiloko gune bakarrean Steam Deck eta Linuxerako.</strong></p>
+  <img src="../../assets/brand/genetta-wordmark.png" alt="TPP Genetta" width="460" />
+  <p><strong>Zure streaming, zuzeneko TB, kirolak, animea, podcastak eta fitxategi lokalak Steam Deck eta Linuxerako zentro bakarrean.</strong></p>
 
   <p>
     <a href="https://github.com/ThePuchadesProject/TPP-Genetta/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E14C79?style=flat-square" alt="License: GPL-3.0-or-later" /></a>
@@ -37,32 +36,61 @@
 
 ---
 
-<div>
+## Ikuspegi orokorra
+
+### 1. Hasiera garbia, gaiak eta pertsonalizazioa
+Goiko barra erlojuarekin, profil menu trinkoarekin, Iluna/OLED/Argia gaiekin, 7 azenturekin eta Zerrenda/Sareta ikuspegiekin.
+
+<div align="center">
+  <img src="../../assets/demos/demo-home.webp" alt="1. Hasiera garbia, gaiak eta pertsonalizazioa" width="840" />
+</div>
+
+### 2. Pantaila anitz (2–4 emankizun + PiP gainjarria)
+Ikusi 4 emankizun batera 16 diseinutan, Audio soilik, gordetako eszenak eta 4–12 fitxa konfiguragarri.
+
+<div align="center">
+  <img src="../../assets/demos/demo-multiview.webp" alt="2. Pantaila anitz (2–4 emankizun + PiP gainjarria)" width="840" />
+</div>
+
+### 3. GPU iragazkiak eta Zoom 21:9
+6 GPU aurrezarpen (Zinema OLED, Kirolak, Anime, Gaua...), Gamma, Berotasuna, Zorrostasuna, Zoom 21:9 eta Audio indartzea (%200).
+
+<div align="center">
+  <img src="../../assets/demos/demo-filters.webp" alt="3. GPU iragazkiak eta Zoom 21:9" width="840" />
+</div>
+
+### 4. Erreproduzitzaile lokala eta M3U/HLS TB
+Bideo eta audio lokalak audio pista anitzekin, MKV azpitituluekin eta OpenSubtitles bilaketarekin.
+
+<div align="center">
+  <img src="../../assets/demos/demo-players.webp" alt="4. Erreproduzitzaile lokala eta M3U/HLS TB" width="840" />
+</div>
+
+---
 
 ## Pantaila-argazkiak
 
-| Home (Dark) | Home (Light) |
+| Dark | OLED |
 | :---: | :---: |
-| ![Dark theme](../../assets/screenshots/home-dark.png) | ![Light theme](../../assets/screenshots/home-light.png) |
+| ![Home dark](../../assets/screenshots/home-dark.png) | ![Home OLED](../../assets/screenshots/home-oled.png) |
 
-| Controls | Settings |
+| Light | Controls |
 | :---: | :---: |
-| ![Controls](../../assets/screenshots/controls.png) | ![Settings](../../assets/screenshots/settings-general.png) |
+| ![Home light](../../assets/screenshots/home-light.png) | ![Controls](../../assets/screenshots/controls.png) |
+
+| Multi-View | Local Player |
+| :---: | :---: |
+| ![Multi-View](../../assets/screenshots/multiview.png) | ![Local Player](../../assets/screenshots/local-player.png) |
+
+---
 
 ## Zer da TPP Genetta?
 
-**TPP Genetta** kode irekiko multimedia gune doakoa da **Steam Deck** eta **Linux PCetarako**. Streaming, zuzeneko TB, kirolak, animea, podcastak eta **Plex/Jellyfin/Emby** zerbitzariak leiho bakarrean biltzen ditu.
-
-- Profil isolatuak aukerako PINarekin (`scrypt`) eta haurren moduarekin.
-- Steam Deck, Xbox, PlayStation eta Switch aginteak kurtsore birtualarekin eta SVG moldagarriarekin.
-- Panel azkarra irudi iragazkiekin, GPU zorroztasunarekin, tenporizadorearekin eta estatistikekin.
-- PiP flotagarria, atzeko planoko audioa eta Ikusten jarraitu lokala.
-- RAM ezkutuko modua eta aukerako WireGuard VPN (`wireproxy v1.1.3`, kill switch errealarekin).
-- JSON babeskopia segurua, datu lokalen laburpena, 17 hizkuntza eta zero telemetria.
+Steam Deck eta Linuxerako kode irekiko multimedia zentro librea: 137+ zerbitzu, M3U/HLS TB, fitxategi lokalak eta Plex/Jellyfin/Emby.
 
 ## Instalazioa
 
-[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) — `TPP-Genetta-x86_64.AppImage` / `TPP-Genetta-x86_64.tar.gz` / `SHA256SUMS.txt`
+[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) (`TPP-Genetta-x86_64.AppImage`, `TPP-Genetta-amd64.deb`, `TPP-Genetta-x86_64.tar.gz`, `SHA256SUMS.txt`):
 
 ```bash
 chmod +x TPP-Genetta-x86_64.AppImage
@@ -70,16 +98,24 @@ chmod +x TPP-Genetta-x86_64.AppImage
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
-## Erroreak eta iradokizunak
+## Pribatutasuna
 
-[GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) · [Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories)
+Zero telemetria, zerbitzaririk gabe, lineaz kanpoko Ezkutua, RAM Inkognito eta DRM/eskualde saihesbiderik gabe.
 
-[SECURITY.md](../../SECURITY.md) · [COMPATIBILITY.md](../../COMPATIBILITY.md) · [DECISIONS.md](../../DECISIONS.md) · [LEGAL.md](../../LEGAL.md) · [CHANGELOG.md](../../CHANGELOG.md) · [steam-input.md](../steam-input.md) · [LICENSE](../../LICENSE)
+## Iturburutik eraiki
 
-</div>
+```bash
+git clone https://github.com/ThePuchadesProject/TPP-Genetta.git
+cd TPP-Genetta
+npm install
+npm run typecheck
+npm run package:appimage
+```
 
----
+## Egilea
 
-<div align="center">
-  <p><strong>The Puchades Project</strong> · <a href="https://thepuchadesproject.com">thepuchadesproject.com</a></p>
-</div>
+**José Luis Puchades Nova** · [ThePuchadesProject](https://thepuchadesproject.com) · [GitHub](https://github.com/ThePuchadesProject) · [LinkedIn](https://www.linkedin.com/in/joselupuchades/) · [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose)
+
+## Lizentzia
+
+`GPL-3.0-or-later` + Widevine CDM exception (§7) — [LICENSE](../../LICENSE).

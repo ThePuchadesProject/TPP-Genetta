@@ -1,7 +1,6 @@
 <div align="center">
-  <img src="../../assets/brand/genetta-2048.png" alt="TPP Genetta" width="96" />
-  <h1>TPP Genetta</h1>
-  <p><strong>Steam Deck ve Linux için tek bir TV tarzı medya merkezinde yayın, canlı TV, spor, anime ve podcastleriniz.</strong></p>
+  <img src="../../assets/brand/genetta-wordmark.png" alt="TPP Genetta" width="460" />
+  <p><strong>Yayınlar, canlı TV, spor, anime, podcast ve yerel dosyalar Steam Deck ve Linux için tek bir TV tarzı medya merkezinde.</strong></p>
 
   <p>
     <a href="https://github.com/ThePuchadesProject/TPP-Genetta/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E14C79?style=flat-square" alt="License: GPL-3.0-or-later" /></a>
@@ -37,31 +36,61 @@
 
 ---
 
+## Görsel tur
+
+### 1. Sade ana ekran, temalar ve kişiselleştirme
+Saat, profil menüsü, Koyu / OLED / Açık temalar, 7 vurgu rengi ve Liste/Izgara görünümleri.
+
+<div align="center">
+  <img src="../../assets/demos/demo-home.webp" alt="1. Sade ana ekran, temalar ve kişiselleştirme" width="840" />
+</div>
+
+### 2. Çoklu ekran (2–4 yayın + PiP kaplaması)
+16 düzende aynı anda 4 canlı yayın, Solo ses, kayıtlı sahneler ve 4–12 ayarlanabilir sekme.
+
+<div align="center">
+  <img src="../../assets/demos/demo-multiview.webp" alt="2. Çoklu ekran (2–4 yayın + PiP kaplaması)" width="840" />
+</div>
+
+### 3. GPU filtreleri ve 21:9 Zoom
+6 GPU ön ayarı (Sinema OLED, Spor, Anime, Gece…), Gama, Sıcaklık, Keskinlik, 21:9 Zoom ve %200 ses artırma.
+
+<div align="center">
+  <img src="../../assets/demos/demo-filters.webp" alt="3. GPU filtreleri ve 21:9 Zoom" width="840" />
+</div>
+
+### 4. Yerel oynatıcı ve Canlı TV (M3U / HLS)
+Çoklu ses, gömülü MKV altyazı çıkarma ve isteğe bağlı OpenSubtitles aramalı yerel oynatıcı.
+
+<div align="center">
+  <img src="../../assets/demos/demo-players.webp" alt="4. Yerel oynatıcı ve Canlı TV (M3U / HLS)" width="840" />
+</div>
+
+---
+
 ## Ekran görüntüleri
 
-| Ana Sayfa (Koyu) | Ana Sayfa (Açık) |
+| Dark | OLED |
 | :---: | :---: |
-| ![Koyu tema](../../assets/screenshots/home-dark.png) | ![Açık tema](../../assets/screenshots/home-light.png) |
+| ![Home dark](../../assets/screenshots/home-dark.png) | ![Home OLED](../../assets/screenshots/home-oled.png) |
 
-| Kontroller | Ayarlar |
+| Light | Controls |
 | :---: | :---: |
-| ![Kontroller](../../assets/screenshots/controls.png) | ![Ayarlar](../../assets/screenshots/settings-general.png) |
+| ![Home light](../../assets/screenshots/home-light.png) | ![Controls](../../assets/screenshots/controls.png) |
+
+| Multi-View | Local Player |
+| :---: | :---: |
+| ![Multi-View](../../assets/screenshots/multiview.png) | ![Local Player](../../assets/screenshots/local-player.png) |
+
+---
 
 ## TPP Genetta nedir?
 
-**TPP Genetta**, **Steam Deck** ve **Linux PC'ler** (SteamOS, Bazzite, Ubuntu, Fedora, Arch ve diğer el bilgisayarları) için ücretsiz ve açık kaynaklı bir medya merkezidir. Yayın hizmetlerini, canlı TV'yi (M3U/HLS), sporu, animeyi, podcastleri ve **Plex / Jellyfin / Emby** sunucularınızı kumanda dostu tek bir pencerede toplar.
-
-- İsteğe bağlı PIN (`scrypt`) ve çocuk moduna sahip yalıtılmış profiller.
-- Uyarlanabilir SVG tuş şeması ve tuş atama ile tam Steam Deck, Xbox, PlayStation ve Nintendo Switch kumanda desteği.
-- **Çoklu Görünüm (16 düzen)** — 2–4 ekran bölme (16:9 70/30 ve 3 ortalanmış dahil) ile köşe ve boyut ayarlı **yerel 1+1 ve 1+2 bindirme (PiP)**.
-- `hls.js` tabanlı, önceden yüklenmiş liste içermeyen **Canlı TV (M3U / HLS)** — GPU filtreleri, altyazı senkronizasyonu ve PiP desteğiyle.
-- Görüntü filtreleri, GPU keskinlik (`<feConvolveMatrix>`), uyku zamanlayıcısı ve istatistikler içeren hızlı medya paneli.
-- Yüzer PiP, arka plan sesi, yerel İzlemeye devam et, RAM tabanlı Gizli mod ve isteğe bağlı WireGuard VPN (`wireproxy v1.1.3`, kill switch).
-- İptal/onay çubuklu sürükle-bırak sıralama, JSON yedekleme, yalnızca önbelleği temizleme düğmesi, **20 dil** (Arapça RTL dahil) ve **sıfır telemetri**.
+Steam Deck ve Linux için ücretsiz, açık kaynaklı medya merkezi: 137+ servis, M3U/HLS TV, yerel dosyalar ve Plex/Jellyfin/Emby.
 
 ## Kurulum
 
-[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) — `TPP-Genetta-x86_64.AppImage` / `TPP-Genetta-x86_64.tar.gz` / `SHA256SUMS.txt`
+[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) (`TPP-Genetta-x86_64.AppImage`, `TPP-Genetta-amd64.deb`, `TPP-Genetta-x86_64.tar.gz`, `SHA256SUMS.txt`):
 
 ```bash
 chmod +x TPP-Genetta-x86_64.AppImage
@@ -69,14 +98,24 @@ chmod +x TPP-Genetta-x86_64.AppImage
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
-## Geri bildirim ve belgeler
+## Gizlilik
 
-[GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) · [Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories)
+Sıfır telemetri, TPP sunucusu yok, isteğe bağlı çevrimdışı kalkan, RAM gizli mod ve DRM aşımı yok.
 
-[SECURITY.md](../../SECURITY.md) · [COMPATIBILITY.md](../../COMPATIBILITY.md) · [DECISIONS.md](../../DECISIONS.md) · [LEGAL.md](../../LEGAL.md) · [CHANGELOG.md](../../CHANGELOG.md) · [steam-input.md](../steam-input.md) · [LICENSE](../../LICENSE)
+## Kaynaktan derleme
 
----
+```bash
+git clone https://github.com/ThePuchadesProject/TPP-Genetta.git
+cd TPP-Genetta
+npm install
+npm run typecheck
+npm run package:appimage
+```
 
-<div align="center">
-  <p><strong>The Puchades Project</strong> · <a href="https://thepuchadesproject.com">thepuchadesproject.com</a></p>
-</div>
+## Geliştirici
+
+**José Luis Puchades Nova** · [ThePuchadesProject](https://thepuchadesproject.com) · [GitHub](https://github.com/ThePuchadesProject) · [LinkedIn](https://www.linkedin.com/in/joselupuchades/) · [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose)
+
+## Lisans
+
+`GPL-3.0-or-later` + Widevine CDM exception (§7) — [LICENSE](../../LICENSE).

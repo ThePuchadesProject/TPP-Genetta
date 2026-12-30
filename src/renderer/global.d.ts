@@ -6,6 +6,8 @@ import type {
   DetectedGamepadInfo,
   GamepadUiAction,
   ImageFilterProfile,
+  LocalMediaItem,
+  LocalMediaProbeResult,
   LocaleCode,
   LogicalButton,
   M3uFetchResponse,
@@ -15,6 +17,8 @@ import type {
   MultiViewLayout,
   MultiViewOverlayCorner,
   MultiViewOverlaySize,
+  OnlineSubtitleResult,
+  ParsedMediaQuery,
   ProfileAvatarIcon,
   ProfileSummary,
   ProfileStorageInfo,
@@ -229,6 +233,62 @@ export interface GenettaApi {
   setM3uActive: (active: boolean) => Promise<void>;
   getM3uFilter: () => Promise<ImageFilterProfile>;
   setM3uFilter: (filter: Partial<ImageFilterProfile>) => Promise<ImageFilterProfile>;
+  pickLocalMediaFiles: () => Promise<{
+    ok: boolean;
+    canceled?: boolean;
+    items?: LocalMediaItem[];
+  }>;
+  pickLocalMediaFolder: () => Promise<{
+    ok: boolean;
+    canceled?: boolean;
+    items?: LocalMediaItem[];
+  }>;
+  pickLocalSubtitle: () => Promise<{
+    ok: boolean;
+    canceled?: boolean;
+    name?: string;
+    vttText?: string;
+    error?: string;
+  }>;
+  setLocalMediaPlaying: (playing: boolean) => Promise<void>;
+  setLocalMediaActive: (active: boolean) => Promise<void>;
+  getLocalMediaFilter: () => Promise<ImageFilterProfile>;
+  setLocalMediaFilter: (filter: Partial<ImageFilterProfile>) => Promise<ImageFilterProfile>;
+  probeLocalMedia: (
+    token: string,
+  ) => Promise<LocalMediaProbeResult & { parsedQuery: ParsedMediaQuery }>;
+  extractLocalSubtitle: (
+    token: string,
+    streamIndex: number,
+  ) => Promise<{ ok: boolean; vttText?: string; error?: string }>;
+  searchOnlineSubtitles: (payload: {
+    token: string;
+    query?: string;
+    language?: string;
+  }) => Promise<{
+    ok: boolean;
+    results?: OnlineSubtitleResult[];
+    error?: 'missing-key' | 'invalid-key' | 'rate-limited' | 'network-error';
+  }>;
+  downloadOnlineSubtitle: (fileId: number) => Promise<{
+    ok: boolean;
+    name?: string;
+    rawText?: string;
+    vttText?: string;
+    remaining?: number;
+    error?:
+      | 'missing-key'
+      | 'invalid-key'
+      | 'rate-limited'
+      | 'network-error'
+      | 'invalid-subtitle';
+  }>;
+  saveLocalSubtitle: (payload: {
+    token: string;
+    rawText: string;
+    language?: string;
+  }) => Promise<{ ok: boolean; savedName?: string; error?: string }>;
+  openSubtitleWebSearch: (query: string, language?: string) => Promise<boolean>;
   onSleepTimerFired: (cb: () => void) => () => void;
 }
 

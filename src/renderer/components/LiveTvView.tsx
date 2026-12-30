@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import {
   DEFAULT_IMAGE_FILTER,
+  IMAGE_FILTER_PRESETS,
   type ImageFilterProfile,
   type M3uChannel,
   type M3uStatePayload,
+  type VideoFitMode,
   type VpnStatus,
 } from '../../shared/types.js';
 import { GenettaHlsLoader } from '../media/genettaHlsLoader';
@@ -140,6 +142,8 @@ export function LiveTvView({
   const [imageFilter, setImageFilter] = useState<ImageFilterProfile>({
     ...DEFAULT_IMAGE_FILTER,
   });
+  const [audioBoost, setAudioBoost] = useState(1);
+  const [audioNightMode, setAudioNightMode] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [controlsVisible, setControlsVisible] = useState(true);
 
@@ -148,6 +152,11 @@ export function LiveTvView({
   const drawerRef = useRef<HTMLElement | null>(null);
   const panelPlayBtnRef = useRef<HTMLButtonElement | null>(null);
   const hideControlsTimerRef = useRef<number | null>(null);
+  const osdHoveredRef = useRef(false);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const audioGainRef = useRef<GainNode | null>(null);
+  const audioCompRef = useRef<DynamicsCompressorNode | null>(null);
+  const audioSrcReadyRef = useRef(false);
   const networkRetriesRef = useRef(0);
   const mediaRetriesRef = useRef(0);
 
@@ -177,6 +186,13 @@ export function LiveTvView({
       offSleep();
       void window.genetta.setM3uPlaying(false);
       void window.genetta.setM3uActive(false);
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+        audioGainRef.current = null;
+        audioCompRef.current = null;
+        audioSrcReadyRef.current = false;
+      }
     };
   }, []);
 
@@ -410,16 +426,64 @@ export function LiveTvView({
     void window.genetta.setM3uFilter(next);
   };
 
+  useEffect(() => {
+    const needsFx = audioBoost > 1.01 || audioNightMode;
+    const video = videoRef.current;
+    if (!audioSrcReadyRef.current) {
+      if (!needsFx || !video) return;
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const src = ctx.createMediaElementSource(video);
+        const comp = ctx.createDynamicsCompressor();
+        const gain = ctx.createGain();
+        src.connect(comp);
+        comp.connect(gain);
+        gain.connect(ctx.destination);
+        audioCtxRef.current = ctx;
+        audioCompRef.current = comp;
+        audioGainRef.current = gain;
+        audioSrcReadyRef.current = true;
+      } catch {
+        return;
+      }
+    }
+    const ctx = audioCtxRef.current;
+    const comp = audioCompRef.current;
+    const gain = audioGainRef.current;
+    if (!ctx || !comp || !gain) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+    gain.gain.setTargetAtTime(audioBoost, ctx.currentTime, 0.04);
+    if (audioNightMode) {
+      comp.threshold.setTargetAtTime(-26, ctx.currentTime, 0.04);
+      comp.knee.setTargetAtTime(24, ctx.currentTime, 0.04);
+      comp.ratio.setTargetAtTime(6, ctx.currentTime, 0.04);
+      comp.attack.setTargetAtTime(0.005, ctx.currentTime, 0.04);
+      comp.release.setTargetAtTime(0.18, ctx.currentTime, 0.04);
+    } else {
+      comp.threshold.setTargetAtTime(0, ctx.currentTime, 0.04);
+      comp.ratio.setTargetAtTime(1, ctx.currentTime, 0.04);
+    }
+  }, [audioBoost, audioNightMode, selectedChannel]);
+
   const bumpControlsVisibility = useCallback(() => {
     setControlsVisible(true);
     if (hideControlsTimerRef.current !== null) {
       window.clearTimeout(hideControlsTimerRef.current);
       hideControlsTimerRef.current = null;
     }
-    if (selectedChannel && openMenu === 'none' && !paused) {
+    if (selectedChannel && openMenu === 'none' && !paused && !osdHoveredRef.current) {
       hideControlsTimerRef.current = window.setTimeout(() => {
-        setControlsVisible(false);
-      }, 3500);
+        if (!osdHoveredRef.current) {
+          setControlsVisible(false);
+        }
+      }, 2800);
     }
   }, [selectedChannel, openMenu, paused]);
 
@@ -626,7 +690,7 @@ export function LiveTvView({
       const selector = isPip
         ? '.pip-bar button:not(:disabled)'
         : isFullscreen
-          ? '.livetv-osd button:not(:disabled)'
+          ? '.livetv-ytbar button:not(:disabled)'
           : '.livetv-topbar button:not(:disabled)';
       const btns = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(
         (el) => {
@@ -817,6 +881,16 @@ export function LiveTvView({
   };
 
   const useSharp = imageFilter.sharpness > 0.005;
+  const useGamma = Math.abs(imageFilter.gamma - 1) >= 0.005;
+  const useWarmth = Math.abs(imageFilter.warmth) >= 0.005;
+  const useSvg = useSharp || useGamma || useWarmth;
+  const svgFilterId = `__genetta_m3u_fx_${Math.round(imageFilter.gamma * 100)}_${Math.round((imageFilter.warmth + 1) * 100)}_${Math.round(imageFilter.sharpness * 100)}`;
+  const gammaExp = Number((1 / Math.max(0.6, Math.min(1.4, imageFilter.gamma))).toFixed(4));
+  const wVal = Math.max(-1, Math.min(1, imageFilter.warmth));
+  const wR = Number((wVal >= 0 ? 1 + wVal * 0.2 : 1 + wVal * 0.24).toFixed(4));
+  const wG = Number((wVal >= 0 ? 1 - wVal * 0.02 : 1 + wVal * 0.04).toFixed(4));
+  const wB = Number((wVal >= 0 ? 1 - wVal * 0.42 : 1 - wVal * 0.22).toFixed(4));
+  const warmMatrix = `${wR} 0 0 0 0  0 ${wG} 0 0 0  0 0 ${wB} 0 0  0 0 0 1 0`;
   const sharpS = Number((imageFilter.sharpness * 1.1).toFixed(4));
   const sharpCenter = Number((1 + 4 * sharpS).toFixed(4));
   const sharpNeg = Number((-sharpS).toFixed(4));
@@ -833,11 +907,11 @@ export function LiveTvView({
     if (Math.abs(imageFilter.saturate - 1) >= 0.005) {
       parts.push(`saturate(${imageFilter.saturate.toFixed(2)})`);
     }
-    if (imageFilter.sharpness > 0.005) {
-      parts.push('url(#__genetta_m3u_sharpen)');
+    if (useSvg) {
+      parts.push(`url(#${svgFilterId})`);
     }
     return parts.length > 0 ? parts.join(' ') : undefined;
-  }, [imageFilter]);
+  }, [imageFilter.brightness, imageFilter.contrast, imageFilter.saturate, useSvg, svgFilterId]);
 
   if (!loaded) {
     return <div className="centered-screen">...</div>;
@@ -917,7 +991,12 @@ export function LiveTvView({
     );
   }
 
-  const showOsd = Boolean(selectedChannel && openMenu === 'none' && controlsVisible && !isPip);
+  const showOsd = Boolean(selectedChannel && !isPip && (controlsVisible || paused));
+  const hideCursor = Boolean(selectedChannel && openMenu === 'none' && !paused && !controlsVisible);
+  const progressPct =
+    !isLiveStream && duration > 0
+      ? Math.max(0, Math.min(100, (currentTime / duration) * 100))
+      : 0;
 
   return (
     <div
@@ -925,7 +1004,7 @@ export function LiveTvView({
       onMouseMove={bumpControlsVisibility}
       onClick={bumpControlsVisibility}
     >
-      {useSharp && (
+      {useSvg && (
         <svg
           width="0"
           height="0"
@@ -940,13 +1019,30 @@ export function LiveTvView({
           }}
         >
           <defs>
-            <filter id="__genetta_m3u_sharpen">
-              <feConvolveMatrix
-                order="3"
-                edgeMode="duplicate"
-                preserveAlpha="true"
-                kernelMatrix={sharpMatrix}
-              />
+            <filter
+              id={svgFilterId}
+              colorInterpolationFilters="sRGB"
+              x="0%"
+              y="0%"
+              width="100%"
+              height="100%"
+            >
+              {useGamma && (
+                <feComponentTransfer>
+                  <feFuncR type="gamma" exponent={gammaExp} />
+                  <feFuncG type="gamma" exponent={gammaExp} />
+                  <feFuncB type="gamma" exponent={gammaExp} />
+                </feComponentTransfer>
+              )}
+              {useWarmth && <feColorMatrix type="matrix" values={warmMatrix} />}
+              {useSharp && (
+                <feConvolveMatrix
+                  order="3"
+                  edgeMode="duplicate"
+                  preserveAlpha="true"
+                  kernelMatrix={sharpMatrix}
+                />
+              )}
             </filter>
           </defs>
         </svg>
@@ -1068,166 +1164,13 @@ export function LiveTvView({
         </header>
       )}
 
-      <main className="livetv-stage">
-        <video
-          ref={videoRef}
-          className="livetv-video"
-          style={videoFilterCss ? { filter: videoFilterCss } : undefined}
-          playsInline
-          onClick={() => {
-            if (openMenu !== 'none') {
-              setOpenMenu('none');
-            } else {
-              togglePlay();
-            }
-          }}
-          onDoubleClick={onToggleFullscreen}
-          onPlay={() => {
-            setPaused(false);
-            void window.genetta.setM3uPlaying(true);
-          }}
-          onPause={() => {
-            setPaused(true);
-            void window.genetta.setM3uPlaying(false);
-          }}
-          onEnded={() => {
-            setPaused(true);
-            void window.genetta.setM3uPlaying(false);
-          }}
-          onWaiting={() => setBuffering(true)}
-          onPlaying={() => {
-            setBuffering(false);
-            setStreamError(null);
-          }}
-          onCanPlay={() => setBuffering(false)}
-          onVolumeChange={(e) => {
-            setMuted(e.currentTarget.muted);
-            setVolume(e.currentTarget.volume);
-          }}
-          onTimeUpdate={(e) => {
-            const d = e.currentTarget.duration;
-            setIsLiveStream(!Number.isFinite(d) || d <= 0);
-            setCurrentTime(e.currentTarget.currentTime || 0);
-            setDuration(Number.isFinite(d) && d > 0 ? d : 0);
-            syncSubtitleCues();
-          }}
-        />
-
-        {subtitleLines.length > 0 && (
-          <div
-            className={`livetv-subtitles ${showOsd ? 'above-osd' : ''}`}
-            aria-live="off"
+      <div className="livetv-body">
+        {openMenu === 'channels' && !isPip && (
+          <aside
+            ref={drawerRef}
+            className="livetv-drawer"
+            aria-label={t('m3u.toggleSidebar')}
           >
-            {subtitleLines.map((line, i) => (
-              <span key={`${i}-${line}`} className="livetv-subtitle-line">
-                {line}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {!selectedChannel && openMenu === 'none' && (
-          <div className="livetv-overlay-msg">
-            <p className="muted-text">{t('m3u.selectChannelPrompt')}</p>
-            <button
-              type="button"
-              className="primary"
-              onClick={() => setOpenMenu('channels')}
-            >
-              {t('m3u.toggleSidebar')}
-            </button>
-          </div>
-        )}
-
-        {selectedChannel && buffering && !streamError && (
-          <div className="livetv-status">{t('m3u.buffering')}</div>
-        )}
-
-        {selectedChannel && streamError && (
-          <div className="livetv-overlay-msg">
-            <p className="field-error">{streamError}</p>
-            <button
-              type="button"
-              className="primary"
-              onClick={() => setReloadNonce((n) => n + 1)}
-            >
-              {t('m3u.retry')}
-            </button>
-          </div>
-        )}
-
-        {showOsd && (
-          <div className="livetv-osd">
-            <button
-              type="button"
-              className="icon-btn"
-              title={t('m3u.prevChannel')}
-              aria-label={t('m3u.prevChannel')}
-              onClick={() => stepChannel(-1)}
-            >
-              ⏮
-            </button>
-            <button type="button" className="primary" onClick={togglePlay}>
-              {paused ? t('media.play') : t('media.pause')}
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              title={t('m3u.nextChannel')}
-              aria-label={t('m3u.nextChannel')}
-              onClick={() => stepChannel(1)}
-            >
-              ⏭
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              title={muted ? t('audio.unmute') : t('audio.mute')}
-              aria-label={muted ? t('audio.unmute') : t('audio.mute')}
-              onClick={toggleMute}
-            >
-              {muted ? '🔇' : '🔊'}
-            </button>
-            {isFullscreen && (
-              <>
-                <button
-                  type="button"
-                  className="web-nav-btn"
-                  onClick={() => setOpenMenu('channels')}
-                >
-                  {t('m3u.toggleSidebar')}
-                </button>
-                <button
-                  type="button"
-                  className="web-nav-btn"
-                  onClick={() => setOpenMenu('panel')}
-                >
-                  {t('media.panelTitle')}
-                </button>
-                <button
-                  type="button"
-                  className="web-nav-btn"
-                  onClick={onToggleFullscreen}
-                >
-                  {t('web.fullscreen')}
-                </button>
-              </>
-            )}
-          </div>
-        )}
-
-        {openMenu === 'channels' && (
-          <div
-            className="livetv-menu-backdrop start"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setOpenMenu('none');
-            }}
-          >
-            <aside
-              ref={drawerRef}
-              className="livetv-drawer"
-              aria-label={t('m3u.toggleSidebar')}
-            >
               <div className="livetv-menu-header">
                 <strong>{t('m3u.toggleSidebar')}</strong>
                 <div className="row-inline">
@@ -1524,16 +1467,317 @@ export function LiveTvView({
                 )}
               </div>
             </aside>
-          </div>
         )}
 
-        {openMenu === 'panel' && (
-          <div
-            className="livetv-menu-backdrop end"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setOpenMenu('none');
+        <main className={`livetv-stage ${hideCursor ? 'cursor-hidden' : ''}`}>
+          <video
+            ref={videoRef}
+            className="livetv-video"
+            style={{
+              ...(videoFilterCss ? { filter: videoFilterCss } : {}),
+              objectFit:
+                imageFilter.fitMode === 'cover' || imageFilter.fitMode === 'fill'
+                  ? imageFilter.fitMode
+                  : 'contain',
+              ...(imageFilter.fitMode === 'zoom219'
+                ? { transform: 'scale(1.33)', transformOrigin: 'center center' }
+                : {}),
             }}
-          >
+            playsInline
+            onClick={() => {
+              if (openMenu !== 'none') {
+                setOpenMenu('none');
+              } else {
+                togglePlay();
+              }
+            }}
+            onDoubleClick={onToggleFullscreen}
+            onPlay={() => {
+              setPaused(false);
+              void window.genetta.setM3uPlaying(true);
+            }}
+            onPause={() => {
+              setPaused(true);
+              void window.genetta.setM3uPlaying(false);
+            }}
+            onEnded={() => {
+              setPaused(true);
+              void window.genetta.setM3uPlaying(false);
+            }}
+            onWaiting={() => setBuffering(true)}
+            onPlaying={() => {
+              setBuffering(false);
+              setStreamError(null);
+            }}
+            onCanPlay={() => setBuffering(false)}
+            onVolumeChange={(e) => {
+              setMuted(e.currentTarget.muted);
+              setVolume(e.currentTarget.volume);
+            }}
+            onTimeUpdate={(e) => {
+              const d = e.currentTarget.duration;
+              setIsLiveStream(!Number.isFinite(d) || d <= 0);
+              setCurrentTime(e.currentTarget.currentTime || 0);
+              setDuration(Number.isFinite(d) && d > 0 ? d : 0);
+              syncSubtitleCues();
+            }}
+          />
+
+          {subtitleLines.length > 0 && (
+            <div
+              className={`livetv-subtitles ${showOsd ? 'above-osd' : ''}`}
+              aria-live="off"
+            >
+              {subtitleLines.map((line, i) => (
+                <span key={`${i}-${line}`} className="livetv-subtitle-line">
+                  {line}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {!selectedChannel && openMenu === 'none' && (
+            <div className="livetv-overlay-msg">
+              <p className="muted-text">{t('m3u.selectChannelPrompt')}</p>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => setOpenMenu('channels')}
+              >
+                {t('m3u.toggleSidebar')}
+              </button>
+            </div>
+          )}
+
+          {selectedChannel && buffering && !streamError && (
+            <div className="livetv-status">{t('m3u.buffering')}</div>
+          )}
+
+          {selectedChannel && streamError && (
+            <div className="livetv-overlay-msg">
+              <p className="field-error">{streamError}</p>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => setReloadNonce((n) => n + 1)}
+              >
+                {t('m3u.retry')}
+              </button>
+            </div>
+          )}
+
+          {selectedChannel && !isPip && (
+            <div
+              className={`livetv-ytbar ${showOsd ? '' : 'hidden'}`}
+              onMouseEnter={() => {
+                osdHoveredRef.current = true;
+                bumpControlsVisibility();
+              }}
+              onMouseLeave={() => {
+                osdHoveredRef.current = false;
+                bumpControlsVisibility();
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {!isLiveStream && duration > 0 && (
+                <div
+                  className="livetv-yt-seek"
+                  role="slider"
+                  aria-label="Seek"
+                  aria-valuemin={0}
+                  aria-valuemax={Math.floor(duration)}
+                  aria-valuenow={Math.floor(currentTime)}
+                  tabIndex={0}
+                  onClick={(e) => {
+                    const video = videoRef.current;
+                    if (!video || !duration) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                    video.currentTime = pct * duration;
+                  }}
+                  onKeyDown={(e) => {
+                    const video = videoRef.current;
+                    if (!video || !duration) return;
+                    if (e.key === 'ArrowLeft') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      video.currentTime = Math.max(0, video.currentTime - 10);
+                    } else if (e.key === 'ArrowRight') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      video.currentTime = Math.min(duration, video.currentTime + 10);
+                    }
+                  }}
+                >
+                  <div
+                    className="livetv-yt-seek-fill"
+                    style={{ width: `${progressPct.toFixed(2)}%` }}
+                  />
+                </div>
+              )}
+              <div className="livetv-yt-row">
+                <div className="livetv-yt-group">
+                  <button
+                    type="button"
+                    className="livetv-yt-btn"
+                    title={t('m3u.prevChannel')}
+                    aria-label={t('m3u.prevChannel')}
+                    onClick={() => stepChannel(-1)}
+                  >
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                      <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className="livetv-yt-btn"
+                    title={paused ? t('media.play') : t('media.pause')}
+                    aria-label={paused ? t('media.play') : t('media.pause')}
+                    onClick={togglePlay}
+                  >
+                    {paused ? (
+                      <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+                        <path d="M8 5v14l11-7z" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+                        <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                      </svg>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="livetv-yt-btn"
+                    title={t('m3u.nextChannel')}
+                    aria-label={t('m3u.nextChannel')}
+                    onClick={() => stepChannel(1)}
+                  >
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                      <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className="livetv-yt-btn"
+                    title={muted ? t('audio.unmute') : t('audio.mute')}
+                    aria-label={muted ? t('audio.unmute') : t('audio.mute')}
+                    onClick={toggleMute}
+                  >
+                    {muted || volume === 0 ? (
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                        <line x1="23" y1="9" x2="17" y2="15" />
+                        <line x1="17" y1="9" x2="23" y2="15" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                      </svg>
+                    )}
+                  </button>
+                  <input
+                    type="range"
+                    className="livetv-yt-vol"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    aria-label={t('media.volume')}
+                    value={muted ? 0 : volume}
+                    onChange={(e) => handleVolumeChange(Number(e.target.value))}
+                  />
+                  <span className="livetv-yt-time">
+                    {isLiveStream
+                      ? `● ${t('m3u.liveBadge')}`
+                      : `${formatTime(currentTime)} / ${formatTime(duration)}`}
+                  </span>
+                </div>
+
+                <div className="livetv-yt-group">
+                  <button
+                    type="button"
+                    className={`livetv-yt-btn ${openMenu === 'channels' ? 'active' : ''}`}
+                    title={t('m3u.toggleSidebar')}
+                    aria-label={t('m3u.toggleSidebar')}
+                    onClick={() =>
+                      setOpenMenu((prev) => (prev === 'channels' ? 'none' : 'channels'))
+                    }
+                  >
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <line x1="8" y1="6" x2="21" y2="6" />
+                      <line x1="8" y1="12" x2="21" y2="12" />
+                      <line x1="8" y1="18" x2="21" y2="18" />
+                      <line x1="3" y1="6" x2="3.01" y2="6" />
+                      <line x1="3" y1="12" x2="3.01" y2="12" />
+                      <line x1="3" y1="18" x2="3.01" y2="18" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className={`livetv-yt-btn ${openMenu === 'panel' ? 'active' : ''}`}
+                    title={t('media.panelTitle')}
+                    aria-label={t('media.panelTitle')}
+                    onClick={() =>
+                      setOpenMenu((prev) => (prev === 'panel' ? 'none' : 'panel'))
+                    }
+                  >
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <line x1="4" y1="21" x2="4" y2="14" />
+                      <line x1="4" y1="10" x2="4" y2="3" />
+                      <line x1="12" y1="21" x2="12" y2="12" />
+                      <line x1="12" y1="8" x2="12" y2="3" />
+                      <line x1="20" y1="21" x2="20" y2="16" />
+                      <line x1="20" y1="12" x2="20" y2="3" />
+                      <line x1="1" y1="14" x2="7" y2="14" />
+                      <line x1="9" y1="8" x2="15" y2="8" />
+                      <line x1="17" y1="16" x2="23" y2="16" />
+                    </svg>
+                  </button>
+                  {!isGamingMode && (
+                    <button
+                      type="button"
+                      className="livetv-yt-btn"
+                      title={t('web.pip')}
+                      aria-label={t('web.pip')}
+                      onClick={() => onSetPip(true)}
+                    >
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="2" y="4" width="20" height="16" rx="2" />
+                        <rect x="11" y="11" width="9" height="6" rx="1" fill="currentColor" stroke="none" />
+                      </svg>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="livetv-yt-btn"
+                    title={isFullscreen ? t('web.exitFullscreen') : t('web.fullscreen')}
+                    aria-label={isFullscreen ? t('web.exitFullscreen') : t('web.fullscreen')}
+                    onClick={onToggleFullscreen}
+                  >
+                    {isFullscreen ? (
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="4 14 10 14 10 20" />
+                        <polyline points="20 10 14 10 14 4" />
+                        <line x1="14" y1="10" x2="21" y2="3" />
+                        <line x1="3" y1="21" x2="10" y2="14" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="15 3 21 3 21 9" />
+                        <polyline points="9 21 3 21 3 15" />
+                        <line x1="21" y1="3" x2="14" y2="10" />
+                        <line x1="3" y1="21" x2="10" y2="14" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+
+        {openMenu === 'panel' && !isPip && (
             <aside className="livetv-panel" aria-label={t('media.panelTitle')}>
               <div className="media-panel-header">
                 <strong>{t('media.panelTitle')}</strong>
@@ -1626,6 +1870,30 @@ export function LiveTvView({
                     onChange={(e) => handleVolumeChange(Number(e.target.value))}
                   />
                 </div>
+
+                <div className="slider-field">
+                  <div className="slider-label">
+                    <span>{t('media.audioBoost')}</span>
+                    <span className="field-hint">{Math.round(audioBoost * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={2}
+                    step={0.1}
+                    value={audioBoost}
+                    onChange={(e) => setAudioBoost(Number(e.target.value))}
+                  />
+                </div>
+
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={audioNightMode}
+                    onChange={(e) => setAudioNightMode(e.target.checked)}
+                  />
+                  <span>{t('media.audioNightMode')}</span>
+                </label>
               </section>
 
               <section className="media-section">
@@ -1725,6 +1993,48 @@ export function LiveTvView({
                   </button>
                 </div>
 
+                <div className="filter-preset-row">
+                  {IMAGE_FILTER_PRESETS.map((preset) => {
+                    const p = preset.filter;
+                    const active =
+                      Math.abs(imageFilter.brightness - p.brightness) < 0.01 &&
+                      Math.abs(imageFilter.contrast - p.contrast) < 0.01 &&
+                      Math.abs(imageFilter.saturate - p.saturate) < 0.01 &&
+                      Math.abs(imageFilter.sharpness - p.sharpness) < 0.01 &&
+                      Math.abs(imageFilter.gamma - p.gamma) < 0.01 &&
+                      Math.abs(imageFilter.warmth - p.warmth) < 0.01;
+                    const labelKey =
+                      preset.id === 'standard'
+                        ? 'media.presetStandard'
+                        : preset.id === 'cinema'
+                          ? 'media.presetCinema'
+                          : preset.id === 'sports'
+                            ? 'media.presetSports'
+                            : preset.id === 'anime'
+                              ? 'media.presetAnime'
+                              : preset.id === 'night'
+                                ? 'media.presetNight'
+                                : 'media.presetDarkLift';
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className={active ? 'option-active' : ''}
+                        onClick={() => {
+                          const next: ImageFilterProfile = {
+                            ...p,
+                            fitMode: imageFilter.fitMode,
+                          };
+                          setImageFilter(next);
+                          void window.genetta.setM3uFilter(next);
+                        }}
+                      >
+                        {t(labelKey)}
+                      </button>
+                    );
+                  })}
+                </div>
+
                 <div className="slider-field">
                   <div className="slider-label">
                     <span>{t('media.brightness')}</span>
@@ -1800,6 +2110,74 @@ export function LiveTvView({
                     }
                   />
                 </div>
+
+                <div className="slider-field">
+                  <div className="slider-label">
+                    <span>{t('media.gamma')}</span>
+                    <span className="field-hint">{imageFilter.gamma.toFixed(2)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.6}
+                    max={1.4}
+                    step={0.02}
+                    value={imageFilter.gamma}
+                    onChange={(e) =>
+                      updateImageFilter('gamma', Number(e.target.value))
+                    }
+                  />
+                </div>
+
+                <div className="slider-field">
+                  <div className="slider-label">
+                    <span>{t('media.warmth')}</span>
+                    <span className="field-hint">
+                      {imageFilter.warmth > 0 ? '+' : ''}
+                      {Math.round(imageFilter.warmth * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-1}
+                    max={1}
+                    step={0.05}
+                    value={imageFilter.warmth}
+                    onChange={(e) =>
+                      updateImageFilter('warmth', Number(e.target.value))
+                    }
+                  />
+                </div>
+
+                <div className="slider-field">
+                  <span className="field-hint">{t('media.fitMode')}</span>
+                  <div className="fit-mode-row">
+                    {(['contain', 'cover', 'zoom219', 'fill'] as VideoFitMode[]).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        className={imageFilter.fitMode === mode ? 'option-active' : ''}
+                        onClick={() => {
+                          const next: ImageFilterProfile = {
+                            ...imageFilter,
+                            fitMode: mode,
+                          };
+                          setImageFilter(next);
+                          void window.genetta.setM3uFilter(next);
+                        }}
+                      >
+                        {t(
+                          mode === 'contain'
+                            ? 'media.fitContain'
+                            : mode === 'cover'
+                              ? 'media.fitCover'
+                              : mode === 'zoom219'
+                                ? 'media.fitZoom219'
+                                : 'media.fitFill',
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </section>
 
               <section className="media-section">
@@ -1833,9 +2211,8 @@ export function LiveTvView({
                 </div>
               </section>
             </aside>
-          </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }

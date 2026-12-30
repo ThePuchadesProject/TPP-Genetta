@@ -10,6 +10,8 @@ function getScope(): ParentNode {
   }
   const tourCard = document.querySelector('.tour-card');
   if (tourCard) return tourCard;
+  const profileMenu = document.querySelector('.home-profile-menu');
+  if (profileMenu) return profileMenu;
   const liveTvMenu = document.querySelector('.livetv-drawer, .livetv-panel');
   if (liveTvMenu) return liveTvMenu;
   const sidePanel = document.querySelector('.media-panel');
@@ -87,7 +89,7 @@ export function focusWebBarInitial(dir: 'prev' | 'next'): boolean {
 export function getFocusableElements(): HTMLElement[] {
   const scope = getScope();
   const candidates = scope.querySelectorAll<HTMLElement>(
-    'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]',
+    'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [role="slider"], a[href]',
   );
   return Array.from(candidates).filter((el) => {
     if (el.tabIndex < 0) return false;
@@ -132,6 +134,20 @@ export function moveSpatialFocus(direction: NavDirection): boolean {
     }
     active.dispatchEvent(new Event('input', { bubbles: true }));
     active.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+
+  if (
+    active.getAttribute('role') === 'slider' &&
+    (direction === 'left' || direction === 'right')
+  ) {
+    active.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: direction === 'right' ? 'ArrowRight' : 'ArrowLeft',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
     return true;
   }
 

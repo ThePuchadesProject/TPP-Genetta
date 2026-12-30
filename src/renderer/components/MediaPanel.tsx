@@ -4,6 +4,7 @@ import {
   IMAGE_FILTER_PRESETS,
   type ImageFilterProfile,
   type MediaControlAction,
+  type VideoFitMode,
   type VideoStatsPayload,
   type WebStatePayload,
 } from '../../shared/types.js';
@@ -22,6 +23,8 @@ interface MediaPanelProps {
   onUnmuteAll: () => void;
   onSetSleepTimer: (minutes: number | null) => void;
   onClose: () => void;
+  previewStats?: VideoStatsPayload;
+  highlighted?: boolean;
 }
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
@@ -48,8 +51,10 @@ export function MediaPanel({
   onUnmuteAll,
   onSetSleepTimer,
   onClose,
+  previewStats,
+  highlighted = false,
 }: MediaPanelProps) {
-  const [stats, setStats] = useState<VideoStatsPayload | null>(null);
+  const [stats, setStats] = useState<VideoStatsPayload | null>(previewStats ?? null);
   const [filter, setFilter] = useState<ImageFilterProfile>(webState.activeFilter);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -58,6 +63,10 @@ export function MediaPanel({
   }, [webState.activeDomain, webState.activeFilter]);
 
   useEffect(() => {
+    if (previewStats) {
+      setStats(previewStats);
+      return;
+    }
     let active = true;
     const poll = async () => {
       try {
@@ -76,7 +85,7 @@ export function MediaPanel({
       active = false;
       window.clearInterval(timer);
     };
-  }, [webState.activeTabId]);
+  }, [webState.activeTabId, previewStats]);
 
   const updateFilter = (key: keyof ImageFilterProfile, value: number) => {
     const next: ImageFilterProfile = { ...filter, [key]: value };
@@ -97,7 +106,7 @@ export function MediaPanel({
 
   return (
     <aside
-      className={`media-panel ${webState.isFullscreen || !webState.barVisible ? 'fullscreen' : ''}`}
+      className={`media-panel ${webState.isFullscreen || !webState.barVisible ? 'fullscreen' : ''} ${highlighted ? 'tour-highlight' : ''}`}
       aria-label={t('media.panelTitle')}
     >
       <div className="media-panel-header">
@@ -295,7 +304,9 @@ export function MediaPanel({
               Math.abs(filter.brightness - p.brightness) < 0.01 &&
               Math.abs(filter.contrast - p.contrast) < 0.01 &&
               Math.abs(filter.saturate - p.saturate) < 0.01 &&
-              Math.abs(filter.sharpness - p.sharpness) < 0.01;
+              Math.abs(filter.sharpness - p.sharpness) < 0.01 &&
+              Math.abs(filter.gamma - p.gamma) < 0.01 &&
+              Math.abs(filter.warmth - p.warmth) < 0.01;
             const labelKey =
               preset.id === 'standard'
                 ? 'media.presetStandard'
@@ -303,14 +314,18 @@ export function MediaPanel({
                   ? 'media.presetCinema'
                   : preset.id === 'sports'
                     ? 'media.presetSports'
-                    : 'media.presetNight';
+                    : preset.id === 'anime'
+                      ? 'media.presetAnime'
+                      : preset.id === 'night'
+                        ? 'media.presetNight'
+                        : 'media.presetDarkLift';
             return (
               <button
                 key={preset.id}
                 type="button"
                 className={active ? 'option-active' : ''}
                 onClick={() => {
-                  const next = { ...p };
+                  const next: ImageFilterProfile = { ...p, fitMode: filter.fitMode };
                   setFilter(next);
                   onFilterChange(next);
                 }}
@@ -379,6 +394,67 @@ export function MediaPanel({
             value={filter.sharpness}
             onChange={(e) => updateFilter('sharpness', Number(e.target.value))}
           />
+        </div>
+
+        <div className="slider-field">
+          <div className="slider-label">
+            <span>{t('media.gamma')}</span>
+            <span className="field-hint">{filter.gamma.toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min={0.6}
+            max={1.4}
+            step={0.02}
+            value={filter.gamma}
+            onChange={(e) => updateFilter('gamma', Number(e.target.value))}
+          />
+        </div>
+
+        <div className="slider-field">
+          <div className="slider-label">
+            <span>{t('media.warmth')}</span>
+            <span className="field-hint">
+              {filter.warmth > 0 ? '+' : ''}
+              {Math.round(filter.warmth * 100)}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={-1}
+            max={1}
+            step={0.05}
+            value={filter.warmth}
+            onChange={(e) => updateFilter('warmth', Number(e.target.value))}
+          />
+        </div>
+
+        <div className="slider-field">
+          <span className="field-hint">{t('media.fitMode')}</span>
+          <div className="fit-mode-row">
+            {(['contain', 'cover', 'zoom219', 'fill'] as VideoFitMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={filter.fitMode === mode ? 'option-active' : ''}
+                onClick={() => {
+                  const next: ImageFilterProfile = { ...filter, fitMode: mode };
+                  setFilter(next);
+                  onFilterChange(next);
+                }}
+              >
+                {t(
+                  mode === 'contain'
+                    ? 'media.fitContain'
+                    : mode === 'cover'
+                      ? 'media.fitCover'
+                      : mode === 'zoom219'
+                        ? 'media.fitZoom219'
+                        : 'media.fitFill',
+                )}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 

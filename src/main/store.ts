@@ -6,6 +6,7 @@ import {
   DEFAULT_GAMEPAD_BINDINGS,
   DEFAULT_IMAGE_FILTER,
   DEFAULT_KEYBOARD_SHORTCUTS,
+  MAX_TABS_OPTIONS,
   PROFILE_AVATAR_COLORS,
   PROFILE_AVATAR_ICONS,
   type AccentPreset,
@@ -19,6 +20,7 @@ import {
   type KeyboardShortcuts,
   type LocaleCode,
   type LogicalButton,
+  type MaxTabsOption,
   type MultiViewLayout,
   type MultiViewOverlayCorner,
   type MultiViewOverlaySize,
@@ -79,11 +81,18 @@ function clamp(val: number, min: number, max: number, fallback: number): number 
 }
 
 export function clampImageFilter(raw: Partial<ImageFilterProfile>): ImageFilterProfile {
+  const fit =
+    raw.fitMode === 'cover' || raw.fitMode === 'zoom219' || raw.fitMode === 'fill'
+      ? raw.fitMode
+      : 'contain';
   return {
     brightness: Number(clamp(raw.brightness ?? 1, 0.5, 1.5, 1).toFixed(2)),
     contrast: Number(clamp(raw.contrast ?? 1, 0.5, 1.5, 1).toFixed(2)),
     saturate: Number(clamp(raw.saturate ?? 1, 0, 2, 1).toFixed(2)),
     sharpness: Number(clamp(raw.sharpness ?? 0, 0, 1, 0).toFixed(2)),
+    gamma: Number(clamp(raw.gamma ?? 1, 0.6, 1.4, 1).toFixed(2)),
+    warmth: Number(clamp(raw.warmth ?? 0, -1, 1, 0).toFixed(2)),
+    fitMode: fit,
   };
 }
 
@@ -92,7 +101,10 @@ function isDefaultFilter(f: ImageFilterProfile): boolean {
     Math.abs(f.brightness - 1) < 0.005 &&
     Math.abs(f.contrast - 1) < 0.005 &&
     Math.abs(f.saturate - 1) < 0.005 &&
-    f.sharpness < 0.005
+    f.sharpness < 0.005 &&
+    Math.abs(f.gamma - 1) < 0.005 &&
+    Math.abs(f.warmth) < 0.005 &&
+    f.fitMode === 'contain'
   );
 }
 
@@ -208,6 +220,17 @@ function sanitizeKeyboardShortcuts(raw: unknown): KeyboardShortcuts {
   };
 }
 
+function sanitizeApiKey(raw: unknown): string {
+  return typeof raw === 'string' ? raw.trim().slice(0, 128) : '';
+}
+
+const VALID_MAX_TABS = new Set<number>(MAX_TABS_OPTIONS);
+
+function sanitizeMaxTabs(raw: unknown): MaxTabsOption {
+  const n = Number(raw);
+  return VALID_MAX_TABS.has(n) ? (n as MaxTabsOption) : 8;
+}
+
 const DEFAULT_SETTINGS: AppSettings = {
   locale: 'en-GB',
   onboardingCompleted: false,
@@ -217,14 +240,16 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
   accentPreset: 'raspberry',
   homeLayout: 'list',
-  showClock: false,
+  showClock: true,
   autoLoginProfileId: null,
   animationsEnabled: true,
   preventSleepDuringPlayback: false,
   blockTrackers: false,
   restoreTabsOnStartup: false,
+  maxTabs: 8,
   videoDecodeMode: 'hardware',
   autoCheckUpdates: true,
+  openSubtitlesApiKey: '',
   multiViewBgColor: '#000000',
   multiViewGap: 6,
   multiViewOverlayCorner: 'bottom-right',
@@ -370,6 +395,64 @@ function normalizeLocale(raw: unknown, fallback: LocaleCode): LocaleCode {
   return fallback;
 }
 
+export function detectSystemLocale(candidates: readonly string[]): LocaleCode {
+  for (const raw of candidates) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const lower = trimmed.toLowerCase();
+    if (lower === 'c' || lower === 'posix' || lower.startsWith('c.') || lower.startsWith('posix.')) {
+      continue;
+    }
+    const isValencia = lower.includes('@valencia') || lower.includes('-valencia');
+    const withoutModifier = lower.split('@')[0];
+    const withoutEncoding = withoutModifier.split('.')[0];
+    const parts = withoutEncoding.split(/[-_]/).filter(Boolean);
+    const lang = parts[0] ?? '';
+    const region = parts[1] ?? '';
+
+    switch (lang) {
+      case 'ca':
+        return isValencia ? 'ca-valencia' : 'ca';
+      case 'es':
+        return 'es';
+      case 'eu':
+        return 'eu';
+      case 'gl':
+        return 'gl';
+      case 'en':
+        return region === 'us' ? 'en-US' : 'en-GB';
+      case 'pt':
+        return region === 'br' ? 'pt-BR' : 'pt';
+      case 'fr':
+        return 'fr';
+      case 'de':
+        return 'de';
+      case 'it':
+        return 'it';
+      case 'nl':
+        return 'nl';
+      case 'ja':
+        return 'ja';
+      case 'ko':
+        return 'ko';
+      case 'zh':
+        return 'zh-CN';
+      case 'pl':
+        return 'pl';
+      case 'ar':
+        return 'ar';
+      case 'ru':
+        return 'ru';
+      case 'tr':
+        return 'tr';
+      default:
+        continue;
+    }
+  }
+  return 'en-GB';
+}
+
 const VALID_TEXT_SIZES = new Set<TextSize>(['small', 'normal', 'large', 'xlarge']);
 const VALID_THEMES = new Set<ThemeMode>(['dark', 'oled', 'light']);
 const VALID_ACCENTS = new Set<AccentPreset>(ACCENT_PRESETS.map((a) => a.id));
@@ -485,10 +568,15 @@ export function toProfileSummary(profile: StoredProfile): ProfileSummary {
 
 export class GenettaStore {
   private readonly filePath: string;
+  private readonly defaultLocale: LocaleCode;
   private data: StoreFile;
 
-  constructor(userDataDir: string) {
+  constructor(
+    userDataDir: string,
+    defaultLocale: LocaleCode = DEFAULT_SETTINGS.locale,
+  ) {
     this.filePath = getStorePath(userDataDir);
+    this.defaultLocale = normalizeLocale(defaultLocale, DEFAULT_SETTINGS.locale);
     this.data = this.load();
   }
 
@@ -576,6 +664,7 @@ export class GenettaStore {
           typeof parsed.settings?.restoreTabsOnStartup === 'boolean'
             ? parsed.settings.restoreTabsOnStartup
             : DEFAULT_SETTINGS.restoreTabsOnStartup,
+        maxTabs: sanitizeMaxTabs(parsed.settings?.maxTabs),
         videoDecodeMode:
           parsed.settings && VALID_DECODE.has(parsed.settings.videoDecodeMode)
             ? parsed.settings.videoDecodeMode
@@ -584,6 +673,7 @@ export class GenettaStore {
           typeof parsed.settings?.autoCheckUpdates === 'boolean'
             ? parsed.settings.autoCheckUpdates
             : DEFAULT_SETTINGS.autoCheckUpdates,
+        openSubtitlesApiKey: sanitizeApiKey(parsed.settings?.openSubtitlesApiKey),
         multiViewBgColor: sanitizeHexColor(
           parsed.settings?.multiViewBgColor,
           DEFAULT_SETTINGS.multiViewBgColor,
@@ -614,7 +704,11 @@ export class GenettaStore {
           : {}),
       };
     } catch {
-      return { version: 1, settings: { ...DEFAULT_SETTINGS }, profiles: [] };
+      return {
+        version: 1,
+        settings: { ...DEFAULT_SETTINGS, locale: this.defaultLocale },
+        profiles: [],
+      };
     }
   }
 
@@ -703,11 +797,17 @@ export class GenettaStore {
     if (typeof patch.restoreTabsOnStartup === 'boolean') {
       this.data.settings.restoreTabsOnStartup = patch.restoreTabsOnStartup;
     }
+    if (patch.maxTabs !== undefined) {
+      this.data.settings.maxTabs = sanitizeMaxTabs(patch.maxTabs);
+    }
     if (patch.videoDecodeMode && VALID_DECODE.has(patch.videoDecodeMode)) {
       this.data.settings.videoDecodeMode = patch.videoDecodeMode;
     }
     if (typeof patch.autoCheckUpdates === 'boolean') {
       this.data.settings.autoCheckUpdates = patch.autoCheckUpdates;
+    }
+    if (patch.openSubtitlesApiKey !== undefined) {
+      this.data.settings.openSubtitlesApiKey = sanitizeApiKey(patch.openSubtitlesApiKey);
     }
     if (patch.multiViewBgColor !== undefined) {
       this.data.settings.multiViewBgColor = sanitizeHexColor(
@@ -988,7 +1088,7 @@ export class GenettaStore {
       const checked = validateServiceUrl(raw);
       if (!checked.ok || !checked.url) continue;
       clean.push(checked.url);
-      if (clean.length >= 4) break;
+      if (clean.length >= 12) break;
     }
     return clean;
   }
@@ -1002,7 +1102,7 @@ export class GenettaStore {
       const checked = validateServiceUrl(raw);
       if (!checked.ok || !checked.url) continue;
       clean.push(checked.url);
-      if (clean.length >= 4) break;
+      if (clean.length >= 12) break;
     }
     const prev = Array.isArray(profile.lastSessionUrls) ? profile.lastSessionUrls : [];
     if (
@@ -1237,7 +1337,10 @@ export class GenettaStore {
       format: 'tpp-genetta-backup',
       version: 1,
       exportedAt: new Date().toISOString(),
-      settings: this.getSettings(),
+      settings: {
+        ...this.getSettings(),
+        openSubtitlesApiKey: '',
+      },
       profiles: this.data.profiles.map((p) => ({
         name: p.name,
         isKids: p.isKids,
@@ -1274,7 +1377,12 @@ export class GenettaStore {
       throw new Error('invalid-backup');
     }
     if (obj.settings && typeof obj.settings === 'object') {
-      this.updateSettings(obj.settings);
+      const incoming = { ...obj.settings };
+      const incomingKey = sanitizeApiKey(incoming.openSubtitlesApiKey);
+      if (!incomingKey) {
+        delete incoming.openSubtitlesApiKey;
+      }
+      this.updateSettings(incoming);
     }
 
     let importedProfiles = 0;

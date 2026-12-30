@@ -3,14 +3,18 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APPDIR="$ROOT/out/AppDir"
+DEB_DIR="$ROOT/out/deb"
 TOOLS_DIR="$ROOT/out/tools"
 RELEASE_DIR="$ROOT/release"
 APPIMAGETOOL="$TOOLS_DIR/appimagetool-x86_64.AppImage"
 OUT_APPIMAGE="$RELEASE_DIR/TPP-Genetta-x86_64.AppImage"
 OUT_TARBALL="$RELEASE_DIR/TPP-Genetta-x86_64.tar.gz"
+OUT_DEB="$RELEASE_DIR/TPP-Genetta-amd64.deb"
 PORTABLE_DIR="$ROOT/out/portable/tpp-genetta"
 
 cd "$ROOT"
+
+VERSION="$(node -p "require('./package.json').version")"
 
 WIREPROXY_VERSION="v1.1.3"
 WIREPROXY_URL="https://github.com/windtf/wireproxy/releases/download/${WIREPROXY_VERSION}/wireproxy_linux_amd64.tar.gz"
@@ -18,10 +22,10 @@ WIREPROXY_SHA256="e88c1d090740373fc606c1bafd81d9a5eadc642cce5667616e20e9d7a444f5
 WIREPROXY_TARBALL="$TOOLS_DIR/wireproxy-${WIREPROXY_VERSION}-linux-amd64.tar.gz"
 WIREPROXY_BIN="$TOOLS_DIR/wireproxy"
 
-echo "[1/7] Building TypeScript and renderer..."
+echo "[1/8] Building TypeScript and renderer (v${VERSION})..."
 pnpm run build
 
-echo "[2/7] Checking bundled wireproxy ${WIREPROXY_VERSION}..."
+echo "[2/8] Checking bundled wireproxy ${WIREPROXY_VERSION}..."
 mkdir -p "$TOOLS_DIR"
 if [ ! -f "$WIREPROXY_TARBALL" ]; then
   echo "Downloading wireproxy from $WIREPROXY_URL..."
@@ -37,7 +41,7 @@ if [ ! -x "$WIREPROXY_BIN" ] || [ "$WIREPROXY_TARBALL" -nt "$WIREPROXY_BIN" ]; t
   chmod 755 "$WIREPROXY_BIN"
 fi
 
-echo "[3/7] Preparing AppDir..."
+echo "[3/8] Preparing AppDir..."
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/lib/tpp-genetta/resources/app"
 mkdir -p "$APPDIR/usr/share/applications"
@@ -117,7 +121,7 @@ exec "$HERE/usr/lib/tpp-genetta/tpp-genetta" "$@"
 EOF
 chmod 755 "$APPDIR/AppRun"
 
-echo "[4/7] Checking appimagetool..."
+echo "[4/8] Checking appimagetool..."
 if [ ! -x "$APPIMAGETOOL" ]; then
   URL="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
   echo "Downloading appimagetool from $URL..."
@@ -129,12 +133,12 @@ if [ ! -x "$APPIMAGETOOL" ]; then
   chmod 755 "$APPIMAGETOOL"
 fi
 
-echo "[5/7] Building AppImage..."
+echo "[5/8] Building AppImage..."
 rm -f "$OUT_APPIMAGE"
 ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run "$APPDIR" "$OUT_APPIMAGE"
 chmod 755 "$OUT_APPIMAGE"
 
-echo "[6/7] Building portable tar.gz..."
+echo "[6/8] Building portable tar.gz..."
 rm -rf "$PORTABLE_DIR" "$OUT_TARBALL"
 mkdir -p "$PORTABLE_DIR"
 cp -a "$APPDIR/usr/lib/tpp-genetta/." "$PORTABLE_DIR/"
@@ -152,8 +156,98 @@ EOF
 chmod 755 "$PORTABLE_DIR/tpp-genetta.sh"
 tar -C "$ROOT/out/portable" -czf "$OUT_TARBALL" tpp-genetta
 
-echo "[7/7] Writing SHA256SUMS.txt..."
-(cd "$RELEASE_DIR" && sha256sum "$(basename "$OUT_APPIMAGE")" "$(basename "$OUT_TARBALL")" > SHA256SUMS.txt)
+echo "[7/8] Building Debian/Ubuntu .deb package..."
+rm -rf "$DEB_DIR" "$OUT_DEB"
+mkdir -p "$DEB_DIR/data/usr/lib/tpp-genetta" \
+         "$DEB_DIR/data/usr/bin" \
+         "$DEB_DIR/data/usr/share/applications" \
+         "$DEB_DIR/data/usr/share/icons" \
+         "$DEB_DIR/control"
 
-ls -lh "$OUT_APPIMAGE" "$OUT_TARBALL" "$RELEASE_DIR/SHA256SUMS.txt"
+cp -a "$APPDIR/usr/lib/tpp-genetta/." "$DEB_DIR/data/usr/lib/tpp-genetta/"
+cp -a "$APPDIR/usr/share/icons/hicolor" "$DEB_DIR/data/usr/share/icons/hicolor"
+
+cat > "$DEB_DIR/data/usr/bin/tpp-genetta" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+case "${GTK_IM_MODULE:-}" in
+  [Ss]team)
+    export GTK_IM_MODULE=simple
+    ;;
+esac
+exec /usr/lib/tpp-genetta/tpp-genetta "$@"
+EOF
+chmod 755 "$DEB_DIR/data/usr/bin/tpp-genetta"
+
+cat > "$DEB_DIR/data/usr/share/applications/tpp-genetta.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=TPP Genetta
+Comment=Open-source TV-style web media hub for Steam Deck and Linux
+Exec=/usr/bin/tpp-genetta
+Icon=tpp-genetta
+Terminal=false
+Categories=AudioVideo;Video;Player;
+StartupWMClass=tpp-genetta
+EOF
+
+INSTALLED_SIZE="$(du -sk "$DEB_DIR/data" | awk '{print $1}')"
+cat > "$DEB_DIR/control/control" <<EOF
+Package: tpp-genetta
+Version: ${VERSION}
+Section: video
+Priority: optional
+Architecture: amd64
+Installed-Size: ${INSTALLED_SIZE}
+Maintainer: José Luis Puchades Nova <https://github.com/ThePuchadesProject>
+Homepage: https://github.com/ThePuchadesProject/TPP-Genetta
+Depends: libgtk-3-0 | libgtk-3-0t64, libnss3, libasound2 | libasound2t64, libgbm1, libxss1, libxtst6, libdrm2, libatk-bridge2.0-0 | libatk-bridge2.0-0t64, libcups2 | libcups2t64, libatspi2.0-0 | libatspi2.0-0t64
+Recommends: ffmpeg
+Description: Open-source TV-style web media hub for Steam Deck and Linux
+ Brings streaming platforms, Live TV (M3U/HLS), Multi-View (2-4 live screens),
+ GPU image filters, and a local multi-track media player together in one
+ controller-first window with Widevine DRM support and zero telemetry.
+EOF
+
+cat > "$DEB_DIR/control/postinst" <<'EOF'
+#!/usr/bin/env bash
+set -e
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database -q /usr/share/applications || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+fi
+exit 0
+EOF
+chmod 755 "$DEB_DIR/control/postinst"
+
+cat > "$DEB_DIR/control/postrm" <<'EOF'
+#!/usr/bin/env bash
+set -e
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database -q /usr/share/applications || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+fi
+exit 0
+EOF
+chmod 755 "$DEB_DIR/control/postrm"
+
+printf '2.0\n' > "$DEB_DIR/debian-binary"
+tar --format=gnu --owner=0 --group=0 -C "$DEB_DIR/control" -czf "$DEB_DIR/control.tar.gz" .
+tar --format=gnu --owner=0 --group=0 -C "$DEB_DIR/data" -czf "$DEB_DIR/data.tar.gz" .
+ar rcs "$OUT_DEB" "$DEB_DIR/debian-binary" "$DEB_DIR/control.tar.gz" "$DEB_DIR/data.tar.gz"
+
+echo "[8/8] Writing SHA256SUMS.txt..."
+(cd "$RELEASE_DIR" && sha256sum \
+  "$(basename "$OUT_APPIMAGE")" \
+  "$(basename "$OUT_TARBALL")" \
+  "$(basename "$OUT_DEB")" > SHA256SUMS.txt)
+
+echo "Cleaning temporary staging directories..."
+rm -rf "$APPDIR" "$ROOT/out/portable" "$DEB_DIR"
+
+ls -lh "$OUT_APPIMAGE" "$OUT_TARBALL" "$OUT_DEB" "$RELEASE_DIR/SHA256SUMS.txt"
 cat "$RELEASE_DIR/SHA256SUMS.txt"

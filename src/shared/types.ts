@@ -120,11 +120,20 @@ export type ProfileStartupAction =
 
 export type VideoDecodeMode = 'hardware' | 'software';
 
+export type MaxTabsOption = 4 | 6 | 8 | 12;
+
+export const MAX_TABS_OPTIONS: readonly MaxTabsOption[] = [4, 6, 8, 12];
+
+export type VideoFitMode = 'contain' | 'cover' | 'zoom219' | 'fill';
+
 export interface ImageFilterProfile {
   brightness: number;
   contrast: number;
   saturate: number;
   sharpness: number;
+  gamma: number;
+  warmth: number;
+  fitMode: VideoFitMode;
 }
 
 export const DEFAULT_IMAGE_FILTER: ImageFilterProfile = {
@@ -132,16 +141,39 @@ export const DEFAULT_IMAGE_FILTER: ImageFilterProfile = {
   contrast: 1,
   saturate: 1,
   sharpness: 0,
+  gamma: 1,
+  warmth: 0,
+  fitMode: 'contain',
 };
 
 export const IMAGE_FILTER_PRESETS: ReadonlyArray<{
-  id: 'standard' | 'cinema' | 'sports' | 'night';
+  id: 'standard' | 'cinema' | 'sports' | 'anime' | 'night' | 'darkLift';
   filter: ImageFilterProfile;
 }> = [
-  { id: 'standard', filter: { brightness: 1, contrast: 1, saturate: 1, sharpness: 0 } },
-  { id: 'cinema', filter: { brightness: 0.96, contrast: 1.12, saturate: 1.06, sharpness: 0.15 } },
-  { id: 'sports', filter: { brightness: 1.04, contrast: 1.08, saturate: 1.22, sharpness: 0.35 } },
-  { id: 'night', filter: { brightness: 0.84, contrast: 0.96, saturate: 0.9, sharpness: 0 } },
+  {
+    id: 'standard',
+    filter: { brightness: 1, contrast: 1, saturate: 1, sharpness: 0, gamma: 1, warmth: 0, fitMode: 'contain' },
+  },
+  {
+    id: 'cinema',
+    filter: { brightness: 0.98, contrast: 1.1, saturate: 1.05, sharpness: 0.15, gamma: 1.04, warmth: 0.12, fitMode: 'contain' },
+  },
+  {
+    id: 'sports',
+    filter: { brightness: 1.04, contrast: 1.08, saturate: 1.22, sharpness: 0.35, gamma: 1, warmth: 0, fitMode: 'contain' },
+  },
+  {
+    id: 'anime',
+    filter: { brightness: 1.02, contrast: 1.12, saturate: 1.28, sharpness: 0.25, gamma: 1, warmth: 0, fitMode: 'contain' },
+  },
+  {
+    id: 'night',
+    filter: { brightness: 0.88, contrast: 0.96, saturate: 0.92, sharpness: 0, gamma: 1.05, warmth: 0.45, fitMode: 'contain' },
+  },
+  {
+    id: 'darkLift',
+    filter: { brightness: 1.02, contrast: 1.04, saturate: 1, sharpness: 0.1, gamma: 1.25, warmth: 0, fitMode: 'contain' },
+  },
 ];
 
 export type MediaControlAction =
@@ -366,8 +398,10 @@ export interface AppSettings {
   preventSleepDuringPlayback: boolean;
   blockTrackers: boolean;
   restoreTabsOnStartup: boolean;
+  maxTabs: MaxTabsOption;
   videoDecodeMode: VideoDecodeMode;
   autoCheckUpdates: boolean;
+  openSubtitlesApiKey: string;
   multiViewBgColor: string;
   multiViewGap: number;
   multiViewOverlayCorner: MultiViewOverlayCorner;
@@ -584,4 +618,62 @@ export interface M3uFetchResponse {
   text?: string;
   buffer?: Uint8Array;
   error?: string;
+}
+
+export interface LocalMediaItem {
+  id: string;
+  name: string;
+  ext: string;
+  kind: 'video' | 'audio';
+  mediaUrl: string;
+  sizeBytes: number;
+  autoSubtitleName?: string;
+  autoSubtitleVtt?: string;
+}
+
+export interface LocalEmbeddedAudioTrack {
+  streamIndex: number;
+  audioOrder: number;
+  codec: string;
+  language: string;
+  title: string;
+  channels: number;
+  isDefault: boolean;
+  chromiumSupported: boolean;
+}
+
+export interface LocalEmbeddedSubtitleTrack {
+  streamIndex: number;
+  subOrder: number;
+  codec: string;
+  language: string;
+  title: string;
+  isDefault: boolean;
+  isForced: boolean;
+  extractable: boolean;
+}
+
+export interface LocalMediaProbeResult {
+  ffprobeAvailable: boolean;
+  audioTracks: LocalEmbeddedAudioTrack[];
+  subtitleTracks: LocalEmbeddedSubtitleTrack[];
+}
+
+export interface ParsedMediaQuery {
+  query: string;
+  year?: number;
+  season?: number;
+  episode?: number;
+  isEpisode: boolean;
+}
+
+export interface OnlineSubtitleResult {
+  fileId: number;
+  fileName: string;
+  release: string;
+  language: string;
+  downloadCount: number;
+  hashMatch: boolean;
+  hearingImpaired: boolean;
+  fps: number | null;
 }

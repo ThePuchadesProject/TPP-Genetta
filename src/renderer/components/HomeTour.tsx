@@ -1,36 +1,128 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
-export type TourTarget = 'services' | 'actions' | 'profiles' | 'settings' | 'web';
+export type TourTarget =
+  | 'services'
+  | 'actions'
+  | 'sources'
+  | 'profiles'
+  | 'settings'
+  | 'mock-webbar'
+  | 'mock-multiview'
+  | 'mock-panel'
+  | 'mock-pip'
+  | 'mock-controls';
 
 interface HomeTourProps {
   t: (key: string, params?: Record<string, string | number>) => string;
+  isGamingMode: boolean;
+  isKids?: boolean;
   onHighlightChange: (target: TourTarget | null) => void;
   onFinish: () => void;
 }
 
-const TOUR_STEPS: ReadonlyArray<{ target: TourTarget; titleKey: string; bodyKey: string }> = [
-  { target: 'services', titleKey: 'tour.step1Title', bodyKey: 'tour.step1Body' },
-  { target: 'actions', titleKey: 'tour.step2Title', bodyKey: 'tour.step2Body' },
-  { target: 'profiles', titleKey: 'tour.step3Title', bodyKey: 'tour.step3Body' },
-  { target: 'settings', titleKey: 'tour.step4Title', bodyKey: 'tour.step4Body' },
-  { target: 'web', titleKey: 'tour.step5Title', bodyKey: 'tour.step5Body' },
-];
+interface TourStep {
+  target: TourTarget;
+  titleKey: string;
+  bodyKey: string;
+}
 
-export function HomeTour({ t, onHighlightChange, onFinish }: HomeTourProps) {
+function ControlsReferenceGrid({
+  isGamingMode,
+  t,
+}: {
+  isGamingMode: boolean;
+  t: (key: string, params?: Record<string, string | number>) => string;
+}) {
+  const items: Array<{ key: string; label: string }> = [
+    { key: 'A', label: t('controls.webClick') },
+    { key: 'B', label: t('common.back') },
+    { key: 'X', label: t('controls.kbdPlayPause') },
+    { key: 'Y', label: t('media.panelTitle') },
+    { key: 'L1 / R1', label: t('controls.l1r1SwitchHint') },
+    { key: 'View', label: t('web.fullscreen') },
+    { key: 'Menu', label: t('web.home') },
+    ...(!isGamingMode ? [{ key: 'R3', label: t('web.pip') }] : []),
+  ];
+  return (
+    <div className="tour-controls-grid" aria-hidden="true">
+      {items.map((item) => (
+        <div key={item.key} className="tour-control-chip">
+          <span className="tour-control-key">{item.key}</span>
+          <span className="tour-control-label">{item.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function HomeTour({
+  t,
+  isGamingMode,
+  isKids = false,
+  onHighlightChange,
+  onFinish,
+}: HomeTourProps) {
+  const steps = useMemo<TourStep[]>(() => {
+    const list: TourStep[] = [
+      { target: 'services', titleKey: 'tour.step1Title', bodyKey: 'tour.step1Body' },
+      { target: 'actions', titleKey: 'tour.step2Title', bodyKey: 'tour.step2Body' },
+    ];
+    if (!isKids) {
+      list.push({
+        target: 'sources',
+        titleKey: 'tour.stepSourcesTitle',
+        bodyKey: 'tour.stepSourcesBody',
+      });
+    }
+    list.push(
+      { target: 'profiles', titleKey: 'tour.step3Title', bodyKey: 'tour.step3Body' },
+      { target: 'settings', titleKey: 'tour.step4Title', bodyKey: 'tour.step4Body' },
+      { target: 'mock-webbar', titleKey: 'tour.stepWebBarTitle', bodyKey: 'tour.stepWebBarBody' },
+    );
+    if (!isKids) {
+      list.push({
+        target: 'mock-multiview',
+        titleKey: 'tour.stepMultiViewTitle',
+        bodyKey: 'tour.stepMultiViewBody',
+      });
+    }
+    list.push({
+      target: 'mock-panel',
+      titleKey: 'tour.stepPanelTitle',
+      bodyKey: 'tour.stepPanelBody',
+    });
+    if (!isGamingMode) {
+      list.push({
+        target: 'mock-pip',
+        titleKey: 'tour.stepPipTitle',
+        bodyKey: 'tour.stepPipBody',
+      });
+    }
+    list.push({
+      target: 'mock-controls',
+      titleKey: 'tour.stepControlsTitle',
+      bodyKey: 'tour.stepControlsBody',
+    });
+    return list;
+  }, [isGamingMode, isKids]);
+
   const [stepIndex, setStepIndex] = useState(0);
+  const safeIndex = Math.min(stepIndex, steps.length - 1);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const nextBtnRef = useRef<HTMLButtonElement | null>(null);
-  const current = TOUR_STEPS[stepIndex];
-  const isLast = stepIndex === TOUR_STEPS.length - 1;
+  const current = steps[safeIndex];
+  const isLast = safeIndex === steps.length - 1;
+  const alignLeft =
+    current.target === 'mock-multiview' || current.target === 'mock-panel';
 
   useEffect(() => {
-    onHighlightChange(current.target === 'web' ? null : current.target);
+    onHighlightChange(current.target);
     return () => onHighlightChange(null);
   }, [current.target, onHighlightChange]);
 
   useEffect(() => {
     nextBtnRef.current?.focus();
-  }, [stepIndex]);
+  }, [safeIndex]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -64,7 +156,7 @@ export function HomeTour({ t, onHighlightChange, onFinish }: HomeTourProps) {
 
   return (
     <div
-      className="tour-overlay"
+      className={`tour-overlay ${alignLeft ? 'align-left' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label={t(current.titleKey)}
@@ -75,15 +167,23 @@ export function HomeTour({ t, onHighlightChange, onFinish }: HomeTourProps) {
         }
       }}
     >
-      <div className="tour-card" ref={cardRef}>
+      <div
+        className={`tour-card ${current.target === 'mock-controls' ? 'wide' : ''}`}
+        ref={cardRef}
+      >
         <div className="tour-header">
-          <div className="step-dots" aria-label={`${stepIndex + 1} / ${TOUR_STEPS.length}`}>
-            {TOUR_STEPS.map((s, idx) => (
-              <span
-                key={s.target}
-                className={`step-dot ${idx === stepIndex ? 'active' : idx < stepIndex ? 'done' : ''}`}
-              />
-            ))}
+          <div className="row-inline" style={{ gap: '10px', alignItems: 'center' }}>
+            <div className="step-dots" aria-label={`${safeIndex + 1} / ${steps.length}`}>
+              {steps.map((s, idx) => (
+                <span
+                  key={s.target}
+                  className={`step-dot ${idx === safeIndex ? 'active' : idx < safeIndex ? 'done' : ''}`}
+                />
+              ))}
+            </div>
+            <span className="field-hint">
+              {safeIndex + 1} / {steps.length}
+            </span>
           </div>
           <button type="button" onClick={onFinish}>
             {t('tour.skip')}
@@ -92,13 +192,19 @@ export function HomeTour({ t, onHighlightChange, onFinish }: HomeTourProps) {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{t(current.titleKey)}</h2>
-          <p className="muted-text">{t(current.bodyKey)}</p>
+          <p className="muted-text" style={{ margin: 0 }}>
+            {t(current.bodyKey)}
+          </p>
         </div>
+
+        {current.target === 'mock-controls' && (
+          <ControlsReferenceGrid isGamingMode={isGamingMode} t={t} />
+        )}
 
         <div className="actions-row" style={{ justifyContent: 'space-between' }}>
           <button
             type="button"
-            disabled={stepIndex === 0}
+            disabled={safeIndex === 0}
             onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
           >
             ← {t('common.back')}

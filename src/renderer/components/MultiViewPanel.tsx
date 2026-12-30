@@ -25,6 +25,7 @@ interface MultiViewPanelProps {
   }) => void;
   onSavePreset: (name: string) => Promise<boolean>;
   onClose: () => void;
+  highlighted?: boolean;
 }
 
 const PRESET_COLORS = [
@@ -287,6 +288,7 @@ export function MultiViewPanel({
   onStyleChange,
   onSavePreset,
   onClose,
+  highlighted = false,
 }: MultiViewPanelProps) {
   const { multiView, tabs, activeTabId, maxTabs } = webState;
   const needMoreTabs = tabs.length < 2;
@@ -313,7 +315,7 @@ export function MultiViewPanel({
 
   return (
     <aside
-      className={`media-panel ${webState.isFullscreen || !webState.barVisible ? 'fullscreen' : ''}`}
+      className={`media-panel ${webState.isFullscreen || !webState.barVisible ? 'fullscreen' : ''} ${highlighted ? 'tour-highlight' : ''}`}
       aria-label={t('multiview.title')}
     >
       <div className="media-panel-header">

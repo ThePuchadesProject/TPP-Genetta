@@ -5,7 +5,39 @@ import { createTranslator } from '../i18n';
 import { ThemeToggle } from './ThemeToggle';
 import genettaLogo from '../../../assets/brand/genetta-2048.png';
 import logotpp from '../../../assets/brand/logotpp.png';
-import introDemoVideo from '../../../assets/brand/intro-demo.webm';
+import demoHomeVideo from '../../../assets/brand/demo-home.webm';
+import demoMultiViewVideo from '../../../assets/brand/demo-multiview.webm';
+import demoFiltersVideo from '../../../assets/brand/demo-filters.webm';
+import demoPlayersVideo from '../../../assets/brand/demo-players.webm';
+
+type ClipId = 'home' | 'multiview' | 'filters' | 'players';
+
+const DEMO_CLIPS: ReadonlyArray<{
+  id: ClipId;
+  labelKey: string;
+  descKey: string;
+  src: string;
+}> = [
+  { id: 'home', labelKey: 'welcome.clipHome', descKey: 'welcome.clipHomeDesc', src: demoHomeVideo },
+  {
+    id: 'multiview',
+    labelKey: 'welcome.clipMultiView',
+    descKey: 'welcome.clipMultiViewDesc',
+    src: demoMultiViewVideo,
+  },
+  {
+    id: 'filters',
+    labelKey: 'welcome.clipFilters',
+    descKey: 'welcome.clipFiltersDesc',
+    src: demoFiltersVideo,
+  },
+  {
+    id: 'players',
+    labelKey: 'welcome.clipPlayers',
+    descKey: 'welcome.clipPlayersDesc',
+    src: demoPlayersVideo,
+  },
+];
 
 const TEXT_SIZE_OPTIONS: Array<{ value: TextSize; key: string }> = [
   { value: 'small', key: 'settings.sizeSmall' },
@@ -32,6 +64,7 @@ export function WelcomeFlow({
   onComplete,
 }: WelcomeFlowProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [activeClip, setActiveClip] = useState<ClipId>('home');
   const [selectedLocale, setSelectedLocale] = useState<LocaleCode>(initialLocale);
   const [selectedTextSize, setSelectedTextSize] = useState<TextSize>(initialTextSize);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -44,6 +77,7 @@ export function WelcomeFlow({
 
   const visibleSteps = isReplay ? ([1, 3] as const) : ([1, 2, 3] as const);
   const currentStepPos = (visibleSteps as readonly number[]).indexOf(step);
+  const currentClip = DEMO_CLIPS.find((c) => c.id === activeClip) ?? DEMO_CLIPS[0];
 
   const t = useMemo(() => createTranslator(selectedLocale), [selectedLocale]);
 
@@ -71,7 +105,7 @@ export function WelcomeFlow({
     } else {
       el.pause();
     }
-  }, [step, videoPlaying]);
+  }, [step, videoPlaying, activeClip]);
 
   return (
     <div className="centered-screen">
@@ -117,7 +151,7 @@ export function WelcomeFlow({
             )}
             <ThemeToggle
               theme={theme}
-              label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeLight' : 'settings.themeDark')}`}
+              label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeOled' : theme === 'oled' ? 'settings.themeLight' : 'settings.themeDark')}`}
               onToggle={onToggleTheme}
             />
           </div>
@@ -126,24 +160,44 @@ export function WelcomeFlow({
         {step === 1 && (
           <>
             <div className="intro-grid">
-              <div className="intro-video-wrap">
-                <video
-                  ref={videoRef}
-                  className="intro-video"
-                  src={introDemoVideo}
-                  muted
-                  loop
-                  playsInline
-                  autoPlay={videoPlaying}
-                />
-                <button
-                  type="button"
-                  className="intro-video-toggle"
-                  aria-label={videoPlaying ? t('welcome.videoPause') : t('welcome.videoPlay')}
-                  onClick={() => setVideoPlaying((p) => !p)}
-                >
-                  {videoPlaying ? t('welcome.videoPause') : t('welcome.videoPlay')}
-                </button>
+              <div className="intro-media-col">
+                <div className="intro-clip-tabs" role="tablist" aria-label={t('welcome.step1Title')}>
+                  {DEMO_CLIPS.map((clip) => (
+                    <button
+                      key={clip.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeClip === clip.id}
+                      className={`intro-clip-tab ${activeClip === clip.id ? 'active' : ''}`}
+                      onClick={() => setActiveClip(clip.id)}
+                    >
+                      {t(clip.labelKey)}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="intro-video-wrap">
+                  <video
+                    key={currentClip.id}
+                    ref={videoRef}
+                    className="intro-video"
+                    src={currentClip.src}
+                    muted
+                    loop
+                    playsInline
+                    autoPlay={videoPlaying}
+                  />
+                  <button
+                    type="button"
+                    className="intro-video-toggle"
+                    aria-label={videoPlaying ? t('welcome.videoPause') : t('welcome.videoPlay')}
+                    onClick={() => setVideoPlaying((p) => !p)}
+                  >
+                    {videoPlaying ? t('welcome.videoPause') : t('welcome.videoPlay')}
+                  </button>
+                </div>
+
+                <p className="intro-clip-caption">{t(currentClip.descKey)}</p>
               </div>
 
               <div className="intro-copy">

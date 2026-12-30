@@ -62,6 +62,7 @@ interface HomeScreenProps {
   onControlTabMedia: (tabId: string, action: 'toggle-play' | 'toggle-mute') => void;
   onUpdateShortcuts: (shortcuts: ServiceShortcut[]) => Promise<void>;
   onOpenLiveTv: () => void;
+  onOpenLocalPlayer: () => void;
   onSwitchProfile: () => void;
   onOpenSettings: () => void;
   onQuitApp: () => void;
@@ -122,6 +123,7 @@ export function HomeScreen({
   onControlTabMedia,
   onUpdateShortcuts,
   onOpenLiveTv,
+  onOpenLocalPlayer,
   onSwitchProfile,
   onOpenSettings,
   onQuitApp,
@@ -158,6 +160,10 @@ export function HomeScreen({
   const doneBtnRef = useRef<HTMLButtonElement | null>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
   const keepEditingBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileWrapRef = useRef<HTMLDivElement | null>(null);
+  const profileTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const profileFirstMenuItemRef = useRef<HTMLButtonElement | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [addName, setAddName] = useState('');
   const [addUrl, setAddUrl] = useState('');
@@ -274,6 +280,7 @@ export function HomeScreen({
   }, [reordering, draftShortcuts, profile.shortcuts]);
 
   const startReordering = () => {
+    setProfileMenuOpen(false);
     setDraftShortcuts([...profile.shortcuts]);
     setConfirmingDiscard(false);
     setEditingShortcutIdx(null);
@@ -374,6 +381,40 @@ export function HomeScreen({
     setEditingShortcutIdx(null);
     setEditError('');
   };
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    window.requestAnimationFrame(() => {
+      profileFirstMenuItemRef.current?.focus();
+    });
+    const onPointerDown = (e: MouseEvent) => {
+      if (profileWrapRef.current && !profileWrapRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setProfileMenuOpen(false);
+        profileTriggerRef.current?.focus();
+      }
+    };
+    const onHomeGamepad = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail === 'back') {
+        setProfileMenuOpen(false);
+        profileTriggerRef.current?.focus();
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('genetta:home-gamepad', onHomeGamepad);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('genetta:home-gamepad', onHomeGamepad);
+    };
+  }, [profileMenuOpen]);
 
   useEffect(() => {
     if (!reordering) return;
@@ -536,7 +577,10 @@ export function HomeScreen({
         >
           {reordering && (
             <span className="drag-handle" aria-hidden="true" title={t('home.dragHint')}>
-              ⋮⋮
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <line x1="4" y1="9" x2="20" y2="9" />
+                <line x1="4" y1="15" x2="20" y2="15" />
+              </svg>
             </span>
           )}
           <button
@@ -706,133 +750,120 @@ export function HomeScreen({
         <div className="brand-row">
           <img src={genettaLogo} alt="TPP Genetta" className="brand-logo" />
           <h1 className="app-title">{t('app.name')}</h1>
-          <span className="profile-label profile-label-row">
-            {!isIncognito && (
-              <ProfileAvatar
-                name={profile.name}
-                color={profile.avatarColor}
-                icon={profile.avatarIcon}
-                imageDataUrl={profile.avatarImageDataUrl}
-                size="sm"
-              />
-            )}
-            <span>{isIncognito ? t('incognito.label') : profile.name}</span>
-            {!isIncognito && profile.isKids && (
-              <span className="kids-label">{t('profile.kidsBadge')}</span>
-            )}
-          </span>
         </div>
 
         <div className="topbar-actions">
-          {!isIncognito && (
-            <>
-              <span
-                className={`row-inline ${tourHighlight === 'actions' ? 'tour-highlight' : ''}`}
-                data-tour="actions"
-              >
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={reordering}
-                  onClick={() => {
-                    setAddError('');
-                    setAddModalOpen(true);
-                  }}
-                >
-                  + {t('home.addUrl')}
-                </button>
-                {!profile.isKids && (
-                  <button
-                    type="button"
-                    disabled={reordering}
-                    onClick={onOpenLiveTv}
-                  >
-                    {t('m3u.navButton')}
-                  </button>
-                )}
-                {!reordering && (
-                  <button type="button" onClick={startReordering}>
-                    {t('home.reorder')}
-                  </button>
-                )}
-              </span>
-              <span
-                className={`row-inline ${tourHighlight === 'profiles' ? 'tour-highlight' : ''}`}
-                data-tour="profiles"
-              >
-                <button type="button" disabled={reordering} onClick={onSwitchProfile}>
-                  {hasMultipleProfiles ? t('profile.switch') : t('profile.new')}
-                </button>
-                <button
-                  type="button"
-                  className={isIncognito ? 'primary' : ''}
-                  disabled={reordering}
-                  onClick={() => onToggleIncognito(!isIncognito)}
-                >
-                  {isIncognito ? t('incognito.exit') : t('incognito.enter')}
-                </button>
-              </span>
-            </>
-          )}
-          {isIncognito && (
-            <>
-              <button type="button" onClick={onOpenLiveTv}>
-                {t('m3u.navButton')}
-              </button>
-              <button
-                type="button"
-                className="primary"
-                onClick={() => onToggleIncognito(false)}
-              >
-                {t('incognito.exit')}
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            className={tourHighlight === 'settings' ? 'tour-highlight' : ''}
-            data-tour="settings"
-            disabled={reordering}
-            onClick={onOpenSettings}
-          >
-            {t('home.settings')}
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            disabled={reordering}
-            title={homeLayout === 'grid' ? t('home.viewList') : t('home.viewGrid')}
-            aria-label={homeLayout === 'grid' ? t('home.viewList') : t('home.viewGrid')}
-            onClick={onToggleHomeLayout}
-          >
-            {homeLayout === 'grid' ? (
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <line x1="8" y1="6" x2="21" y2="6" />
-                <line x1="8" y1="12" x2="21" y2="12" />
-                <line x1="8" y1="18" x2="21" y2="18" />
-                <line x1="3" y1="6" x2="3.01" y2="6" />
-                <line x1="3" y1="12" x2="3.01" y2="12" />
-                <line x1="3" y1="18" x2="3.01" y2="18" />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect x="3" y="3" width="7" height="7" rx="1" />
-                <rect x="14" y="3" width="7" height="7" rx="1" />
-                <rect x="14" y="14" width="7" height="7" rx="1" />
-                <rect x="3" y="14" width="7" height="7" rx="1" />
-              </svg>
-            )}
-          </button>
-          <ThemeToggle
-            theme={theme}
-            label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeOled' : theme === 'oled' ? 'settings.themeLight' : 'settings.themeDark')}`}
-            onToggle={onToggleTheme}
-          />
           {showClock && clockText && (
             <span className="home-clock" aria-label={clockText}>
               {clockText}
             </span>
           )}
+
+          {isIncognito ? (
+            <button
+              type="button"
+              className="primary home-incognito-pill"
+              onClick={() => onToggleIncognito(false)}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" />
+                <line x1="2" y1="2" x2="22" y2="22" />
+              </svg>
+              <span>{t('incognito.exit')}</span>
+            </button>
+          ) : (
+            <div
+              className={`home-profile-wrap ${tourHighlight === 'profiles' ? 'tour-highlight' : ''}`}
+              data-tour="profiles"
+              ref={profileWrapRef}
+            >
+              <button
+                ref={profileTriggerRef}
+                type="button"
+                className="home-profile-trigger"
+                disabled={reordering}
+                aria-haspopup="menu"
+                aria-expanded={profileMenuOpen}
+                aria-label={t('home.profileMenu')}
+                onClick={() => setProfileMenuOpen((v) => !v)}
+              >
+                <ProfileAvatar
+                  name={profile.name}
+                  color={profile.avatarColor}
+                  icon={profile.avatarIcon}
+                  imageDataUrl={profile.avatarImageDataUrl}
+                  size="sm"
+                />
+                <span className="home-profile-name">{profile.name}</span>
+                {profile.isKids && (
+                  <span className="kids-label">{t('profile.kidsBadge')}</span>
+                )}
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              {profileMenuOpen && (
+                <div className="home-profile-menu" role="menu" aria-label={t('home.profileMenu')}>
+                  <button
+                    ref={profileFirstMenuItemRef}
+                    type="button"
+                    role="menuitem"
+                    className="home-profile-menu-item"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onSwitchProfile();
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                    <span>{hasMultipleProfiles ? t('profile.switch') : t('profile.new')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="home-profile-menu-item"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onToggleIncognito(true);
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" />
+                      <line x1="2" y1="2" x2="22" y2="22" />
+                    </svg>
+                    <span>{t('incognito.enter')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            className={`icon-btn ${tourHighlight === 'settings' ? 'tour-highlight' : ''}`}
+            data-tour="settings"
+            disabled={reordering}
+            title={t('home.settings')}
+            aria-label={t('home.settings')}
+            onClick={onOpenSettings}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+
+          <ThemeToggle
+            theme={theme}
+            label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeOled' : theme === 'oled' ? 'settings.themeLight' : 'settings.themeDark')}`}
+            onToggle={onToggleTheme}
+          />
+
           <button
             type="button"
             className="icon-btn quit-btn"
@@ -1080,6 +1111,98 @@ export function HomeScreen({
           </section>
         )}
 
+      {!profile.isKids && !reordering && (
+        <section
+          className={`home-sources-grid ${tourHighlight === 'sources' ? 'tour-highlight' : ''}`}
+          data-tour="sources"
+          aria-label={t('home.platformsHeading')}
+        >
+          <button type="button" className="home-source-card" onClick={onOpenLiveTv}>
+            <span className="home-source-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="7" width="20" height="14" rx="2" />
+                <polyline points="17 2 12 7 7 2" />
+              </svg>
+            </span>
+            <span className="home-source-text">
+              <span className="home-source-title">{t('m3u.navButton')}</span>
+              <span className="home-source-sub">{t('home.liveTvSubtitle')}</span>
+            </span>
+            <span className="service-open-hint" aria-hidden="true">→</span>
+          </button>
+          <button type="button" className="home-source-card" onClick={onOpenLocalPlayer}>
+            <span className="home-source-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none" />
+              </svg>
+            </span>
+            <span className="home-source-text">
+              <span className="home-source-title">{t('local.navButton')}</span>
+              <span className="home-source-sub">{t('home.localFilesSubtitle')}</span>
+            </span>
+            <span className="service-open-hint" aria-hidden="true">→</span>
+          </button>
+        </section>
+      )}
+
+      {(!isIncognito || activeShortcuts.length > 0) && (
+        <div className="home-platforms-bar">
+          <h2 className="section-title">{t('home.platformsHeading')}</h2>
+          <div
+            className={`row-inline ${tourHighlight === 'actions' ? 'tour-highlight' : ''}`}
+            data-tour="actions"
+          >
+            {!isIncognito && (
+              <>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={reordering}
+                  onClick={() => {
+                    setAddError('');
+                    setAddModalOpen(true);
+                  }}
+                >
+                  + {t('home.addUrl')}
+                </button>
+                {!reordering && (
+                  <button type="button" onClick={startReordering}>
+                    {t('home.reorder')}
+                  </button>
+                )}
+              </>
+            )}
+            <button
+              type="button"
+              className="icon-btn"
+              disabled={reordering}
+              title={homeLayout === 'grid' ? t('home.viewList') : t('home.viewGrid')}
+              aria-label={homeLayout === 'grid' ? t('home.viewList') : t('home.viewGrid')}
+              onClick={onToggleHomeLayout}
+            >
+              {homeLayout === 'grid' ? (
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <line x1="8" y1="6" x2="21" y2="6" />
+                  <line x1="8" y1="12" x2="21" y2="12" />
+                  <line x1="8" y1="18" x2="21" y2="18" />
+                  <line x1="3" y1="6" x2="3.01" y2="6" />
+                  <line x1="3" y1="12" x2="3.01" y2="12" />
+                  <line x1="3" y1="18" x2="3.01" y2="18" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="14" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                </svg>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
       {!reordering && favoriteShortcuts.length > 0 && (
         <section className="home-group">
           <h2 className="section-title">★ {t('home.favorites')}</h2>
@@ -1087,7 +1210,7 @@ export function HomeScreen({
         </section>
       )}
 
-      {profile.shortcuts.length === 0 ? (
+      {activeShortcuts.length === 0 ? (
         <div className="empty-state">
           <p className="muted-text">{t('home.empty')}</p>
           <button
@@ -1118,7 +1241,7 @@ export function HomeScreen({
           data-tour="services"
         >
           {renderShortcutList(
-            profile.shortcuts.map((shortcut, index) => ({ shortcut, index })),
+            activeShortcuts.map((shortcut, index) => ({ shortcut, index })),
           )}
         </main>
       )}

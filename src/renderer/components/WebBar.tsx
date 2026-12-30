@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { WebStatePayload } from '../../shared/types.js';
 
 interface WebBarProps {
@@ -15,6 +16,7 @@ interface WebBarProps {
   onSetPip: (next: boolean) => void;
   onPlayPause: () => void;
   onToggleFullscreen: () => void;
+  highlighted?: boolean;
 }
 
 export function WebBar({
@@ -32,7 +34,15 @@ export function WebBar({
   onSetPip,
   onPlayPause,
   onToggleFullscreen,
+  highlighted = false,
 }: WebBarProps) {
+  useEffect(() => {
+    if (!webState.activeTabId) return;
+    document
+      .querySelector('.tab-strip .tab-item.active')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [webState.activeTabId]);
+
   if (!webState.visible || webState.isFullscreen) {
     return null;
   }
@@ -99,7 +109,9 @@ export function WebBar({
   const isMultiView = webState.multiView.layout !== 'single';
 
   return (
-    <header className={`web-bar ${webState.webBarFocused ? 'gamepad-focused' : ''}`}>
+    <header
+      className={`web-bar ${webState.webBarFocused ? 'gamepad-focused' : ''} ${highlighted ? 'tour-highlight' : ''}`}
+    >
       <button type="button" className="web-nav-btn" onClick={onHome}>
         {t('web.home')}
       </button>

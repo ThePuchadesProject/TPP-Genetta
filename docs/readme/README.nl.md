@@ -1,7 +1,6 @@
 <div align="center">
-  <img src="../../assets/brand/genetta-2048.png" alt="TPP Genetta" width="96" />
-  <h1>TPP Genetta</h1>
-  <p><strong>Al je streaming, live tv, sport, anime en podcasts in één tv-stijl mediahub voor Steam Deck en Linux.</strong></p>
+  <img src="../../assets/brand/genetta-wordmark.png" alt="TPP Genetta" width="460" />
+  <p><strong>Streaming, Live TV, sport, anime, podcasts en lokale media in één TV-hub voor Steam Deck en Linux.</strong></p>
 
   <p>
     <a href="https://github.com/ThePuchadesProject/TPP-Genetta/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E14C79?style=flat-square" alt="License: GPL-3.0-or-later" /></a>
@@ -37,29 +36,61 @@
 
 ---
 
-## Screenshots
+## Visuele rondleiding
 
-| Start (Donker) | Start (Licht) |
-| :---: | :---: |
-| ![Donker thema](../../assets/screenshots/home-dark.png) | ![Licht thema](../../assets/screenshots/home-light.png) |
+### 1. Rustig startscherm, thema's & personalisatie
+Strakke bovenbalk met klok, profielmenu, Donker / OLED / Licht, 7 accenten en Lijst/Raster.
 
-| Besturing | Instellingen |
+<div align="center">
+  <img src="../../assets/demos/demo-home.webp" alt="1. Rustig startscherm, thema's & personalisatie" width="840" />
+</div>
+
+### 2. Multi-View (2–4 streams + PiP-overlay)
+Tot 4 streams tegelijk in 16 indelingen, Solo-audio, opgeslagen scènes en 4–12 instelbare tabbladen.
+
+<div align="center">
+  <img src="../../assets/demos/demo-multiview.webp" alt="2. Multi-View (2–4 streams + PiP-overlay)" width="840" />
+</div>
+
+### 3. GPU-filters & Zoom 21:9
+6 GPU-presets (Bioscoop OLED, Sport, Anime, Nacht…), Gamma, Warmte, Scherpte, Zoom 21:9 en Audioboost (200%).
+
+<div align="center">
+  <img src="../../assets/demos/demo-filters.webp" alt="3. GPU-filters & Zoom 21:9" width="840" />
+</div>
+
+### 4. Lokale speler & Live TV (M3U / HLS)
+Lokale media met multi-audio, MKV-ondertitelextractie en OpenSubtitles-zoekfunctie.
+
+<div align="center">
+  <img src="../../assets/demos/demo-players.webp" alt="4. Lokale speler & Live TV (M3U / HLS)" width="840" />
+</div>
+
+---
+
+## Schermafbeeldingen
+
+| Dark | OLED |
 | :---: | :---: |
-| ![Besturing](../../assets/screenshots/controls.png) | ![Instellingen](../../assets/screenshots/settings-general.png) |
+| ![Home dark](../../assets/screenshots/home-dark.png) | ![Home OLED](../../assets/screenshots/home-oled.png) |
+
+| Light | Controls |
+| :---: | :---: |
+| ![Home light](../../assets/screenshots/home-light.png) | ![Controls](../../assets/screenshots/controls.png) |
+
+| Multi-View | Local Player |
+| :---: | :---: |
+| ![Multi-View](../../assets/screenshots/multiview.png) | ![Local Player](../../assets/screenshots/local-player.png) |
+
+---
 
 ## Wat is TPP Genetta?
 
-**TPP Genetta** is een gratis opensource mediahub voor **Steam Deck** en **Linux-pc's** (SteamOS, Bazzite, Ubuntu, Fedora, Arch). Het brengt streaming, live tv, sport, anime, podcasts en **Plex/Jellyfin/Emby** samen in één venster voor controller en bank.
-
-- Geïsoleerde profielen met optionele pincode (`scrypt`) en kindermodus.
-- Volledige ondersteuning voor Steam Deck, Xbox, PlayStation en Switch controllers met SVG-overzicht.
-- Snel mediapaneel met beeldfilters, GPU-scherpte (`<feConvolveMatrix>`), slaaptimer en statistieken.
-- Zwevende PiP, achtergrondaudio, lokaal Verder kijken, RAM-incognito (Netflix DRM geverifieerd) en optionele WireGuard VPN (`wireproxy v1.1.3`, kill switch).
-- Slepen en neerzetten om te sorteren, rondleiding na profielaanmaak, JSON-back-ups, **18 talen** (incl. RTL Arabisch) en **geen telemetrie**.
+Een gratis open-source mediahub voor Steam Deck en Linux met 137+ diensten, M3U/HLS Live TV, lokale bestanden en Plex/Jellyfin/Emby.
 
 ## Installatie
 
-[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) — `TPP-Genetta-x86_64.AppImage` / `TPP-Genetta-x86_64.tar.gz` / `SHA256SUMS.txt`
+[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) (`TPP-Genetta-x86_64.AppImage`, `TPP-Genetta-amd64.deb`, `TPP-Genetta-x86_64.tar.gz`, `SHA256SUMS.txt`):
 
 ```bash
 chmod +x TPP-Genetta-x86_64.AppImage
@@ -67,14 +98,24 @@ chmod +x TPP-Genetta-x86_64.AppImage
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
-## Feedback & documentatie
+## Privacy
 
-[GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) · [Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories)
+Geen telemetrie, geen TPP-servers, optioneel offline schild, RAM-incognito en geen DRM-omzeilingen.
 
-[SECURITY.md](../../SECURITY.md) · [COMPATIBILITY.md](../../COMPATIBILITY.md) · [DECISIONS.md](../../DECISIONS.md) · [LEGAL.md](../../LEGAL.md) · [CHANGELOG.md](../../CHANGELOG.md) · [steam-input.md](../steam-input.md) · [LICENSE](../../LICENSE)
+## Bouwen vanaf broncode
 
----
+```bash
+git clone https://github.com/ThePuchadesProject/TPP-Genetta.git
+cd TPP-Genetta
+npm install
+npm run typecheck
+npm run package:appimage
+```
 
-<div align="center">
-  <p><strong>The Puchades Project</strong> · <a href="https://thepuchadesproject.com">thepuchadesproject.com</a></p>
-</div>
+## Auteur
+
+**José Luis Puchades Nova** · [ThePuchadesProject](https://thepuchadesproject.com) · [GitHub](https://github.com/ThePuchadesProject) · [LinkedIn](https://www.linkedin.com/in/joselupuchades/) · [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose)
+
+## Licentie
+
+`GPL-3.0-or-later` + Widevine CDM exception (§7) — [LICENSE](../../LICENSE).

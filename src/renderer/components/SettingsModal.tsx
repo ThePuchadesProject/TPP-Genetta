@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { LOCALE_OPTIONS } from '../../shared/catalog.js';
 import {
   ACCENT_PRESETS,
+  MAX_TABS_OPTIONS,
   PROFILE_AVATAR_COLORS,
   PROFILE_AVATAR_ICONS,
   type AccentPreset,
@@ -9,6 +10,7 @@ import {
   type AppStatePayload,
   type HomeLayoutMode,
   type LocaleCode,
+  type MaxTabsOption,
   type ProfileAvatarIcon,
   type ProfileStorageInfo,
   type ProfileSummary,
@@ -48,6 +50,7 @@ interface SettingsModalProps {
   onExportBackup: () => Promise<void>;
   onImportBackup: () => Promise<void>;
   onReplayIntro: () => void;
+  onReplayTour: () => void;
   onAddToSteam: () => Promise<void>;
   onCheckUpdates: () => Promise<void>;
   onInstallUpdate: () => Promise<void>;
@@ -72,6 +75,7 @@ export function SettingsModal({
   onExportBackup,
   onImportBackup,
   onReplayIntro,
+  onReplayTour,
   onAddToSteam,
   onCheckUpdates,
   onInstallUpdate,
@@ -92,6 +96,12 @@ export function SettingsModal({
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const { settings, versions, widevineStatus, vpn } = appState;
+  const [subKeyDraft, setSubKeyDraft] = useState(settings.openSubtitlesApiKey);
+  const [showSubKey, setShowSubKey] = useState(false);
+
+  useEffect(() => {
+    setSubKeyDraft(settings.openSubtitlesApiKey);
+  }, [settings.openSubtitlesApiKey]);
 
   const refreshStorageInfo = async () => {
     if (!activeProfile || appState.isIncognito) {
@@ -525,6 +535,28 @@ export function SettingsModal({
 
               <div className="setting-row">
                 <div className="setting-row-label">
+                  <label htmlFor="set-max-tabs">{t('settings.maxTabs')}</label>
+                  <span className="field-hint">{t('settings.maxTabsHint')}</span>
+                </div>
+                <select
+                  id="set-max-tabs"
+                  value={settings.maxTabs}
+                  onChange={(e) => {
+                    void onUpdateSettings({
+                      maxTabs: Number(e.target.value) as MaxTabsOption,
+                    });
+                  }}
+                >
+                  {MAX_TABS_OPTIONS.map((count) => (
+                    <option key={count} value={count}>
+                      {count}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-row-label">
                   <label htmlFor="set-block-trackers">{t('settings.blockTrackers')}</label>
                   <span className="field-hint">{t('settings.blockTrackersHint')}</span>
                   {settings.blockTrackers && (
@@ -569,6 +601,46 @@ export function SettingsModal({
                   <option value="software">{t('settings.decodeSoftware')}</option>
                 </select>
               </div>
+
+              <div className="setting-row" style={{ flexWrap: 'wrap', gap: '8px' }}>
+                <div className="setting-row-label" style={{ flex: '1 1 220px' }}>
+                  <label htmlFor="set-opensub-key">{t('settings.openSubtitlesKey')}</label>
+                  <span className="field-hint">{t('settings.openSubtitlesKeyHint')}</span>
+                </div>
+                <div className="row-inline" style={{ flex: '1 1 260px' }}>
+                  <input
+                    id="set-opensub-key"
+                    type={showSubKey ? 'text' : 'password'}
+                    style={{ flex: 1, minWidth: 0 }}
+                    value={subKeyDraft}
+                    autoComplete="off"
+                    placeholder="••••••••••••••••"
+                    onChange={(e) => setSubKeyDraft(e.target.value)}
+                    onBlur={() => {
+                      const trimmed = subKeyDraft.trim();
+                      if (trimmed !== settings.openSubtitlesApiKey) {
+                        void onUpdateSettings({ openSubtitlesApiKey: trimmed });
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowSubKey((v) => !v)}
+                  >
+                    {showSubKey ? t('settings.hideKey') : t('settings.showKey')}
+                  </button>
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={subKeyDraft.trim() === settings.openSubtitlesApiKey}
+                    onClick={() => {
+                      void onUpdateSettings({ openSubtitlesApiKey: subKeyDraft.trim() });
+                    }}
+                  >
+                    {t('common.save')}
+                  </button>
+                </div>
+              </div>
             </section>
 
             <section className="setting-section">
@@ -585,10 +657,14 @@ export function SettingsModal({
                       type="button"
                       className="primary"
                       onClick={() => {
-                        void onInstallUpdate();
+                        if (updateState.canAutoInstall) {
+                          void onInstallUpdate();
+                        } else {
+                          void window.genetta.openExternalLink('releases');
+                        }
                       }}
                     >
-                      {t('updates.updateNow')}
+                      {updateState.canAutoInstall ? t('updates.updateNow') : t('about.viewReleases')}
                     </button>
                   )}
                   <button
@@ -884,17 +960,21 @@ export function SettingsModal({
                   {t('about.whatIsBody')}
                 </p>
               </div>
-              <div>
-                <h4 style={{ margin: '0 0 4px 0' }}>{t('about.basedOnTitle')}</h4>
-                <p className="muted-text" style={{ margin: 0 }}>
-                  {t('about.basedOnBody')}
-                </p>
-              </div>
-              <div>
-                <h4 style={{ margin: '0 0 4px 0' }}>{t('about.highlightsTitle')}</h4>
-                <p className="muted-text" style={{ margin: 0 }}>
-                  {t('about.highlightsBody')}
-                </p>
+
+              <div className="about-features-grid">
+                {[
+                  { title: 'about.featHubTitle', body: 'about.featHubBody' },
+                  { title: 'about.featMultiViewTitle', body: 'about.featMultiViewBody' },
+                  { title: 'about.featFiltersTitle', body: 'about.featFiltersBody' },
+                  { title: 'about.featControlsTitle', body: 'about.featControlsBody' },
+                  { title: 'about.featPrivacyTitle', body: 'about.featPrivacyBody' },
+                  { title: 'about.featEngineTitle', body: 'about.featEngineBody' },
+                ].map((feat) => (
+                  <div key={feat.title} className="about-feature-card">
+                    <h4>{t(feat.title)}</h4>
+                    <p className="muted-text">{t(feat.body)}</p>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -985,6 +1065,9 @@ export function SettingsModal({
                 </button>
                 <button type="button" onClick={onReplayIntro}>
                   {t('about.replayIntro')}
+                </button>
+                <button type="button" onClick={onReplayTour}>
+                  {t('about.replayTour')}
                 </button>
                 <button
                   type="button"

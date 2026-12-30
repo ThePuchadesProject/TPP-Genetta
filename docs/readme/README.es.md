@@ -1,14 +1,13 @@
 <div align="center">
-  <img src="../../assets/brand/genetta-2048.png" alt="TPP Genetta" width="96" />
-  <h1>TPP Genetta</h1>
-  <p><strong>Tu streaming, TV en directo, deportes, anime y pódcasts en un centro tipo TV creado para Steam Deck y Linux.</strong></p>
+  <img src="../../assets/brand/genetta-wordmark.png" alt="TPP Genetta" width="460" />
+  <p><strong>Tu streaming, TV en directo, deportes, anime, pódcast y archivos locales en un solo centro estilo TV para Steam Deck y Linux.</strong></p>
 
   <p>
-    <a href="https://github.com/ThePuchadesProject/TPP-Genetta/blob/main/LICENSE"><img src="https://img.shields.io/badge/Licencia-GPL--3.0--or--later-E14C79?style=flat-square" alt="Licencia: GPL-3.0-or-later" /></a>
-    <img src="https://img.shields.io/badge/Plataforma-Linux%20x86__64-1B202B?style=flat-square" alt="Plataforma: Linux x86_64" />
+    <a href="https://github.com/ThePuchadesProject/TPP-Genetta/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E14C79?style=flat-square" alt="License: GPL-3.0-or-later" /></a>
+    <img src="https://img.shields.io/badge/Platform-Linux%20x86__64-1B202B?style=flat-square" alt="Platform: Linux x86_64" />
     <img src="https://img.shields.io/badge/DRM-Widevine%20CDM-1B202B?style=flat-square" alt="DRM: Widevine CDM" />
-    <img src="https://img.shields.io/badge/Telemetr%C3%ADa-Cero-872E48?style=flat-square" alt="Telemetría: Cero" />
-    <img src="https://img.shields.io/badge/Idiomas-18-1B202B?style=flat-square" alt="Idiomas: 18" />
+    <img src="https://img.shields.io/badge/Telemetry-Zero-872E48?style=flat-square" alt="Telemetry: Zero" />
+    <img src="https://img.shields.io/badge/Languages-20-1B202B?style=flat-square" alt="Languages: 20" />
   </p>
 
   <p>
@@ -37,121 +36,86 @@
 
 ---
 
+## Recorrido visual
+
+### 1. Inicio despejado, temas y personalización
+Barra superior en una sola fila con reloj, menú de perfil compacto, temas Oscuro, OLED puro y Claro, 7 acentos, vistas Lista/Cuadrícula y favoritos fijados.
+
+<div align="center">
+  <img src="../../assets/demos/demo-home.webp" alt="1. Inicio despejado, temas y personalización" width="840" />
+</div>
+
+### 2. Multipantalla (2–4 emisiones + PiP superpuesto)
+Ve hasta 4 emisiones reales con DRM simultáneamente en 16 distribuciones (50/50, 70/30, 16:9 centrado, 2×2 y PiP superpuesto 1+1 / 1+2), Solo audio, escenas guardadas y 4–12 pestañas configurables.
+
+<div align="center">
+  <img src="../../assets/demos/demo-multiview.webp" alt="2. Multipantalla (2–4 emisiones + PiP superpuesto)" width="840" />
+</div>
+
+### 3. Panel multimedia acoplado, filtros GPU y Zoom 21:9
+Filtros GPU en tiempo real guardados por web con 6 presets (Estándar, Cine OLED, Deportes, Anime, Noche, Levantar sombras), Brillo, Contraste, Saturación, Nitidez, Gamma, Calidez, Zoom 21:9, Refuerzo de audio (200%) y Modo Noche.
+
+<div align="center">
+  <img src="../../assets/demos/demo-filters.webp" alt="3. Panel multimedia acoplado, filtros GPU y Zoom 21:9" width="840" />
+</div>
+
+### 4. Reproductor local y TV en directo (M3U / HLS)
+Reproduce vídeos y audios locales con selección de pista de audio, extracción de subtítulos MKV incrustados, ajuste de sincronía y búsqueda opcional en OpenSubtitles. Importa tus listas M3U/HLS legales con paneles acoplados sin oscurecer el vídeo.
+
+<div align="center">
+  <img src="../../assets/demos/demo-players.webp" alt="4. Reproductor local y TV en directo (M3U / HLS)" width="840" />
+</div>
+
+---
+
 ## Capturas
 
-| Inicio (Oscuro) | Inicio (Claro) |
+| Dark | OLED |
 | :---: | :---: |
-| ![Pantalla de inicio en tema oscuro](../../assets/screenshots/home-dark.png) | ![Pantalla de inicio en tema claro](../../assets/screenshots/home-light.png) |
+| ![Home dark](../../assets/screenshots/home-dark.png) | ![Home OLED](../../assets/screenshots/home-oled.png) |
 
-| Mando y atajos | Ajustes |
+| Light | Controls |
 | :---: | :---: |
-| ![Vista previa y remapeo del mando](../../assets/screenshots/controls.png) | ![Ajustes generales](../../assets/screenshots/settings-general.png) |
+| ![Home light](../../assets/screenshots/home-light.png) | ![Controls](../../assets/screenshots/controls.png) |
+
+| Multi-View | Local Player |
+| :---: | :---: |
+| ![Multi-View](../../assets/screenshots/multiview.png) | ![Local Player](../../assets/screenshots/local-player.png) |
 
 ---
 
 ## ¿Qué es TPP Genetta?
 
-**TPP Genetta** es un centro multimedia gratuito y de código abierto para **Steam Deck** y **PC con Linux** (SteamOS, Bazzite, Ubuntu, Fedora, Arch y otras portátiles PC).
-
-La mayoría de plataformas de streaming no tienen aplicación oficial para Linux ni pensada para sofá y mando. En lugar de pelear con pestañas de navegador o mantener decenas de accesos directos sueltos de Chrome, TPP Genetta reúne tus plataformas favoritas de streaming, TV en directo, deportes, anime, pódcasts y servidores domésticos (**Plex**, **Jellyfin**, **Emby**) en una sola ventana limpia y pensada para mando.
-
-## ¿Qué aporta nuevo frente a Chrome o accesos sueltos?
-
-- **Pensado para mando y sofá** — Funciona desde el primer momento con mandos de Steam Deck, Xbox, PlayStation y Nintendo Switch, con navegación 2D, cursor virtual, vista previa SVG interactiva y atajos de teclado/mando personalizables.
-- **Perfiles realmente aislados** — Cada persona tiene sus propias sesiones, cookies, idioma, accesos, PIN opcional (`scrypt`) y modo infantil con lista blanca estricta de dominios.
-- **Controles multimedia útiles de verdad** — Un **Panel rápido multimedia** acoplado permite ajustar brillo, contraste, saturación y nitidez por GPU (`<feConvolveMatrix>`) guardados por web, velocidad, temporizador de apagado y estadísticas reales de FPS/resolución con recomendación de Hz para OLED.
-- **Picture-in-Picture (PiP) en escritorio** — Mantén un vídeo flotando siempre encima mientras trabajas o navegas (con soporte `kwin_wayland` para el modo escritorio de SteamOS).
-- **Audio y pódcasts en segundo plano** — Sección propia para Spotify, Audible, Pocket Casts, TuneIn e iVoox, con indicador `♪` en la barra y botones de Reproducir/Pausa/Silenciar desde Inicio.
-- **«Seguir viendo» local** — Recuerda por dónde ibas en vídeos largos (`>= 2 min`) solo en tu equipo, sin cuentas en la nube.
-- **Modo incógnito en RAM** — Con un clic abres una sesión 100 % en memoria con protección WebRTC frente a fugas de IP (probado con Netflix DRM).
-- **VPN WireGuard opcional por perfil** — Usa tu propio archivo `.conf` (100 % opcional, sin servidores propios). Se cifra con `AES-256-GCM`, usa `wireproxy v1.1.3` integrado con DNS remoto por SOCKS5, protección WebRTC y **kill switch real** (sin caída a `DIRECT`).
-- **Integración con Steam en un clic** — Añade TPP Genetta como juego ajeno a Steam con carátulas propias desde Ajustes (evita duplicados).
-
-## ¿En qué está basado?
-
-- **Motor:** Chromium mediante [castLabs Electron for Content Security](https://github.com/castlabs/electron-releases) (`v45.5.0+wvcus`) con **Widevine CDM** oficial (`4.10.3112.0`).
-- **Interfaz:** React `19.3.1`, TypeScript `5.9.3` y Vite `8.4.6` con diseño «Sin cajas» en tema oscuro (por defecto) y claro opcional.
-- **VPN opcional:** [wireproxy `v1.1.3`](https://github.com/windtf/wireproxy) (licencia `ISC`), integrado y verificado con `SHA-256`.
-- **User-Agent honesto:** Se identifica como Chrome estándar para Linux; nunca finge ser Windows, macOS ni una Smart TV para saltarse reglas de las plataformas.
+TPP Genetta es un centro multimedia libre y de código abierto para Steam Deck y PCs Linux (SteamOS, Bazzite, Ubuntu, Fedora, Arch). Reúne más de 137 plataformas, TV en directo (M3U/HLS), deportes, anime, pódcast, archivos locales y Plex/Jellyfin/Emby en una sola ventana diseñada para mando.
 
 ## Instalación
 
-Descarga la última versión en [GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest):
-
-| Formato | Recomendado para | Actualizaciones |
-| :--- | :--- | :---: |
-| **`TPP-Genetta-x86_64.AppImage`** | Steam Deck (SteamOS), Bazzite y la mayoría de distros Linux. Compatible con **Añadir a Steam**. | Sí (`SHA-256`) |
-| **`TPP-Genetta-x86_64.tar.gz`** | Archivo portable para equipos Linux sin soporte FUSE/AppImage. | Manual |
-
-### Ejecutar el AppImage
+[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) (`TPP-Genetta-x86_64.AppImage`, `TPP-Genetta-amd64.deb`, `TPP-Genetta-x86_64.tar.gz`, `SHA256SUMS.txt`):
 
 ```bash
 chmod +x TPP-Genetta-x86_64.AppImage
 ./TPP-Genetta-x86_64.AppImage
-```
-
-### Verificar la descarga (`SHA-256`)
-
-Descarga `SHA256SUMS.txt` junto al archivo y ejecuta:
-
-```bash
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
-## Compatibilidad verificada (Steam Deck OLED)
+## Privacidad y límites honestos
 
-Medido en hardware real — consulta [COMPATIBILITY.md](../../COMPATIBILITY.md) para ver los registros completos y la tabla VA-API.
-
-| Servicio | Reproduce | Resolución real | Notas |
-| :--- | :---: | :--- | :--- |
-| Netflix | Sí | `1920×1080` | Widevine ok; también verificado en incógnito (RAM) |
-| DAZN | Sí | `1920×1080` | Widevine ok, 0 fotogramas perdidos |
-| Movistar Plus+ | Sí | `1024×576` – `1920×1080` | Widevine ok con nitidez GPU |
-| YouTube (web) | Sí | `1920×1080` | `VaapiVideoDecoder` AV1 confirmado |
-| Prime Video | Sí | `960×400` | SD sin VMP (límite del servicio en Linux) |
-| Disney+ | Sí | `854×480` | Widevine ok (clip corto de prueba) |
-| Spotify | Sí | Audio | Reproductor web + teclas multimedia MPRIS |
-
-## Privacidad y lo que NO hace a propósito
-
-- **Cero telemetría:** sin analíticas, reportes de fallos, configuración remota ni rastreo.
-- **Sin servidores de TPP:** no se envía nada a ThePuchadesProject.
-- **Solo conexiones directas:** el tráfico va únicamente a las webs que abres, Google para Widevine CDM y GitHub Releases para comprobar actualizaciones (desactivable en Ajustes).
-- **Sin saltarse DRM ni bloqueos regionales:** respeta los límites de calidad y condiciones de cada plataforma en Linux.
-- **Sin servidores VPN propios, sin bloqueador de anuncios, sin sincronización en la nube ni extensiones** en v1.
-- **Sin generación de fotogramas (MAKO / `lsfg-vk`):** probado en Steam Deck OLED y descartado porque Vulkan en Chromium no convive de forma fiable con GPU/VA-API.
+Cero telemetría, sin servidores propios, Escudo offline anti-rastreadores (respetando Widevine), Incógnito en RAM, sin saltarse DRM ni regiones, sin listas M3U precargadas y sin servidores VPN integrados.
 
 ## Compilar desde el código fuente
 
 ```bash
 git clone https://github.com/ThePuchadesProject/TPP-Genetta.git
 cd TPP-Genetta
-pnpm install
-pnpm run typecheck
-pnpm run package:appimage
+npm install
+npm run typecheck
+npm run package:appimage
 ```
 
-Los archivos generados quedan en `release/` (`TPP-Genetta-x86_64.AppImage`, `TPP-Genetta-x86_64.tar.gz` y `SHA256SUMS.txt`).
+## Autor y comentarios
 
-## Errores, sugerencias y compatibilidad
+**José Luis Puchades Nova** · [ThePuchadesProject](https://thepuchadesproject.com) · [GitHub](https://github.com/ThePuchadesProject) · [LinkedIn](https://www.linkedin.com/in/joselupuchades/) · [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose)
 
-¿Has encontrado un fallo, quieres proponer una plataforma/mejora o has probado un servicio?  
-Abre un formulario en [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) (puedes pegar el resumen anónimo desde **Ajustes → Acerca de → Copiar info del sistema**).  
-Para reportes de seguridad privados, usa [GitHub Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories).
+## Licencia
 
-## Documentación
-
-- [SECURITY.md](../../SECURITY.md) — arquitectura de seguridad, modelo de amenaza honesto y privacidad
-- [COMPATIBILITY.md](../../COMPATIBILITY.md) — resultados reales de streaming y VA-API
-- [DECISIONS.md](../../DECISIONS.md) — registro cronológico de decisiones
-- [LEGAL.md](../../LEGAL.md) — licencias, DRM, marcas y cumplimiento
-- [CHANGELOG.md](../../CHANGELOG.md) — historial de versiones
-- [docs/steam-input.md](../steam-input.md) — plantilla recomendada de Steam Input
-- [LICENSE](../../LICENSE) — GNU GPL v3.0 (`GPL-3.0-or-later` con excepción GPLv3 §7 para Widevine)
-
----
-
-<div align="center">
-  <p>Hecho por <strong>The Puchades Project</strong> · <a href="https://thepuchadesproject.com">thepuchadesproject.com</a></p>
-  <p><sub>TPP Genetta es un proyecto independiente y no está afiliado ni respaldado por ninguna plataforma de streaming de terceros.</sub></p>
-</div>
+`GPL-3.0-or-later` + Widevine CDM exception (§7) — [LICENSE](../../LICENSE).

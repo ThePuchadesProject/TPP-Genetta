@@ -1,7 +1,6 @@
 <div align="center">
-  <img src="../../assets/brand/genetta-2048.png" alt="TPP Genetta" width="96" />
-  <h1>TPP Genetta</h1>
-  <p><strong>Steam Deck과 Linux를 위한 TV 스타일 웹 미디어 허브에서 스트리밍, 라이브 TV, 스포츠, 애니메이션, 팟캐스트를 한곳에 모으세요.</strong></p>
+  <img src="../../assets/brand/genetta-wordmark.png" alt="TPP Genetta" width="460" />
+  <p><strong>스트리밍, 라이브 TV, 스포츠, 애니, 팟캐스트, 로컬 미디어를 하나로 모은 Steam Deck 및 Linux용 TV 스타일 미디어 허브.</strong></p>
 
   <p>
     <a href="https://github.com/ThePuchadesProject/TPP-Genetta/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E14C79?style=flat-square" alt="License: GPL-3.0-or-later" /></a>
@@ -37,32 +36,61 @@
 
 ---
 
-<div>
+## 비주얼 투어
+
+### 1. 깔끔한 홈, 테마 및 개인화
+시계, 프로필 메뉴, 다크 / OLED / 라이트 테마, 7가지 강조색, 목록/그리드 보기.
+
+<div align="center">
+  <img src="../../assets/demos/demo-home.webp" alt="1. 깔끔한 홈, 테마 및 개인화" width="840" />
+</div>
+
+### 2. 멀티뷰 (2~4화면 + PiP 오버레이)
+16개 레이아웃, 솔로 오디오, 장면 저장 및 4~12개 탭 설정으로 최대 4화면 동시 시청.
+
+<div align="center">
+  <img src="../../assets/demos/demo-multiview.webp" alt="2. 멀티뷰 (2~4화면 + PiP 오버레이)" width="840" />
+</div>
+
+### 3. GPU 필터 및 21:9 줌
+6가지 프리셋(시네마 OLED, 스포츠, 애니, 야간…), 감마, 색온도, 선명도, 21:9 줌 및 200% 오디오 부스트.
+
+<div align="center">
+  <img src="../../assets/demos/demo-filters.webp" alt="3. GPU 필터 및 21:9 줌" width="840" />
+</div>
+
+### 4. 로컬 플레이어 및 라이브 TV (M3U / HLS)
+다중 오디오, MKV 내장 자막 추출, OpenSubtitles 검색 지원 로컬 플레이어 및 도킹 패널형 M3U/HLS TV.
+
+<div align="center">
+  <img src="../../assets/demos/demo-players.webp" alt="4. 로컬 플레이어 및 라이브 TV (M3U / HLS)" width="840" />
+</div>
+
+---
 
 ## 스크린샷
 
-| Home (Dark) | Home (Light) |
+| Dark | OLED |
 | :---: | :---: |
-| ![Dark theme](../../assets/screenshots/home-dark.png) | ![Light theme](../../assets/screenshots/home-light.png) |
+| ![Home dark](../../assets/screenshots/home-dark.png) | ![Home OLED](../../assets/screenshots/home-oled.png) |
 
-| Controls | Settings |
+| Light | Controls |
 | :---: | :---: |
-| ![Controls](../../assets/screenshots/controls.png) | ![Settings](../../assets/screenshots/settings-general.png) |
+| ![Home light](../../assets/screenshots/home-light.png) | ![Controls](../../assets/screenshots/controls.png) |
+
+| Multi-View | Local Player |
+| :---: | :---: |
+| ![Multi-View](../../assets/screenshots/multiview.png) | ![Local Player](../../assets/screenshots/local-player.png) |
+
+---
 
 ## TPP Genetta란?
 
-**TPP Genetta**는 **Steam Deck**과 **Linux PC**를 위한 무료 오픈소스 미디어 허브입니다. 스트리밍, 라이브 TV, 스포츠, 애니메이션, 팟캐스트, **Plex/Jellyfin/Emby** 서버를 컨트롤러 친화적인 하나의 앱으로 통합합니다.
-
-- 선택적 PIN(`scrypt`)과 어린이 모드를 갖춘 격리된 프로필.
-- Steam Deck, Xbox, PlayStation, Switch 컨트롤러 및 SVG 리맵 지원.
-- 이미지 필터, GPU 선명도, 취침 타이머, 실시간 통계를 담은 빠른 미디어 패널.
-- 데스크톱 PiP, 백그라운드 오디오 제어, 로컬 계속 시청하기.
-- RAM 시크릿 모드(Netflix DRM 확인) 및 선택적 WireGuard VPN(`wireproxy v1.1.3`, 실 킬 스위치).
-- 안전한 JSON 백업, 로컬 데이터 요약, 17개 언어(아랍어 RTL 포함), 텔레메트리 없음.
+Steam Deck 및 Linux용 무료 오픈소스 미디어 허브. 137개 이상의 서비스, M3U/HLS TV, 로컬 파일, Plex/Jellyfin/Emby를 하나의 창으로 통합합니다.
 
 ## 설치
 
-[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) — `TPP-Genetta-x86_64.AppImage` / `TPP-Genetta-x86_64.tar.gz` / `SHA256SUMS.txt`
+[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) (`TPP-Genetta-x86_64.AppImage`, `TPP-Genetta-amd64.deb`, `TPP-Genetta-x86_64.tar.gz`, `SHA256SUMS.txt`):
 
 ```bash
 chmod +x TPP-Genetta-x86_64.AppImage
@@ -70,16 +98,24 @@ chmod +x TPP-Genetta-x86_64.AppImage
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
-## 피드백 및 버그 신고
+## 개인정보 보호
 
-[GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) · [Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories)
+텔레메트리 제로, TPP 서버 없음, 선택형 오프라인 쉴드, RAM 시크릿 및 DRM 우회 없음.
 
-[SECURITY.md](../../SECURITY.md) · [COMPATIBILITY.md](../../COMPATIBILITY.md) · [DECISIONS.md](../../DECISIONS.md) · [LEGAL.md](../../LEGAL.md) · [CHANGELOG.md](../../CHANGELOG.md) · [steam-input.md](../steam-input.md) · [LICENSE](../../LICENSE)
+## 소스에서 빌드
 
-</div>
+```bash
+git clone https://github.com/ThePuchadesProject/TPP-Genetta.git
+cd TPP-Genetta
+npm install
+npm run typecheck
+npm run package:appimage
+```
 
----
+## 제작자
 
-<div align="center">
-  <p><strong>The Puchades Project</strong> · <a href="https://thepuchadesproject.com">thepuchadesproject.com</a></p>
-</div>
+**José Luis Puchades Nova** · [ThePuchadesProject](https://thepuchadesproject.com) · [GitHub](https://github.com/ThePuchadesProject) · [LinkedIn](https://www.linkedin.com/in/joselupuchades/) · [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose)
+
+## 라이선스
+
+`GPL-3.0-or-later` + Widevine CDM exception (§7) — [LICENSE](../../LICENSE).

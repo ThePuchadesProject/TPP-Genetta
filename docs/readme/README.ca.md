@@ -1,14 +1,13 @@
 <div align="center">
-  <img src="../../assets/brand/genetta-2048.png" alt="TPP Genetta" width="96" />
-  <h1>TPP Genetta</h1>
-  <p><strong>El teu streaming, TV en directe, esports, anime i pòdcasts en un centre tipus TV creat per a Steam Deck i Linux.</strong></p>
+  <img src="../../assets/brand/genetta-wordmark.png" alt="TPP Genetta" width="460" />
+  <p><strong>El teu streaming, TV en directe, esports, anime, pòdcasts i fitxers locals en un sol centre estil TV per a Steam Deck i Linux.</strong></p>
 
   <p>
-    <a href="https://github.com/ThePuchadesProject/TPP-Genetta/blob/main/LICENSE"><img src="https://img.shields.io/badge/Llic%C3%A8ncia-GPL--3.0--or--later-E14C79?style=flat-square" alt="Llicència: GPL-3.0-or-later" /></a>
-    <img src="https://img.shields.io/badge/Plataforma-Linux%20x86__64-1B202B?style=flat-square" alt="Plataforma: Linux x86_64" />
+    <a href="https://github.com/ThePuchadesProject/TPP-Genetta/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E14C79?style=flat-square" alt="License: GPL-3.0-or-later" /></a>
+    <img src="https://img.shields.io/badge/Platform-Linux%20x86__64-1B202B?style=flat-square" alt="Platform: Linux x86_64" />
     <img src="https://img.shields.io/badge/DRM-Widevine%20CDM-1B202B?style=flat-square" alt="DRM: Widevine CDM" />
-    <img src="https://img.shields.io/badge/Telemetria-Zero-872E48?style=flat-square" alt="Telemetria: Zero" />
-    <img src="https://img.shields.io/badge/Idiomes-18-1B202B?style=flat-square" alt="Idiomes: 18" />
+    <img src="https://img.shields.io/badge/Telemetry-Zero-872E48?style=flat-square" alt="Telemetry: Zero" />
+    <img src="https://img.shields.io/badge/Languages-20-1B202B?style=flat-square" alt="Languages: 20" />
   </p>
 
   <p>
@@ -37,81 +36,86 @@
 
 ---
 
+## Recorregut visual
+
+### 1. Inici net, temes i personalització
+Barra superior amb rellotge, menú de perfil compacte, temes Fosc, OLED pur i Clar, 7 accents, vistes Llista/Graella i favorits fixats.
+
+<div align="center">
+  <img src="../../assets/demos/demo-home.webp" alt="1. Inici net, temes i personalització" width="840" />
+</div>
+
+### 2. Multipantalla (2–4 emissions + PiP superposat)
+Mira fins a 4 emissions simultànies en 16 distribucions (50/50, 70/30, 16:9 centrat, 2×2 i PiP superposat 1+1 / 1+2), Només àudio, escenes desades i 4–12 pestanyes configurables.
+
+<div align="center">
+  <img src="../../assets/demos/demo-multiview.webp" alt="2. Multipantalla (2–4 emissions + PiP superposat)" width="840" />
+</div>
+
+### 3. Panell multimèdia acoblat, filtres GPU i Zoom 21:9
+Filtres GPU en temps real per web amb 6 preajustaments (Estàndard, Cinema OLED, Esports, Anime, Nit, Aixecar ombres), Gamma, Calidesa, Nitidesa, Zoom 21:9 i Reforç d'àudio (200%).
+
+<div align="center">
+  <img src="../../assets/demos/demo-filters.webp" alt="3. Panell multimèdia acoblat, filtres GPU i Zoom 21:9" width="840" />
+</div>
+
+### 4. Reproductor local i TV en directe (M3U / HLS)
+Reprodueix vídeos i àudios locals amb pista d'àudio seleccionable, extracció de subtítols MKV incrustats i cerca opcional a OpenSubtitles. Importa llistes M3U/HLS legals amb panells acoblats.
+
+<div align="center">
+  <img src="../../assets/demos/demo-players.webp" alt="4. Reproductor local i TV en directe (M3U / HLS)" width="840" />
+</div>
+
+---
+
 ## Captures
 
-| Inici (Fosc) | Inici (Clar) |
+| Dark | OLED |
 | :---: | :---: |
-| ![Pantalla d'inici en tema fosc](../../assets/screenshots/home-dark.png) | ![Pantalla d'inici en tema clar](../../assets/screenshots/home-light.png) |
+| ![Home dark](../../assets/screenshots/home-dark.png) | ![Home OLED](../../assets/screenshots/home-oled.png) |
 
-| Comandament i dreceres | Configuració |
+| Light | Controls |
 | :---: | :---: |
-| ![Vista prèvia i remapatge del comandament](../../assets/screenshots/controls.png) | ![Configuració general](../../assets/screenshots/settings-general.png) |
+| ![Home light](../../assets/screenshots/home-light.png) | ![Controls](../../assets/screenshots/controls.png) |
+
+| Multi-View | Local Player |
+| :---: | :---: |
+| ![Multi-View](../../assets/screenshots/multiview.png) | ![Local Player](../../assets/screenshots/local-player.png) |
 
 ---
 
 ## Què és TPP Genetta?
 
-**TPP Genetta** és un centre multimèdia gratuït i de codi obert per a **Steam Deck** i **PC amb Linux** (SteamOS, Bazzite, Ubuntu, Fedora, Arch i altres portàtils PC).
-
-La majoria de plataformes de streaming no disposen d'aplicació oficial per a Linux ni adaptada a sofà i comandament. En lloc de gestionar pestanyes soltes o desenes de dreceres de Chrome, TPP Genetta aplega les teues plataformes preferides de streaming, TV en directe, esports, anime, pòdcasts i servidors propis (**Plex**, **Jellyfin**, **Emby**) en una sola finestra neta.
-
-## Què aporta de nou respecte a Chrome o dreceres soltes?
-
-- **Pensat per a comandament i sofà** — Funciona amb comandaments de Steam Deck, Xbox, PlayStation i Nintendo Switch, amb navegació 2D, cursor virtual, vista prèvia SVG interactiva i dreceres personalitzables.
-- **Perfils realment aïllats** — Cada persona té les seues sessions, galetes, idioma, dreceres, PIN opcional (`scrypt`) i mode infantil amb llista blanca estricta de dominis.
-- **Controls multimèdia útils** — Un **Panell ràpid multimèdia** acoblat permet ajustar brillantor, contrast, saturació i nitidesa GPU (`<feConvolveMatrix>`) desats per web, velocitat, temporitzador i estadístiques reals amb recomanació de Hz OLED.
-- **Picture-in-Picture (PiP) a l'escriptori** — Mantén un vídeo flotant damunt de la resta de finestres (amb assistent `kwin_wayland` per al mode escriptori de SteamOS).
-- **Àudio i pòdcasts en segon pla** — Secció pròpia per a Spotify, Audible, Pocket Casts, TuneIn i iVoox, amb indicador `♪` i controls des d'Inici.
-- **«Continuar mirant» local** — Recorda on eres en vídeos llargs (`>= 2 min`) només al teu dispositiu.
-- **Mode d'incògnit en RAM** — Sessió 100 % en memòria amb protecció WebRTC (verificat amb Netflix DRM).
-- **VPN WireGuard opcional per perfil** — Porta el teu `.conf` (100 % opcional, sense servidors propis), xifrat amb `AES-256-GCM`, `wireproxy v1.1.3` integrat, DNS remot SOCKS5 i **kill switch real**.
-- **Integració amb Steam en un clic** — Afegeix TPP Genetta com a joc no de Steam amb caràtules pròpies des de Configuració.
-
-## En què està basat?
-
-- **Motor:** Chromium mitjançant [castLabs Electron for Content Security](https://github.com/castlabs/electron-releases) (`v45.5.0+wvcus`) amb **Widevine CDM** oficial (`4.10.3112.0`).
-- **Interfície:** React `19.3.1`, TypeScript `5.9.3` i Vite `8.4.6` amb disseny «Sense caixes» en tema fosc i clar opcional.
-- **VPN opcional:** [wireproxy `v1.1.3`](https://github.com/windtf/wireproxy) (`ISC`), verificat amb `SHA-256`.
-- **User-Agent honest:** S'identifica com a Chrome estàndard per a Linux.
+TPP Genetta és un centre multimèdia lliure i de codi obert per a Steam Deck i Linux. Reuneix més de 137 plataformes, TV M3U/HLS, esports, anime, pòdcasts, fitxers locals i Plex/Jellyfin/Emby en una sola finestra per a comandament.
 
 ## Instal·lació
 
-Descarrega l'última versió a [GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest):
-
-| Format | Recomanat per a | Actualitzacions |
-| :--- | :--- | :---: |
-| **`TPP-Genetta-x86_64.AppImage`** | Steam Deck (SteamOS), Bazzite i la majoria de distros Linux. | Sí (`SHA-256`) |
-| **`TPP-Genetta-x86_64.tar.gz`** | Arxiu portable per a Linux sense suport FUSE/AppImage. | Manual |
+[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) (`TPP-Genetta-x86_64.AppImage`, `TPP-Genetta-amd64.deb`, `TPP-Genetta-x86_64.tar.gz`, `SHA256SUMS.txt`):
 
 ```bash
 chmod +x TPP-Genetta-x86_64.AppImage
 ./TPP-Genetta-x86_64.AppImage
-# Verificació SHA-256:
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
-## Compatibilitat verificada (Steam Deck OLED)
+## Privadesa i límits honestos
 
-Consulta [COMPATIBILITY.md](../../COMPATIBILITY.md) per als registres complets i la taula VA-API.
+Zero telemetria, sense servidors propis, Escut fora de línia, Incògnit en RAM, sense eludir DRM ni regions, sense llistes M3U precarregades ni servidors VPN integrats.
 
-- **Netflix:** `1920×1080` (també verificat en incògnit en RAM)
-- **DAZN:** `1920×1080` (0 fotogrames perduts)
-- **Movistar Plus+:** `1024×576` – `1920×1080` (amb nitidesa GPU)
-- **YouTube (web):** `1920×1080` (`VaapiVideoDecoder` AV1 confirmat)
-- **Prime Video:** `960×400` (SD sense VMP a Linux)
-- **Disney+:** `854×480` (clip curt de prova)
-- **Spotify:** Àudio + tecles multimèdia MPRIS
+## Compilar des del codi font
 
-## Privacitat i documentació
+```bash
+git clone https://github.com/ThePuchadesProject/TPP-Genetta.git
+cd TPP-Genetta
+npm install
+npm run typecheck
+npm run package:appimage
+```
 
-- **Zero telemetria** i **sense servidors de TPP**.
-- Connexions directes només als llocs web que obres, Google (Widevine CDM) i GitHub Releases (actualitzacions opcionals).
-- **Errors i suggeriments:** [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) (i [Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories) per a seguretat en privat).
-- Documentació: [SECURITY.md](../../SECURITY.md) · [COMPATIBILITY.md](../../COMPATIBILITY.md) · [DECISIONS.md](../../DECISIONS.md) · [LEGAL.md](../../LEGAL.md) · [CHANGELOG.md](../../CHANGELOG.md) · [steam-input.md](../steam-input.md) · [LICENSE](../../LICENSE).
+## Autor i comentaris
 
----
+**José Luis Puchades Nova** · [ThePuchadesProject](https://thepuchadesproject.com) · [GitHub](https://github.com/ThePuchadesProject) · [LinkedIn](https://www.linkedin.com/in/joselupuchades/) · [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose)
 
-<div align="center">
-  <p>Fet per <strong>The Puchades Project</strong> · <a href="https://thepuchadesproject.com">thepuchadesproject.com</a></p>
-  <p><sub>TPP Genetta és un projecte independent i no està afiliat ni avalat per cap plataforma de streaming de tercers.</sub></p>
-</div>
+## Llicència
+
+`GPL-3.0-or-later` + Widevine CDM exception (§7) — [LICENSE](../../LICENSE).

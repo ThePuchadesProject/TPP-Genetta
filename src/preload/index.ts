@@ -182,6 +182,33 @@ contextBridge.exposeInMainWorld('genetta', {
   getM3uFilter: () => ipcRenderer.invoke('m3u:get-filter'),
   setM3uFilter: (filter: Partial<ImageFilterProfile>) =>
     ipcRenderer.invoke('m3u:set-filter', filter),
+  pickLocalMediaFiles: () => ipcRenderer.invoke('local:pick-files'),
+  pickLocalMediaFolder: () => ipcRenderer.invoke('local:pick-folder'),
+  pickLocalSubtitle: () => ipcRenderer.invoke('local:pick-subtitle'),
+  setLocalMediaPlaying: (playing: boolean) =>
+    ipcRenderer.invoke('local:set-playing', playing),
+  setLocalMediaActive: (active: boolean) =>
+    ipcRenderer.invoke('local:set-active', active),
+  getLocalMediaFilter: () => ipcRenderer.invoke('local:get-filter'),
+  setLocalMediaFilter: (filter: Partial<ImageFilterProfile>) =>
+    ipcRenderer.invoke('local:set-filter', filter),
+  probeLocalMedia: (token: string) => ipcRenderer.invoke('local:probe-media', token),
+  extractLocalSubtitle: (token: string, streamIndex: number) =>
+    ipcRenderer.invoke('local:extract-subtitle', token, streamIndex),
+  searchOnlineSubtitles: (payload: {
+    token: string;
+    query?: string;
+    language?: string;
+  }) => ipcRenderer.invoke('local:search-subtitles', payload),
+  downloadOnlineSubtitle: (fileId: number) =>
+    ipcRenderer.invoke('local:download-subtitle', fileId),
+  saveLocalSubtitle: (payload: {
+    token: string;
+    rawText: string;
+    language?: string;
+  }) => ipcRenderer.invoke('local:save-subtitle', payload),
+  openSubtitleWebSearch: (query: string, language?: string) =>
+    ipcRenderer.invoke('local:open-subtitle-web-search', query, language),
   onSleepTimerFired: (cb: () => void) => {
     const listener = () => cb();
     ipcRenderer.on('media:sleep-fired', listener);

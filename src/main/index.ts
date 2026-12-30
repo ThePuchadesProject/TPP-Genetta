@@ -9,6 +9,7 @@ import {
   nativeImage,
   nativeTheme,
   powerSaveBlocker,
+  protocol,
   session,
   shell,
 } from 'electron';
@@ -47,7 +48,12 @@ import {
   isTrackerUrl,
   validateServiceUrl,
 } from './security.js';
-import { GenettaStore, clampImageFilter, readVideoDecodeModeSync } from './store.js';
+import {
+  GenettaStore,
+  clampImageFilter,
+  detectSystemLocale,
+  readVideoDecodeModeSync,
+} from './store.js';
 import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
 import { addToSteam, isAddedToSteam, isGamingMode, isSteamOS } from './steam.js';
 import { GenettaUpdater } from './updater.js';
@@ -84,6 +90,39 @@ import {
   getSlotCountForLayout,
   isOverlayMultiViewLayout,
 } from './multiview.js';
+import {
+  AUDIO_EXTENSIONS,
+  SUBTITLE_EXTENSIONS,
+  VIDEO_EXTENSIONS,
+  clearLocalMediaTokens,
+  extractEmbeddedSubtitle,
+  handleLocalMediaRequest,
+  loadSubtitleFile,
+  probeLocalMediaTracks,
+  registerLocalMediaFiles,
+  resolveLocalMediaToken,
+  saveSubtitleBesideToken,
+  scanFolderForLocalMedia,
+} from './localMedia.js';
+import {
+  buildWebSubtitleSearchUrl,
+  computeOpenSubtitlesHash,
+  downloadOpenSubtitle,
+  parseMediaFilename,
+  searchOpenSubtitles,
+} from './subtitles.js';
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'genetta-media',
+    privileges: {
+      standard: true,
+      secure: true,
+      stream: true,
+      supportFetchAPI: true,
+    },
+  },
+]);
 
 const WEB_BAR_HEIGHT = 40;
 const PIP_BAR_HEIGHT = 40;
@@ -92,7 +131,11 @@ const PIP_DEFAULT_HEIGHT = 270;
 const PIP_MIN_WIDTH = 320;
 const PIP_MIN_HEIGHT = 180;
 const MEDIA_PANEL_WIDTH = 310;
-const MAX_TABS = 4;
+const MAX_MULTIVIEW_SLOTS = 4;
+
+function getMaxTabs(): number {
+  return store ? store.getSettings().maxTabs : 8;
+}
 
 interface ManagedTab {
   id: string;
@@ -107,6 +150,7 @@ interface ManagedTab {
 }
 
 const videoDecodeMode = readVideoDecodeModeSync(app.getPath('userData'));
+app.commandLine.appendSwitch('enable-blink-features', 'AudioVideoTracks');
 if (videoDecodeMode === 'software') {
   app.commandLine.appendSwitch('disable-accelerated-video-decode');
 } else {
@@ -134,6 +178,8 @@ const incognitoFilters = new Map<string, ImageFilterProfile>();
 let incognitoM3uState: M3uStatePayload = { playlists: [], favoriteUrls: [] };
 let m3uPlaying = false;
 let liveTvActive = false;
+let localPlayerPlaying = false;
+let localPlayerActive = false;
 let webVisible = false;
 let webBarVisible = true;
 let mediaPanelOpen = false;
@@ -202,7 +248,7 @@ function snapshotActiveProfileSessionUrls(profileIdOverride?: string | null): vo
     const raw = wc.getURL();
     if (!raw.startsWith('https://') && !raw.startsWith('http://')) continue;
     urls.push(raw);
-    if (urls.length >= MAX_TABS) break;
+    if (urls.length >= getMaxTabs()) break;
   }
   store.setProfileLastSessionUrls(pid, urls);
 }
@@ -248,7 +294,7 @@ function restoreProfileTabsInBackground(profileId: string): void {
 
   const createdIds: string[] = [];
   for (const rawUrl of savedUrls) {
-    if (createdIds.length >= MAX_TABS) break;
+    if (createdIds.length >= getMaxTabs()) break;
     const checked = validateServiceUrl(rawUrl);
     if (!checked.ok || !checked.url) continue;
     if (profile.isKids && !isHostAllowedForKids(checked.url, profile.allowedDomains)) {
@@ -276,6 +322,7 @@ function isHeadlessCaptureMode(): boolean {
   return Boolean(
     process.env.GENETTA_CAPTURE_SCREENSHOTS ||
       process.env.GENETTA_RECORD_DEMO ||
+      process.env.GENETTA_RECORD_SUITE ||
       process.env.GENETTA_CAPTURE_WELCOME,
   );
 }
@@ -1019,7 +1066,7 @@ function updatePowerSaveBlocker(): void {
       }
     }
   }
-  if (enabled && (anyAudible || m3uPlaying)) {
+  if (enabled && (anyAudible || m3uPlaying || localPlayerPlaying)) {
     if (powerSaveBlockerId === null || !powerSaveBlocker.isStarted(powerSaveBlockerId)) {
       powerSaveBlockerId = powerSaveBlocker.start('prevent-display-sleep');
     }
@@ -1145,7 +1192,7 @@ function getWebState(): WebStatePayload {
     visible: webVisible && Boolean(activeTab),
     tabs: tabInfos,
     activeTabId,
-    maxTabs: MAX_TABS,
+    maxTabs: getMaxTabs(),
     barVisible: webBarVisible,
     isFullscreen: mainWindow ? mainWindow.isFullScreen() : false,
     isPip: pipMode,
@@ -1448,7 +1495,7 @@ function destroyTab(tabId: string): void {
     activeTabId = tabOrder.length > 0 ? tabOrder[tabOrder.length - 1] : null;
   }
   if (tabOrder.length === 0) {
-    if (pipMode && !liveTvActive) {
+    if (pipMode && !liveTvActive && !localPlayerActive) {
       setPipMode(false);
     }
     webVisible = false;
@@ -1509,8 +1556,9 @@ function setPipMode(next: boolean): boolean {
 
   if (next) {
     if (isGamingMode()) return false;
-    if ((!webVisible || !activeTabId) && !liveTvActive) return false;
-    if (!liveTvActive && multiViewLayout !== 'single') return false;
+    const standalonePlayer = liveTvActive || localPlayerActive;
+    if ((!webVisible || !activeTabId) && !standalonePlayer) return false;
+    if (!standalonePlayer && multiViewLayout !== 'single') return false;
     void ensureKWinPipHelper();
     if (mainWindow.isFullScreen()) {
       mainWindow.setFullScreen(false);
@@ -1689,8 +1737,14 @@ function handleGlobalShortcutInput(
     return;
   }
 
-  if (combo === shortcuts.togglePip && (liveTvActive || (webVisible && activeTabId))) {
-    if (!pipMode && (isGamingMode() || (!liveTvActive && multiViewLayout !== 'single'))) {
+  if (
+    combo === shortcuts.togglePip &&
+    (liveTvActive || localPlayerActive || (webVisible && activeTabId))
+  ) {
+    if (
+      !pipMode &&
+      (isGamingMode() || (!liveTvActive && !localPlayerActive && multiViewLayout !== 'single'))
+    ) {
       return;
     }
     event.preventDefault();
@@ -1839,6 +1893,9 @@ function enterIncognito(): void {
   destroyAllTabs();
   m3uPlaying = false;
   liveTvActive = false;
+  localPlayerPlaying = false;
+  localPlayerActive = false;
+  clearLocalMediaTokens();
   resetBlockedRequestsCount();
   vpnTransientError = undefined;
   void vpnManager?.stop(activeProfileId ? getProfileSession(activeProfileId) : undefined);
@@ -1854,6 +1911,9 @@ async function exitIncognito(): Promise<void> {
   destroyAllTabs();
   m3uPlaying = false;
   liveTvActive = false;
+  localPlayerPlaying = false;
+  localPlayerActive = false;
+  clearLocalMediaTokens();
   resetBlockedRequestsCount();
   incognitoFilters.clear();
   incognitoM3uState = { playlists: [], favoriteUrls: [] };
@@ -2019,6 +2079,8 @@ function createTabForProfile(
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
     },
   });
 
@@ -2073,7 +2135,7 @@ function createTabForProfile(
         return { action: 'deny' };
       }
       if (
-        tabs.size < MAX_TABS &&
+        tabs.size < getMaxTabs() &&
         (disposition === 'background-tab' ||
           disposition === 'foreground-tab' ||
           disposition === 'new-window')
@@ -2220,7 +2282,7 @@ function registerIpcHandlers(): void {
     applyAppTheme(updated.theme);
     gamepad?.setSettings(updated.gamepad);
     updatePowerSaveBlocker();
-    if (obj.blockTrackers !== undefined) {
+    if (obj.blockTrackers !== undefined || obj.maxTabs !== undefined) {
       emitWebState();
     }
     return updated;
@@ -2326,6 +2388,9 @@ function registerIpcHandlers(): void {
         destroyAllTabs();
         m3uPlaying = false;
         liveTvActive = false;
+        localPlayerPlaying = false;
+        localPlayerActive = false;
+        clearLocalMediaTokens();
         updatePowerSaveBlocker();
         vpnTransientError = undefined;
         await vpnManager?.stop(getProfileSession(profileId));
@@ -2769,8 +2834,8 @@ function registerIpcHandlers(): void {
       const wantForceNew = Boolean(forceNewTab);
 
       // Reuse an existing tab when resuming from Continue watching (exact URL match)
-      // or when already at MAX_TABS (so clicking an open site switches cleanly instead of erroring).
-      if ((resumePos !== undefined || tabs.size >= MAX_TABS) && !wantForceNew) {
+      // or when already at maxTabs (so clicking an open site switches cleanly instead of erroring).
+      if ((resumePos !== undefined || tabs.size >= getMaxTabs()) && !wantForceNew) {
         for (const id of tabOrder) {
           const tab = tabs.get(id);
           const wc = getLiveWebContents(tab);
@@ -2792,7 +2857,7 @@ function registerIpcHandlers(): void {
         }
       }
 
-      if (tabs.size >= MAX_TABS) {
+      if (tabs.size >= getMaxTabs()) {
         return { ok: false, error: 'max-tabs' };
       }
 
@@ -2819,7 +2884,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('web:duplicate-site-tab', (event) => {
     assertTrustedIpcSender(event);
     if (!incognitoActive && !activeProfileId) return { ok: false, error: 'no-profile' };
-    if (tabs.size >= MAX_TABS) {
+    if (tabs.size >= getMaxTabs()) {
       return { ok: false, error: 'max-tabs' };
     }
     const currentTab = activeTabId ? tabs.get(activeTabId) : undefined;
@@ -3215,7 +3280,7 @@ function registerIpcHandlers(): void {
         typeof slotIndex !== 'number' ||
         !Number.isInteger(slotIndex) ||
         slotIndex < 0 ||
-        slotIndex >= MAX_TABS ||
+        slotIndex >= MAX_MULTIVIEW_SLOTS ||
         typeof tabId !== 'string' ||
         !tabs.has(tabId)
       ) {
@@ -3369,7 +3434,7 @@ function registerIpcHandlers(): void {
       if (!checked.ok || !checked.url) continue;
       urls.push(checked.url);
       titles.push((wc.getTitle() || tab.fallbackTitle || extractDomain(checked.url) || checked.url).slice(0, 60));
-      if (urls.length >= MAX_TABS) break;
+      if (urls.length >= MAX_MULTIVIEW_SLOTS) break;
     }
     if (urls.length < 2) {
       return { ok: false, error: 'need-two-tabs' };
@@ -3417,7 +3482,7 @@ function registerIpcHandlers(): void {
       const checked = validateServiceUrl(rawUrl);
       if (!checked.ok || !checked.url) continue;
       validUrls.push(checked.url);
-      if (validUrls.length >= MAX_TABS) break;
+      if (validUrls.length >= MAX_MULTIVIEW_SLOTS) break;
     }
     if (validUrls.length < 2) return { ok: false, error: 'invalid' };
 
@@ -3934,7 +3999,12 @@ function registerIpcHandlers(): void {
   ipcMain.handle('m3u:set-active', (event, active: unknown) => {
     assertTrustedIpcSender(event);
     liveTvActive = Boolean(active);
-    if (!liveTvActive && (pipMode || returnToPipAfterFullscreen) && !webVisible) {
+    if (
+      !liveTvActive &&
+      !localPlayerActive &&
+      (pipMode || returnToPipAfterFullscreen) &&
+      !webVisible
+    ) {
       setPipMode(false);
     }
   });
@@ -3962,6 +4032,220 @@ function registerIpcHandlers(): void {
       return store.setServiceFilter(activeProfileId, '__genetta_m3u__', raw);
     },
   );
+
+  ipcMain.handle('local:pick-files', async (event) => {
+    assertTrustedIpcSender(event);
+    const mediaExts = Array.from(
+      new Set([
+        ...Array.from(VIDEO_EXTENSIONS).map((e) => e.slice(1)),
+        ...Array.from(AUDIO_EXTENSIONS).map((e) => e.slice(1)),
+      ]),
+    );
+    const opts: Electron.OpenDialogOptions = {
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Media', extensions: mediaExts }],
+    };
+    const res = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, opts)
+      : await dialog.showOpenDialog(opts);
+    if (res.canceled || res.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    return { ok: true, items: registerLocalMediaFiles(res.filePaths) };
+  });
+
+  ipcMain.handle('local:pick-folder', async (event) => {
+    assertTrustedIpcSender(event);
+    const opts: Electron.OpenDialogOptions = {
+      properties: ['openDirectory'],
+    };
+    const res = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, opts)
+      : await dialog.showOpenDialog(opts);
+    if (res.canceled || res.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    return { ok: true, items: scanFolderForLocalMedia(res.filePaths[0]) };
+  });
+
+  ipcMain.handle('local:pick-subtitle', async (event) => {
+    assertTrustedIpcSender(event);
+    const opts: Electron.OpenDialogOptions = {
+      properties: ['openFile'],
+      filters: [
+        {
+          name: 'Subtitles',
+          extensions: Array.from(SUBTITLE_EXTENSIONS).map((e) => e.slice(1)),
+        },
+      ],
+    };
+    const res = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, opts)
+      : await dialog.showOpenDialog(opts);
+    if (res.canceled || res.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    const loaded = loadSubtitleFile(res.filePaths[0]);
+    if (!loaded) {
+      return { ok: false, error: 'invalid-subtitle' };
+    }
+    return { ok: true, name: loaded.name, vttText: loaded.vttText };
+  });
+
+  ipcMain.handle('local:set-playing', (event, playing: unknown) => {
+    assertTrustedIpcSender(event);
+    localPlayerPlaying = Boolean(playing);
+    updatePowerSaveBlocker();
+  });
+
+  ipcMain.handle('local:set-active', (event, active: unknown) => {
+    assertTrustedIpcSender(event);
+    localPlayerActive = Boolean(active);
+    if (
+      !localPlayerActive &&
+      !liveTvActive &&
+      (pipMode || returnToPipAfterFullscreen) &&
+      !webVisible
+    ) {
+      setPipMode(false);
+    }
+  });
+
+  ipcMain.handle('local:get-filter', (event) => {
+    assertTrustedIpcSender(event);
+    if (incognitoActive) {
+      return incognitoFilters.get('__genetta_local__') ?? { ...DEFAULT_IMAGE_FILTER };
+    }
+    if (!activeProfileId) return { ...DEFAULT_IMAGE_FILTER };
+    return store.getServiceFilter(activeProfileId, '__genetta_local__');
+  });
+
+  ipcMain.handle(
+    'local:set-filter',
+    (event, patch: unknown): ImageFilterProfile => {
+      assertTrustedIpcSender(event);
+      const raw = (patch && typeof patch === 'object' ? patch : {}) as Partial<ImageFilterProfile>;
+      if (incognitoActive) {
+        const clamped = clampImageFilter(raw);
+        incognitoFilters.set('__genetta_local__', clamped);
+        return clamped;
+      }
+      if (!activeProfileId) return clampImageFilter(raw);
+      return store.setServiceFilter(activeProfileId, '__genetta_local__', raw);
+    },
+  );
+
+  ipcMain.handle('local:probe-media', async (event, token: unknown) => {
+    assertTrustedIpcSender(event);
+    if (typeof token !== 'string' || !token) {
+      return {
+        ffprobeAvailable: false,
+        audioTracks: [],
+        subtitleTracks: [],
+        parsedQuery: { query: '', isEpisode: false },
+      };
+    }
+    const filePath = resolveLocalMediaToken(token);
+    const parsedQuery = filePath
+      ? parseMediaFilename(path.basename(filePath))
+      : { query: '', isEpisode: false };
+    const probe = await probeLocalMediaTracks(token);
+    return { ...probe, parsedQuery };
+  });
+
+  ipcMain.handle(
+    'local:extract-subtitle',
+    async (event, token: unknown, streamIndex: unknown) => {
+      assertTrustedIpcSender(event);
+      if (typeof token !== 'string' || typeof streamIndex !== 'number') {
+        return { ok: false, error: 'invalid-stream' };
+      }
+      return extractEmbeddedSubtitle(token, streamIndex);
+    },
+  );
+
+  ipcMain.handle('local:search-subtitles', async (event, payload: unknown) => {
+    assertTrustedIpcSender(event);
+    const apiKey = store.getSettings().openSubtitlesApiKey;
+    if (!apiKey) {
+      return { ok: false, error: 'missing-key' };
+    }
+    if (!payload || typeof payload !== 'object') {
+      return { ok: false, error: 'network-error' };
+    }
+    const req = payload as { token?: unknown; query?: unknown; language?: unknown };
+    const token = typeof req.token === 'string' ? req.token : '';
+    const filePath = token ? resolveLocalMediaToken(token) : null;
+    const parsed = filePath
+      ? parseMediaFilename(path.basename(filePath))
+      : { query: '', isEpisode: false };
+    const userQuery = typeof req.query === 'string' ? req.query.trim() : '';
+    const finalQuery = userQuery || parsed.query;
+    const sameParsedTitle =
+      !userQuery || userQuery.toLowerCase() === parsed.query.toLowerCase();
+    const hashInfo = filePath ? await computeOpenSubtitlesHash(filePath) : null;
+    const language = typeof req.language === 'string' ? req.language.trim() : '';
+
+    return searchOpenSubtitles({
+      apiKey,
+      query: finalQuery,
+      year: sameParsedTitle ? parsed.year : undefined,
+      season: sameParsedTitle ? parsed.season : undefined,
+      episode: sameParsedTitle ? parsed.episode : undefined,
+      moviehash: hashInfo?.moviehash,
+      language: language || undefined,
+      appVersion: app.getVersion(),
+    });
+  });
+
+  ipcMain.handle('local:download-subtitle', async (event, fileId: unknown) => {
+    assertTrustedIpcSender(event);
+    const apiKey = store.getSettings().openSubtitlesApiKey;
+    if (!apiKey) {
+      return { ok: false, error: 'missing-key' };
+    }
+    if (typeof fileId !== 'number') {
+      return { ok: false, error: 'invalid-subtitle' };
+    }
+    return downloadOpenSubtitle({
+      apiKey,
+      fileId,
+      appVersion: app.getVersion(),
+    });
+  });
+
+  ipcMain.handle('local:save-subtitle', (event, payload: unknown) => {
+    assertTrustedIpcSender(event);
+    if (!payload || typeof payload !== 'object') {
+      return { ok: false, error: 'not-found' };
+    }
+    const req = payload as { token?: unknown; rawText?: unknown; language?: unknown };
+    if (typeof req.token !== 'string' || typeof req.rawText !== 'string') {
+      return { ok: false, error: 'not-found' };
+    }
+    return saveSubtitleBesideToken(
+      req.token,
+      req.rawText,
+      typeof req.language === 'string' ? req.language : undefined,
+    );
+  });
+
+  ipcMain.handle(
+    'local:open-subtitle-web-search',
+    async (event, query: unknown, language?: unknown) => {
+      assertTrustedIpcSender(event);
+      const url = buildWebSubtitleSearchUrl(
+        typeof query === 'string' ? query : '',
+        typeof language === 'string' ? language : undefined,
+      );
+      try {
+        await shell.openExternal(url);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  );
 }
 
 async function createMainWindow(): Promise<void> {
@@ -3979,6 +4263,8 @@ async function createMainWindow(): Promise<void> {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
     },
   });
 
@@ -4007,7 +4293,7 @@ async function createMainWindow(): Promise<void> {
         if (
           mainWindow &&
           !mainWindow.isDestroyed() &&
-          ((webVisible && activeTabId) || liveTvActive)
+          ((webVisible && activeTabId) || liveTvActive || localPlayerActive)
         ) {
           setPipMode(true);
         }
@@ -4061,12 +4347,23 @@ app.on('web-contents-created', (_event, contents) => {
 });
 
 app.whenReady().then(async () => {
+  protocol.handle('genetta-media', (req) => handleLocalMediaRequest(req));
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => {
     callback(false);
   });
   session.defaultSession.setPermissionCheckHandler(() => false);
 
-  store = new GenettaStore(app.getPath('userData'));
+  const systemLangCandidates = [
+    ...(typeof app.getPreferredSystemLanguages === 'function'
+      ? app.getPreferredSystemLanguages()
+      : []),
+    typeof app.getLocale === 'function' ? app.getLocale() : '',
+    process.env.LC_ALL ?? '',
+    process.env.LC_MESSAGES ?? '',
+    process.env.LANG ?? '',
+  ];
+  const detectedLocale = detectSystemLocale(systemLangCandidates);
+  store = new GenettaStore(app.getPath('userData'), detectedLocale);
   applyAppTheme(store.getSettings().theme);
   honestUserAgent = buildHonestUserAgent(session.defaultSession.getUserAgent());
   await initWidevine();
@@ -4114,7 +4411,342 @@ app.whenReady().then(async () => {
   await createMainWindow();
 
   const captureDir = process.env.GENETTA_CAPTURE_SCREENSHOTS;
+  const recordSuiteDir = process.env.GENETTA_RECORD_SUITE;
   const recordDir = process.env.GENETTA_RECORD_DEMO;
+  if (recordSuiteDir && mainWindow) {
+    const win = mainWindow;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const demoUrl = process.env.GENETTA_DEMO_URL || '';
+    const demoMkv = process.env.GENETTA_DEMO_MKV || '';
+    const demoM3u = process.env.GENETTA_DEMO_M3U || '';
+    const origShowOpenDialog = dialog.showOpenDialog.bind(dialog);
+    if (demoMkv) {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [demoMkv],
+      })) as typeof dialog.showOpenDialog;
+    }
+
+    const shotsDir = path.join(recordSuiteDir, 'screenshots');
+    fs.mkdirSync(shotsDir, { recursive: true });
+
+    let activeClipDir = path.join(recordSuiteDir, 'home');
+    let frameIdx = 0;
+    let recording = false;
+    let recordLoop: Promise<void> | null = null;
+
+    const captureComposite = async (targetPng: string, targetJson?: string) => {
+      if (win.isDestroyed()) return;
+      const mainImg = await win.webContents.capturePage();
+      fs.writeFileSync(targetPng, mainImg.toPNG());
+      if (!webVisible || !targetJson) return;
+      const overlays: Array<{
+        file: string;
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      }> = [];
+      const slotItems =
+        multiViewLayout === 'single'
+          ? activeTabId && tabs.has(activeTabId)
+            ? [{ tab: tabs.get(activeTabId)!, rect: tabs.get(activeTabId)!.view.getBounds() }]
+            : []
+          : lastMultiViewRects
+              .filter((r) => r.tabId && tabs.has(r.tabId))
+              .map((r) => ({ tab: tabs.get(r.tabId!)!, rect: tabs.get(r.tabId!)!.view.getBounds() }));
+
+      const baseName = path.basename(targetPng, '.png');
+      const dirName = path.dirname(targetPng);
+      for (let i = 0; i < slotItems.length; i++) {
+        const { tab, rect } = slotItems[i];
+        const wc = getLiveWebContents(tab);
+        if (!wc || rect.width <= 0 || rect.height <= 0) continue;
+        try {
+          const img = await wc.capturePage();
+          const slotFile = `${baseName}-slot${i}.png`;
+          fs.writeFileSync(path.join(dirName, slotFile), img.toPNG());
+          overlays.push({
+            file: slotFile,
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+          });
+        } catch {
+          // Ignore transient capture errors during layout switch
+        }
+      }
+      if (overlays.length > 0) {
+        fs.writeFileSync(targetJson, JSON.stringify(overlays));
+      }
+    };
+
+    const startClip = (name: string) => {
+      activeClipDir = path.join(recordSuiteDir, name);
+      fs.mkdirSync(activeClipDir, { recursive: true });
+      frameIdx = 0;
+      recording = true;
+      recordLoop = (async () => {
+        while (recording) {
+          const t0 = Date.now();
+          const base = `frame-${String(frameIdx++).padStart(4, '0')}`;
+          await captureComposite(
+            path.join(activeClipDir, `${base}.png`),
+            path.join(activeClipDir, `${base}.json`),
+          );
+          const wait = Math.max(0, 75 - (Date.now() - t0));
+          if (wait > 0) await sleep(wait);
+        }
+      })();
+    };
+
+    const stopClip = async () => {
+      recording = false;
+      if (recordLoop) {
+        await recordLoop;
+        recordLoop = null;
+      }
+    };
+
+    const saveShot = async (filename: string) => {
+      const p = path.join(shotsDir, filename);
+      await captureComposite(p, path.join(shotsDir, filename.replace(/\.png$/, '.json')));
+    };
+
+    const setTheme = async (theme: ThemeMode) => {
+      store.updateSettings({ theme });
+      applyAppTheme(theme);
+      emitAppState();
+      await sleep(350);
+    };
+
+    const setHomeLayout = async (layout: 'list' | 'grid') => {
+      store.updateSettings({ homeLayout: layout });
+      emitAppState();
+      await sleep(350);
+    };
+
+    const openDemoTab = (url: string, title: string) => {
+      const pid = activeProfileId;
+      if (!pid) return null;
+      const tab = createTabForProfile(pid, url, false, undefined);
+      tab.fallbackTitle = title;
+      tab.view.webContents.loadURL(url).catch(() => {});
+      return tab;
+    };
+
+    try {
+      await sleep(1000);
+      store.updateSettings({ theme: 'dark', homeLayout: 'list', showClock: true });
+      emitAppState();
+      await sleep(450);
+
+      // --- CLIP 1: HOME, THEMES, PROFILE MENU, SETTINGS & CONTROLS ---
+      startClip('home');
+      await sleep(700);
+      await saveShot('home-dark.png');
+      await setHomeLayout('grid');
+      await sleep(800);
+      await setTheme('oled');
+      await sleep(650);
+      await saveShot('home-oled.png');
+      await setTheme('light');
+      await sleep(650);
+      await saveShot('home-light.png');
+      await setTheme('dark');
+      await setHomeLayout('list');
+      await sleep(450);
+
+      // Open profile dropdown briefly
+      await win.webContents.executeJavaScript(
+        `document.querySelector('.home-profile-trigger')?.click();`,
+      );
+      await sleep(750);
+      await win.webContents.executeJavaScript(
+        `document.querySelector('.home-profile-trigger')?.click();`,
+      );
+      await sleep(300);
+
+      // Open Settings -> General -> Controls
+      await win.webContents.executeJavaScript(
+        `document.querySelector('[data-tour="settings"]')?.click();`,
+      );
+      await sleep(650);
+      await saveShot('settings-general.png');
+      await win.webContents.executeJavaScript(
+        `document.querySelectorAll('.modal-panel .tab-switch')[1]?.click();`,
+      );
+      await sleep(550);
+      for (const button of ['a', 'y', 'r3', 'lb', 'rb']) {
+        win.webContents.send('gamepad:logical-button', {
+          button,
+          info: { connected: true, style: 'steamdeck', name: 'Steam Deck' },
+        });
+        await sleep(240);
+      }
+      await saveShot('controls.png');
+      await sleep(350);
+      await win.webContents.executeJavaScript(
+        `document.querySelector('.modal-panel .modal-header button')?.click();`,
+      );
+      await sleep(400);
+      await stopClip();
+
+      // --- CLIP 2: MULTI-VIEW (2-3 LIVE SCREENS + PIP OVERLAY) ---
+      if (demoUrl) {
+        const t1 = openDemoTab(`${demoUrl}/watch/cinema.html`, 'Cinema 21:9');
+        const t2 = openDemoTab(`${demoUrl}/watch/sports.html`, 'Live Sports');
+        const t3 = openDemoTab(`${demoUrl}/watch/studio.html`, 'Studio Feed');
+        if (t1 && t2 && t3) {
+          activeTabId = t1.id;
+          webVisible = true;
+          webBarVisible = true;
+          multiViewLayout = 'split-h';
+          multiViewPanelOpen = true;
+          multiViewSlotTabIds = [t1.id, t2.id, t3.id];
+          store.updateSettings({ multiViewBgColor: '#0E121B', multiViewGap: 6 });
+          updateWebViewBounds();
+          emitWebState();
+          await sleep(1400);
+
+          startClip('multiview');
+          await sleep(1200);
+          multiViewLayout = 'split-h-70-30';
+          updateWebViewBounds();
+          emitWebState();
+          await sleep(1200);
+          multiViewLayout = 'focus-side';
+          updateWebViewBounds();
+          emitWebState();
+          await sleep(1200);
+          multiViewLayout = 'pip-overlay';
+          updateWebViewBounds();
+          emitWebState();
+          await sleep(1100);
+          await saveShot('multiview.png');
+          await sleep(500);
+          await stopClip();
+
+          multiViewPanelOpen = false;
+          multiViewLayout = 'single';
+          // Close extra tabs, keep t1 for Clip 3
+          destroyTab(t2.id);
+          destroyTab(t3.id);
+
+          // --- CLIP 3: GPU FILTERS & ZOOM 21:9 ---
+          activeTabId = t1.id;
+          mediaPanelOpen = true;
+          webVisible = true;
+          webBarVisible = true;
+          updateWebViewBounds();
+          emitWebState();
+          await sleep(700);
+          const wc = getLiveWebContents(t1);
+          const applyPreset = async (f: Partial<ImageFilterProfile>) => {
+            const full = clampImageFilter(f);
+            if (activeProfileId) {
+              store.setServiceFilter(activeProfileId, extractDomain(demoUrl) || '127.0.0.1', full);
+            }
+            if (wc) {
+              await enqueueFilterUpdate(wc, full);
+            }
+            emitWebState();
+            await sleep(1100);
+          };
+
+          startClip('filters');
+          await applyPreset(DEFAULT_IMAGE_FILTER);
+          await applyPreset({ brightness: 0.98, contrast: 1.12, saturate: 1.08, sharpness: 0.25, gamma: 1.06, warmth: 0.16, fitMode: 'contain' });
+          await applyPreset({ brightness: 1.05, contrast: 1.1, saturate: 1.32, sharpness: 0.45, gamma: 1, warmth: 0, fitMode: 'contain' });
+          await applyPreset({ brightness: 0.88, contrast: 0.96, saturate: 0.9, sharpness: 0, gamma: 1.05, warmth: 0.55, fitMode: 'contain' });
+          await applyPreset({ brightness: 1.0, contrast: 1.08, saturate: 1.12, sharpness: 0.2, gamma: 1.02, warmth: 0.08, fitMode: 'zoom219' });
+          await saveShot('filters.png');
+          await sleep(400);
+          await stopClip();
+
+          mediaPanelOpen = false;
+          returnToHome();
+          destroyAllTabs();
+        }
+      }
+
+      // --- CLIP 4: LOCAL PLAYER (MULTI-AUDIO + MKV SUBS) & LIVE TV ---
+      if (demoMkv) {
+        await sleep(500);
+        await win.webContents.executeJavaScript(`(() => {
+          const cards = document.querySelectorAll('.home-source-card');
+          if (cards[1]) cards[1].click();
+        })();`);
+        await sleep(450);
+        startClip('players');
+        await win.webContents.executeJavaScript(`(() => {
+          const btn = document.querySelector('.livetv-empty button.primary');
+          if (btn) btn.click();
+        })();`);
+        await sleep(900);
+        // Open docked Panel in LocalPlayerView
+        await win.webContents.executeJavaScript(`(() => {
+          const btns = Array.from(document.querySelectorAll('.livetv-topbar-right button'));
+          if (btns[1]) btns[1].click();
+        })();`);
+        await sleep(800);
+        // Click first embedded SRT subtitle button
+        await win.webContents.executeJavaScript(`(() => {
+          const btns = Array.from(document.querySelectorAll('.local-track-btn:not(:disabled)'));
+          const subBtn = btns.find((b) => /SUBRIP|SRT|WEBVTT/i.test(b.textContent || ''));
+          if (subBtn) subBtn.click();
+        })();`);
+        await sleep(1200);
+        await saveShot('local-player.png');
+        await sleep(800);
+        // Return home from local player
+        await win.webContents.executeJavaScript(
+          `document.querySelector('.livetv-back-btn')?.click();`,
+        );
+        await sleep(400);
+
+        if (demoM3u && activeProfileId) {
+          // Open Live TV empty, import local demo M3U URL via form
+          await win.webContents.executeJavaScript(`(() => {
+            const cards = document.querySelectorAll('.home-source-card');
+            if (cards[0]) cards[0].click();
+          })();`);
+          await sleep(400);
+          await win.webContents.executeJavaScript(`(() => {
+            const inputs = document.querySelectorAll('.livetv-add-form input');
+            const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+            if (inputs[0]) { setter.call(inputs[0], 'Demo Legal HLS'); inputs[0].dispatchEvent(new Event('input', { bubbles: true })); }
+            if (inputs[1]) { setter.call(inputs[1], ${JSON.stringify(demoM3u)}); inputs[1].dispatchEvent(new Event('input', { bubbles: true })); }
+            const submit = document.querySelector('.livetv-add-form button[type="submit"]');
+            if (submit) submit.click();
+          })();`);
+          await sleep(1200);
+          await win.webContents.executeJavaScript(
+            `document.querySelector('.livetv-channel-btn')?.click();`,
+          );
+          await sleep(1000);
+          await win.webContents.executeJavaScript(`(() => {
+            const btns = Array.from(document.querySelectorAll('.livetv-topbar-right button'));
+            if (btns[0]) btns[0].click();
+          })();`);
+          await sleep(900);
+          await saveShot('livetv.png');
+          await sleep(400);
+        }
+        await stopClip();
+      }
+    } catch (err) {
+      process.stderr.write(`Record suite failed: ${String(err)}\n`);
+      dialog.showOpenDialog = origShowOpenDialog;
+      app.exit(1);
+      return;
+    }
+    dialog.showOpenDialog = origShowOpenDialog;
+    app.exit(0);
+    return;
+  }
+
   if (recordDir && mainWindow) {
     const win = mainWindow;
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -4328,6 +4960,9 @@ app.on('will-quit', () => {
   stopProgressTimer();
   m3uPlaying = false;
   liveTvActive = false;
+  localPlayerPlaying = false;
+  localPlayerActive = false;
+  clearLocalMediaTokens();
   stopPowerSaveBlocker();
   gamepad?.stop();
   gamepad = null;

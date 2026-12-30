@@ -1,7 +1,6 @@
 <div align="center">
-  <img src="../../assets/brand/genetta-2048.png" alt="TPP Genetta" width="96" />
-  <h1>TPP Genetta</h1>
-  <p><strong>動画配信、ライブ TV、スポーツ、アニメ、ポッドキャストを 1 つにまとめた Steam Deck・Linux 向けテレビ風メディアハブ。</strong></p>
+  <img src="../../assets/brand/genetta-wordmark.png" alt="TPP Genetta" width="460" />
+  <p><strong>配信・ライブTV・スポーツ・アニメ・ポッドキャスト・ローカル動画を1つにまとめた Steam Deck / Linux 向けTV風メディアハブ。</strong></p>
 
   <p>
     <a href="https://github.com/ThePuchadesProject/TPP-Genetta/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E14C79?style=flat-square" alt="License: GPL-3.0-or-later" /></a>
@@ -37,47 +36,61 @@
 
 ---
 
+## ビジュアルツアー
+
+### 1. すっきりしたホームとテーマ
+時計、コンパクトなプロフィールメニュー、ダーク / OLED / ライトテーマ、7アクセントカラー、リスト/グリッド切替。
+
+<div align="center">
+  <img src="../../assets/demos/demo-home.webp" alt="1. すっきりしたホームとテーマ" width="840" />
+</div>
+
+### 2. マルチビュー (2〜4画面 + PiPオーバーレイ)
+16種類のレイアウト、ソロ音声、シーン保存、4〜12タブ設定で最大4画面を同時視聴。
+
+<div align="center">
+  <img src="../../assets/demos/demo-multiview.webp" alt="2. マルチビュー (2〜4画面 + PiPオーバーレイ)" width="840" />
+</div>
+
+### 3. GPUフィルター & 21:9ズーム
+6プリセット（シネマOLED・スポーツ・アニメ・ナイト等）、ガンマ、色温度、シャープネス、21:9ズーム、音声ブースト（200%）。
+
+<div align="center">
+  <img src="../../assets/demos/demo-filters.webp" alt="3. GPUフィルター & 21:9ズーム" width="840" />
+</div>
+
+### 4. ローカルプレイヤー & ライブTV (M3U / HLS)
+複数音声・MKV内蔵字幕抽出・OpenSubtitles検索対応のローカルプレイヤーとドック式M3U/HLSプレイヤー。
+
+<div align="center">
+  <img src="../../assets/demos/demo-players.webp" alt="4. ローカルプレイヤー & ライブTV (M3U / HLS)" width="840" />
+</div>
+
+---
+
 ## スクリーンショット
 
-| ホーム（ダーク） | ホーム（ライト） |
+| Dark | OLED |
 | :---: | :---: |
-| ![ダークテーマのホーム画面](../../assets/screenshots/home-dark.png) | ![ライトテーマのホーム画面](../../assets/screenshots/home-light.png) |
+| ![Home dark](../../assets/screenshots/home-dark.png) | ![Home OLED](../../assets/screenshots/home-oled.png) |
 
-| コントローラーとショートカット | 設定 |
+| Light | Controls |
 | :---: | :---: |
-| ![コントローラーのプレビューとリマップ](../../assets/screenshots/controls.png) | ![一般設定](../../assets/screenshots/settings-general.png) |
+| ![Home light](../../assets/screenshots/home-light.png) | ![Controls](../../assets/screenshots/controls.png) |
+
+| Multi-View | Local Player |
+| :---: | :---: |
+| ![Multi-View](../../assets/screenshots/multiview.png) | ![Local Player](../../assets/screenshots/local-player.png) |
 
 ---
 
 ## TPP Genetta とは？
 
-**TPP Genetta** は、**Steam Deck** や **Linux PC**（SteamOS、Bazzite、Ubuntu、Fedora、Arch、その他携帯型 PC）向けの無料・オープンソースのメディアハブです。
-
-多くの動画配信サービスは Linux やコントローラー操作向けの公式アプリを提供していません。TPP Genetta は動画配信、ライブ TV、スポーツ、アニメ、ポッドキャスト、自宅サーバー（**Plex** / **Jellyfin** / **Emby**）を 1 つの見やすい画面にまとめます。
-
-## Chrome や個別ショートカットとの違い
-
-- **コントローラー操作を前提に設計** — Steam Deck / Xbox / PlayStation / Nintendo Switch に対応。2D ナビゲーション、仮想カーソル、適応型 SVG プレビュー、自由なキー・ボタン割り当て。
-- **完全に分離されたプロファイル** — ログイン状態、Cookie、言語、ショートカット、任意 `scrypt` PIN、キッズモード（ドメイン許可リスト）。
-- **クイックメディアパネル** — サイト別の明るさ・コントラスト・彩度・GPU シャープネス（`<feConvolveMatrix>`）、再生速度、スリープタイマー、OLED リフレッシュレート推奨付きのリアルタイム統計。
-- **デスクトップ PiP（ピクチャー・イン・ピクチャー）** — 常に最前面のフローティング再生（SteamOS デスクトップモード向け `kwin_wayland` ヘルパー同梱）。
-- **バックグラウンド音声・ポッドキャスト** — Spotify、Audible、Pocket Casts、TuneIn、iVoox 専用セクション、`♪` 表示、ホームからの再生/一時停止/ミュート操作。
-- **ローカルの「続きを見る」**、**RAM 限定シークレットモード**（Netflix DRM 動作確認済み）、**任意プロファイル別 WireGuard VPN**（`wireproxy v1.1.3`、`AES-256-GCM`、SOCKS5 DNS、**実キルスイッチ**）、**ワンクリックで Steam に追加**。
-
-## ベース技術
-
-- **エンジン:** [castLabs Electron for Content Security](https://github.com/castlabs/electron-releases)（`v45.5.0+wvcus`）の Chromium + 公式 **Widevine CDM**（`4.10.3112.0`）。
-- **UI:** React `19.3.1`、TypeScript `5.9.3`、Vite `8.4.6`。
-- **任意 VPN:** [wireproxy `v1.1.3`](https://github.com/windtf/wireproxy)（`ISC`、`SHA-256` 検証済み）。
+Steam Deck / Linux 向けの無料オープンソース・メディアハブ。137以上の配信サービス、M3U/HLS TV、ローカルファイル、Plex/Jellyfin/Emby を1つのウィンドウに統合します。
 
 ## インストール
 
-最新リリースを [GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) からダウンロードしてください。
-
-| 形式 | 用途 | 自動更新 |
-| :--- | :--- | :---: |
-| **`TPP-Genetta-x86_64.AppImage`** | 推奨（SteamOS、Bazzite、多くの Linux）。Steam 追加対応。 | 対応（`SHA-256`） |
-| **`TPP-Genetta-x86_64.tar.gz`** | FUSE/AppImage 不要のポータブルアーカイブ。 | 手動 |
+[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) (`TPP-Genetta-x86_64.AppImage`, `TPP-Genetta-amd64.deb`, `TPP-Genetta-x86_64.tar.gz`, `SHA256SUMS.txt`):
 
 ```bash
 chmod +x TPP-Genetta-x86_64.AppImage
@@ -85,19 +98,24 @@ chmod +x TPP-Genetta-x86_64.AppImage
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
-## 動作確認済み環境（Steam Deck OLED）
+## プライバシー
 
-詳細は [COMPATIBILITY.md](../../COMPATIBILITY.md) を参照：Netflix `1080p`（シークレットモード含む）、DAZN `1080p`、Movistar Plus+ `576p–1080p`、YouTube Web `1080p`（AV1 VA-API）、Prime Video `960×400` SD、Disney+ `854×480`、Spotify（音声 + MPRIS）。
+テレメトリゼロ、TPPサーバーなし、任意のオフライン広告/トラッカーシールド、RAMシークレット、DRM回避なし。
 
-## プライバシーとドキュメント
+## ソースからビルド
 
-- **テレメトリなし**、TPP サーバーなし、直接接続のみ。
-- **不具合報告・提案:** [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose)（脆弱性の非公開報告は [Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories)）。
-- [SECURITY.md](../../SECURITY.md) · [COMPATIBILITY.md](../../COMPATIBILITY.md) · [DECISIONS.md](../../DECISIONS.md) · [LEGAL.md](../../LEGAL.md) · [CHANGELOG.md](../../CHANGELOG.md) · [steam-input.md](../steam-input.md) · [LICENSE](../../LICENSE)。
+```bash
+git clone https://github.com/ThePuchadesProject/TPP-Genetta.git
+cd TPP-Genetta
+npm install
+npm run typecheck
+npm run package:appimage
+```
 
----
+## 作者
 
-<div align="center">
-  <p>制作：<strong>The Puchades Project</strong> · <a href="https://thepuchadesproject.com">thepuchadesproject.com</a></p>
-  <p><sub>TPP Genetta は独立したプロジェクトであり、各動画配信サービスとは提携・承認の関係にありません。</sub></p>
-</div>
+**José Luis Puchades Nova** · [ThePuchadesProject](https://thepuchadesproject.com) · [GitHub](https://github.com/ThePuchadesProject) · [LinkedIn](https://www.linkedin.com/in/joselupuchades/) · [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose)
+
+## ライセンス
+
+`GPL-3.0-or-later` + Widevine CDM exception (§7) — [LICENSE](../../LICENSE).

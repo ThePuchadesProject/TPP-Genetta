@@ -1,7 +1,6 @@
 <div align="center">
-  <img src="../../assets/brand/genetta-2048.png" alt="TPP Genetta" width="96" />
-  <h1>TPP Genetta</h1>
-  <p><strong>Стриминг, прямой эфир, спорт, аниме и подкасты в одном ТВ-медиацентре для Steam Deck и Linux.</strong></p>
+  <img src="../../assets/brand/genetta-wordmark.png" alt="TPP Genetta" width="460" />
+  <p><strong>Стриминг, ТВ, спорт, аниме, подкасты и локальные файлы в едином ТВ-медиацентре для Steam Deck и Linux.</strong></p>
 
   <p>
     <a href="https://github.com/ThePuchadesProject/TPP-Genetta/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-E14C79?style=flat-square" alt="License: GPL-3.0-or-later" /></a>
@@ -37,31 +36,61 @@
 
 ---
 
+## Визуальный обзор
+
+### 1. Чистая главная, темы и настройка
+Компактная верхняя панель с часами, меню профиля, темами Тёмная / OLED / Светлая, 7 акцентами и режимами Список/Сетка.
+
+<div align="center">
+  <img src="../../assets/demos/demo-home.webp" alt="1. Чистая главная, темы и настройка" width="840" />
+</div>
+
+### 2. Мультиэкран (2–4 трансляции + PiP-оверлей)
+До 4 потоков одновременно в 16 раскладках, Соло звук, сохранённые сцены и 4–12 вкладок.
+
+<div align="center">
+  <img src="../../assets/demos/demo-multiview.webp" alt="2. Мультиэкран (2–4 трансляции + PiP-оверлей)" width="840" />
+</div>
+
+### 3. Фильтры GPU и Зум 21:9
+6 пресетов GPU (Кино OLED, Спорт, Аниме, Ночь…), Гамма, Теплота, Резкость, Зум 21:9 и усиление звука до 200%.
+
+<div align="center">
+  <img src="../../assets/demos/demo-filters.webp" alt="3. Фильтры GPU и Зум 21:9" width="840" />
+</div>
+
+### 4. Локальный плеер и ТВ (M3U / HLS)
+Мультиаудио, извлечение встроенных субтитров MKV и опциональный поиск OpenSubtitles.
+
+<div align="center">
+  <img src="../../assets/demos/demo-players.webp" alt="4. Локальный плеер и ТВ (M3U / HLS)" width="840" />
+</div>
+
+---
+
 ## Скриншоты
 
-| Главная (тёмная) | Главная (светлая) |
+| Dark | OLED |
 | :---: | :---: |
-| ![Тёмная тема](../../assets/screenshots/home-dark.png) | ![Светлая тема](../../assets/screenshots/home-light.png) |
+| ![Home dark](../../assets/screenshots/home-dark.png) | ![Home OLED](../../assets/screenshots/home-oled.png) |
 
-| Управление | Настройки |
+| Light | Controls |
 | :---: | :---: |
-| ![Управление](../../assets/screenshots/controls.png) | ![Настройки](../../assets/screenshots/settings-general.png) |
+| ![Home light](../../assets/screenshots/home-light.png) | ![Controls](../../assets/screenshots/controls.png) |
+
+| Multi-View | Local Player |
+| :---: | :---: |
+| ![Multi-View](../../assets/screenshots/multiview.png) | ![Local Player](../../assets/screenshots/local-player.png) |
+
+---
 
 ## Что такое TPP Genetta?
 
-**TPP Genetta** — бесплатный медиацентр с открытым исходным кодом для **Steam Deck** и **Linux** (SteamOS, Bazzite, Ubuntu, Fedora, Arch и других портативных ПК). Он объединяет стриминговые платформы, ТВ в эфире (M3U/HLS), спорт, аниме, подкасты и домашние серверы **Plex / Jellyfin / Emby** в одном удобном для геймпада окне.
-
-- Изолированные профили с необязательным PIN (`scrypt`) и детским режимом.
-- Полная поддержка геймпадов Steam Deck, Xbox, PlayStation и Nintendo Switch с адаптивной схемой SVG и переназначением.
-- **Мультиэкран (16 макетов)** — от разделения 2–4 экранов (включая 16:9 70/30 и 3 по центру) до **нативного наложения 1+1 и 1+2 (PiP)** с выбором угла и размера.
-- **ТВ в эфире (M3U / HLS)** на базе `hls.js` без предзагруженных списков — с фильтрами GPU, синхронизацией субтитров и PiP.
-- Быстрая медиапанель с фильтрами изображения, резкостью GPU (`<feConvolveMatrix>`), таймером сна и статистикой.
-- Плавающий PiP, фоновое аудио, локальное «Продолжить просмотр», режим инкогнито в ОЗУ и необязательный WireGuard VPN (`wireproxy v1.1.3`, kill switch).
-- Сортировка перетаскиванием с отменой/подтверждением, резервные копии JSON, кнопка «Очистить только кэш», **20 языков** (включая RTL для арабского) и **ноль телеметрии**.
+Свободный open-source медиацентр для Steam Deck и Linux: 137+ сервисов, ТВ M3U/HLS, локальные файлы и Plex/Jellyfin/Emby.
 
 ## Установка
 
-[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) — `TPP-Genetta-x86_64.AppImage` / `TPP-Genetta-x86_64.tar.gz` / `SHA256SUMS.txt`
+[GitHub Releases](https://github.com/ThePuchadesProject/TPP-Genetta/releases/latest) (`TPP-Genetta-x86_64.AppImage`, `TPP-Genetta-amd64.deb`, `TPP-Genetta-x86_64.tar.gz`, `SHA256SUMS.txt`):
 
 ```bash
 chmod +x TPP-Genetta-x86_64.AppImage
@@ -69,14 +98,24 @@ chmod +x TPP-Genetta-x86_64.AppImage
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
-## Обратная связь и документация
+## Приватность
 
-[GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) · [Security Advisories](https://github.com/ThePuchadesProject/TPP-Genetta/security/advisories)
+Ноль телеметрии, без серверов TPP, опциональный офлайн-щит, инкогнито в ОЗУ и без обхода DRM.
 
-[SECURITY.md](../../SECURITY.md) · [COMPATIBILITY.md](../../COMPATIBILITY.md) · [DECISIONS.md](../../DECISIONS.md) · [LEGAL.md](../../LEGAL.md) · [CHANGELOG.md](../../CHANGELOG.md) · [steam-input.md](../steam-input.md) · [LICENSE](../../LICENSE)
+## Сборка из исходников
 
----
+```bash
+git clone https://github.com/ThePuchadesProject/TPP-Genetta.git
+cd TPP-Genetta
+npm install
+npm run typecheck
+npm run package:appimage
+```
 
-<div align="center">
-  <p><strong>The Puchades Project</strong> · <a href="https://thepuchadesproject.com">thepuchadesproject.com</a></p>
-</div>
+## Автор
+
+**José Luis Puchades Nova** · [ThePuchadesProject](https://thepuchadesproject.com) · [GitHub](https://github.com/ThePuchadesProject) · [LinkedIn](https://www.linkedin.com/in/joselupuchades/) · [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose)
+
+## Лицензия
+
+`GPL-3.0-or-later` + Widevine CDM exception (§7) — [LICENSE](../../LICENSE).
