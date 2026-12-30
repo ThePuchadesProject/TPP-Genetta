@@ -97,7 +97,7 @@ Instead of juggling dozens of browser tabs or maintaining separate Chrome shortc
 - **Multi-View & configurable tabs** — Watch 2–4 live streams at once (16 layouts + PiP overlay + saved scenes) and pick your open-tab limit (`4`, `6`, `8`, or `12`).
 - **Real media controls & GPU filters** — 6 OLED-ready presets, Gamma, Warmth, Sharpness, Zoom 21:9, Audio Boost (`200%`), Night Audio, desktop PiP (with `kwin_wayland` helper for SteamOS), and live FPS/resolution advisor.
 - **Local Media Player & Live TV** — Multi-audio track selector, embedded `.mkv` subtitle extraction (`SRT`/`ASS`/`WebVTT`), optional OpenSubtitles API key / web search, YouTube-style OSD with auto-hiding cursor, and docked side panels.
-- **Privacy & optional VPN** — Optional offline **Ad / Tracker / Popup Shield** (with strict Widevine/streaming safelist), RAM-only **Incognito mode** (verified working with Netflix DRM), and optional per-profile **WireGuard VPN** (`AES-256-GCM`, bundled `wireproxy v1.1.3`, remote SOCKS5 DNS, real kill switch).
+- **Privacy & optional VPN** — Optional offline **Ad / Tracker / Popup Shield** (with strict Widevine/streaming safelist), RAM-only **Incognito mode** (verified working with Netflix DRM), and optional per-profile **WireGuard VPN** (config encrypted at rest with `AES-256-GCM`, bundled `wireproxy v1.1.3`, remote SOCKS5 DNS, real kill switch).
 - **One-click Steam integration** — Add TPP Genetta as a non-Steam game with custom matte artwork directly from Settings.
 
 ## Built on
