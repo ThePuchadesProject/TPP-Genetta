@@ -385,5 +385,17 @@
   "multiview.layoutTriple169": "3 zentriert 16:9",
   "multiview.pipDisabled": "PiP ist in der Mehrfachansicht nicht verfügbar",
   "settings.clearCache": "Nur Cache leeren",
-  "settings.cacheCleared": "Cache geleert. Deine Sitzungen blieben erhalten."
+  "settings.cacheCleared": "Cache geleert. Deine Sitzungen blieben erhalten.",
+  "multiview.layoutPipOverlay": "Überlagert 1+1",
+  "multiview.layoutPipOverlay2": "Überlagert 1+2",
+  "multiview.overlayTitle": "Schwebendes Fenster",
+  "multiview.overlayCorner": "Ecke",
+  "multiview.cornerTopLeft": "Oben links",
+  "multiview.cornerTopRight": "Oben rechts",
+  "multiview.cornerBottomLeft": "Unten links",
+  "multiview.cornerBottomRight": "Unten rechts",
+  "multiview.overlaySize": "Größe",
+  "multiview.sizeSmall": "Klein",
+  "multiview.sizeMedium": "Mittel",
+  "multiview.sizeLarge": "Groß"
 }

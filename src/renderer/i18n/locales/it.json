@@ -385,5 +385,17 @@
   "multiview.layoutTriple169": "3 centrati 16:9",
   "multiview.pipDisabled": "PiP non disponibile in Multi-schermo",
   "settings.clearCache": "Svuota solo la cache",
-  "settings.cacheCleared": "Cache svuotata. Le tue sessioni sono state mantenute."
+  "settings.cacheCleared": "Cache svuotata. Le tue sessioni sono state mantenute.",
+  "multiview.layoutPipOverlay": "Sovrapposto 1+1",
+  "multiview.layoutPipOverlay2": "Sovrapposto 1+2",
+  "multiview.overlayTitle": "Finestra mobile",
+  "multiview.overlayCorner": "Angolo",
+  "multiview.cornerTopLeft": "In alto a sin.",
+  "multiview.cornerTopRight": "In alto a des.",
+  "multiview.cornerBottomLeft": "In basso a sin.",
+  "multiview.cornerBottomRight": "In basso a des.",
+  "multiview.overlaySize": "Dimensione",
+  "multiview.sizeSmall": "Piccola",
+  "multiview.sizeMedium": "Media",
+  "multiview.sizeLarge": "Grande"
 }

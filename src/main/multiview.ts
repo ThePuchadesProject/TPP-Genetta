@@ -1,4 +1,9 @@
-import type { MultiViewLayout, MultiViewSlotRect } from '../shared/types.js';
+import type {
+  MultiViewLayout,
+  MultiViewOverlayCorner,
+  MultiViewOverlaySize,
+  MultiViewSlotRect,
+} from '../shared/types.js';
 
 export const VALID_MULTIVIEW_LAYOUTS = new Set<MultiViewLayout>([
   'single',
@@ -15,7 +20,13 @@ export const VALID_MULTIVIEW_LAYOUTS = new Set<MultiViewLayout>([
   'focus-side',
   'focus-bottom',
   'quad',
+  'pip-overlay',
+  'pip-overlay-2',
 ]);
+
+export function isOverlayMultiViewLayout(layout: MultiViewLayout): boolean {
+  return layout === 'pip-overlay' || layout === 'pip-overlay-2';
+}
 
 export function getSlotCountForLayout(
   layout: MultiViewLayout,
@@ -32,9 +43,11 @@ export function getSlotCountForLayout(
     case 'split-h-16x9-30-70':
     case 'split-v':
     case 'split-v-70-30':
+    case 'pip-overlay':
       return 2;
     case 'triple-cols':
     case 'triple-16x9':
+    case 'pip-overlay-2':
       return 3;
     case 'focus-side':
     case 'focus-bottom':
@@ -43,6 +56,12 @@ export function getSlotCountForLayout(
       return 4;
   }
 }
+
+const OVERLAY_SIZE_RATIOS: Record<MultiViewOverlaySize, number> = {
+  small: 0.24,
+  medium: 0.32,
+  large: 0.42,
+};
 
 function clampDim(val: number): number {
   return Math.max(0, Math.floor(val));
@@ -56,6 +75,7 @@ export function computeMultiViewRects(
   stageH: number,
   rawGap: number,
   slotTabIds: Array<string | null>,
+  overlay?: { corner?: MultiViewOverlayCorner; size?: MultiViewOverlaySize },
 ): MultiViewSlotRect[] {
   const x0 = Math.floor(stageX);
   const y0 = Math.floor(stageY);
@@ -373,6 +393,95 @@ export function computeMultiViewRects(
       curY += h + gap;
     }
     return rects;
+  }
+
+  if (layout === 'pip-overlay') {
+    const corner: MultiViewOverlayCorner = overlay?.corner ?? 'bottom-right';
+    const size: MultiViewOverlaySize = overlay?.size ?? 'medium';
+    const ratio = OVERLAY_SIZE_RATIOS[size];
+    const inset = Math.max(12, gap);
+    const maxW = clampDim(w0 - inset * 2);
+    const maxH = clampDim(h0 - inset * 2);
+    let paneW = Math.min(maxW, Math.max(160, clampDim(w0 * ratio)));
+    let paneH = Math.round((paneW * 9) / 16);
+    if (paneH > maxH) {
+      paneH = maxH;
+      paneW = Math.min(maxW, Math.round((paneH * 16) / 9));
+    }
+    const pipX = corner.endsWith('left') ? x0 + inset : x0 + w0 - inset - paneW;
+    const pipY = corner.startsWith('top') ? y0 + inset : y0 + h0 - inset - paneH;
+    return [
+      {
+        slotIndex: 0,
+        tabId: slotTabIds[0] ?? null,
+        x: x0,
+        y: y0,
+        width: w0,
+        height: h0,
+        isOverlay: false,
+      },
+      {
+        slotIndex: 1,
+        tabId: slotTabIds[1] ?? null,
+        x: pipX,
+        y: pipY,
+        width: paneW,
+        height: paneH,
+        isOverlay: true,
+      },
+    ];
+  }
+
+  if (layout === 'pip-overlay-2') {
+    const corner: MultiViewOverlayCorner = overlay?.corner ?? 'bottom-right';
+    const size: MultiViewOverlaySize = overlay?.size ?? 'medium';
+    const ratio = OVERLAY_SIZE_RATIOS[size];
+    const inset = Math.max(12, gap);
+    const stackGap = Math.max(8, gap);
+    const maxW = clampDim(w0 - inset * 2);
+    const maxSingleH = clampDim((h0 - inset * 2 - stackGap) / 2);
+    const wByHeight = Math.floor((maxSingleH * 16) / 9);
+    const paneW = Math.min(maxW, wByHeight, Math.max(160, clampDim(w0 * ratio)));
+    const paneH = Math.min(maxSingleH, Math.round((paneW * 9) / 16));
+    const pipX = corner.endsWith('left') ? x0 + inset : x0 + w0 - inset - paneW;
+    let y1 = 0;
+    let y2 = 0;
+    if (corner.startsWith('top')) {
+      y1 = y0 + inset;
+      y2 = y1 + paneH + stackGap;
+    } else {
+      y1 = y0 + h0 - inset - paneH;
+      y2 = y1 - stackGap - paneH;
+    }
+    return [
+      {
+        slotIndex: 0,
+        tabId: slotTabIds[0] ?? null,
+        x: x0,
+        y: y0,
+        width: w0,
+        height: h0,
+        isOverlay: false,
+      },
+      {
+        slotIndex: 1,
+        tabId: slotTabIds[1] ?? null,
+        x: pipX,
+        y: y1,
+        width: paneW,
+        height: paneH,
+        isOverlay: true,
+      },
+      {
+        slotIndex: 2,
+        tabId: slotTabIds[2] ?? null,
+        x: pipX,
+        y: y2,
+        width: paneW,
+        height: paneH,
+        isOverlay: true,
+      },
+    ];
   }
 
   // quad (2x2)

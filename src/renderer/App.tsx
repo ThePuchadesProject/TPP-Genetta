@@ -47,6 +47,8 @@ const EMPTY_WEB_STATE: WebStatePayload = {
     panelOpen: false,
     backgroundColor: '#000000',
     gap: 6,
+    overlayCorner: 'bottom-right',
+    overlaySize: 'medium',
     slots: [],
   },
 };
@@ -733,6 +735,7 @@ export function App() {
                   </div>
                 );
               }
+              if (slot.isOverlay) return null;
               const isActive = slot.tabId === webState.activeTabId;
               const isIdle =
                 focusRingIdle &&
@@ -838,6 +841,9 @@ export function App() {
             }}
             onSwitchTab={(tabId) => {
               void window.genetta.switchTab(tabId);
+            }}
+            onToggleTabMute={(tabId) => {
+              void window.genetta.controlTabMedia(tabId, 'toggle-mute');
             }}
             onPauseAll={() => {
               void window.genetta.pauseAllTabs();

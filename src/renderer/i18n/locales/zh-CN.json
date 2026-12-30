@@ -385,5 +385,17 @@
   "multiview.layoutTriple169": "16:9 三屏居中",
   "multiview.pipDisabled": "多屏模式下无法使用画中画",
   "settings.clearCache": "仅清除缓存",
-  "settings.cacheCleared": "缓存已清除，登录状态已保留。"
+  "settings.cacheCleared": "缓存已清除，登录状态已保留。",
+  "multiview.layoutPipOverlay": "画中画叠加 1+1",
+  "multiview.layoutPipOverlay2": "画中画叠加 1+2",
+  "multiview.overlayTitle": "悬浮窗口",
+  "multiview.overlayCorner": "角落位置",
+  "multiview.cornerTopLeft": "左上角",
+  "multiview.cornerTopRight": "右上角",
+  "multiview.cornerBottomLeft": "左下角",
+  "multiview.cornerBottomRight": "右下角",
+  "multiview.overlaySize": "大小",
+  "multiview.sizeSmall": "小",
+  "multiview.sizeMedium": "中",
+  "multiview.sizeLarge": "大"
 }

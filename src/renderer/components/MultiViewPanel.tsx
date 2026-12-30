@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { MultiViewLayout, WebStatePayload } from '../../shared/types.js';
+import type {
+  MultiViewLayout,
+  MultiViewOverlayCorner,
+  MultiViewOverlaySize,
+  WebStatePayload,
+} from '../../shared/types.js';
 
 interface MultiViewPanelProps {
   webState: WebStatePayload;
@@ -11,7 +16,12 @@ interface MultiViewPanelProps {
   onUnmuteAll: () => void;
   onToggleMute: (tabId: string) => void;
   onNewTab: () => void;
-  onStyleChange: (patch: { backgroundColor?: string; gap?: number }) => void;
+  onStyleChange: (patch: {
+    backgroundColor?: string;
+    gap?: number;
+    overlayCorner?: MultiViewOverlayCorner;
+    overlaySize?: MultiViewOverlaySize;
+  }) => void;
   onClose: () => void;
 }
 
@@ -47,6 +57,28 @@ const LAYOUT_OPTIONS: ReadonlyArray<{ id: MultiViewLayout; labelKey: string }> =
   { id: 'focus-side', labelKey: 'multiview.layoutFocusSide' },
   { id: 'focus-bottom', labelKey: 'multiview.layoutFocusBottom' },
   { id: 'quad', labelKey: 'multiview.layoutQuad' },
+  { id: 'pip-overlay', labelKey: 'multiview.layoutPipOverlay' },
+  { id: 'pip-overlay-2', labelKey: 'multiview.layoutPipOverlay2' },
+];
+
+const OVERLAY_CORNERS: ReadonlyArray<{
+  id: MultiViewOverlayCorner;
+  arrow: string;
+  labelKey: string;
+}> = [
+  { id: 'top-left', arrow: '↖', labelKey: 'multiview.cornerTopLeft' },
+  { id: 'top-right', arrow: '↗', labelKey: 'multiview.cornerTopRight' },
+  { id: 'bottom-left', arrow: '↙', labelKey: 'multiview.cornerBottomLeft' },
+  { id: 'bottom-right', arrow: '↘', labelKey: 'multiview.cornerBottomRight' },
+];
+
+const OVERLAY_SIZES: ReadonlyArray<{
+  id: MultiViewOverlaySize;
+  labelKey: string;
+}> = [
+  { id: 'small', labelKey: 'multiview.sizeSmall' },
+  { id: 'medium', labelKey: 'multiview.sizeMedium' },
+  { id: 'large', labelKey: 'multiview.sizeLarge' },
 ];
 
 function truncateOptionLabel(text: string, maxLen = 30): string {
@@ -212,6 +244,21 @@ function LayoutIcon({ layout }: { layout: MultiViewLayout }) {
           <rect x="19" y="15" width="15" height="5" rx="1" fill="currentColor" fillOpacity="0.14" />
         </svg>
       );
+    case 'pip-overlay':
+      return (
+        <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="18" rx="2" fill="currentColor" fillOpacity="0.12" />
+          <rect x="20" y="10.5" width="12" height="7.5" rx="1" fill="currentColor" fillOpacity="0.38" />
+        </svg>
+      );
+    case 'pip-overlay-2':
+      return (
+        <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="18" rx="2" fill="currentColor" fillOpacity="0.12" />
+          <rect x="21" y="4" width="11" height="6" rx="1" fill="currentColor" fillOpacity="0.38" />
+          <rect x="21" y="12" width="11" height="6" rx="1" fill="currentColor" fillOpacity="0.38" />
+        </svg>
+      );
     case 'quad':
       return (
         <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
@@ -281,7 +328,9 @@ export function MultiViewPanel({
         <div className="multiview-layout-grid">
           {LAYOUT_OPTIONS.map((opt) => {
             const active = multiView.layout === opt.id;
-            const disabled = opt.id !== 'single' && needMoreTabs;
+            const disabled =
+              (opt.id !== 'single' && needMoreTabs) ||
+              (opt.id === 'pip-overlay-2' && tabs.length < 3);
             return (
               <button
                 key={opt.id}
@@ -297,6 +346,50 @@ export function MultiViewPanel({
           })}
         </div>
       </section>
+
+      {(multiView.layout === 'pip-overlay' || multiView.layout === 'pip-overlay-2') && (
+        <section className="media-section">
+          <span className="section-title">{t('multiview.overlayTitle')}</span>
+
+          <div className="slider-field">
+            <span className="field-hint">{t('multiview.overlayCorner')}</span>
+            <div className="multiview-corner-grid">
+              {OVERLAY_CORNERS.map((c) => {
+                const active = multiView.overlayCorner === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={active ? 'option-active' : ''}
+                    onClick={() => onStyleChange({ overlayCorner: c.id })}
+                  >
+                    {c.arrow} {t(c.labelKey)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="slider-field">
+            <span className="field-hint">{t('multiview.overlaySize')}</span>
+            <div className="speed-row">
+              {OVERLAY_SIZES.map((s) => {
+                const active = multiView.overlaySize === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={active ? 'option-active' : ''}
+                    onClick={() => onStyleChange({ overlaySize: s.id })}
+                  >
+                    {t(s.labelKey)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Audio & Slots */}
       <section className="media-section">

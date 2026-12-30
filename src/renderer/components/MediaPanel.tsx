@@ -14,6 +14,7 @@ interface MediaPanelProps {
   onFilterChange: (filter: ImageFilterProfile) => void;
   onApplyFilterAll: (filter: ImageFilterProfile) => void;
   onSwitchTab: (tabId: string) => void;
+  onToggleTabMute: (tabId: string) => void;
   onPauseAll: () => void;
   onSoloAudio: () => void;
   onUnmuteAll: () => void;
@@ -39,6 +40,7 @@ export function MediaPanel({
   onFilterChange,
   onApplyFilterAll,
   onSwitchTab,
+  onToggleTabMute,
   onPauseAll,
   onSoloAudio,
   onUnmuteAll,
@@ -143,6 +145,7 @@ export function MediaPanel({
                   onClick={() => onSwitchTab(id)}
                 >
                   {idx + 1}
+                  {tab?.isMuted ? ' 🔇' : ''}
                 </button>
               );
             })}
@@ -183,6 +186,18 @@ export function MediaPanel({
             +10s
           </button>
         </div>
+
+        {activeTab && (
+          <button
+            type="button"
+            className={activeTab.isMuted ? 'option-active' : ''}
+            onClick={() => onToggleTabMute(activeTab.id)}
+          >
+            {activeTab.isMuted
+              ? `🔇 ${t('audio.unmute')}`
+              : `🔊 ${t('audio.mute')}`}
+          </button>
+        )}
 
         {isMultiView && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -255,7 +270,19 @@ export function MediaPanel({
         <div className="slider-label">
           <span className="section-title">{t('media.filters')}</span>
           <div className="row-inline">
-            {isMultiView && (
+            {activeTab && (
+          <button
+            type="button"
+            className={activeTab.isMuted ? 'option-active' : ''}
+            onClick={() => onToggleTabMute(activeTab.id)}
+          >
+            {activeTab.isMuted
+              ? `🔇 ${t('audio.unmute')}`
+              : `🔊 ${t('audio.mute')}`}
+          </button>
+        )}
+
+        {isMultiView && (
               <button
                 type="button"
                 className="tab-item-main"

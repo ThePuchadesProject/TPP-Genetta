@@ -11,6 +11,8 @@ import type {
   LogicalButton,
   MediaControlAction,
   MultiViewLayout,
+  MultiViewOverlayCorner,
+  MultiViewOverlaySize,
   ServiceShortcut,
   UpdateStatePayload,
   WebStatePayload,
@@ -79,8 +81,12 @@ contextBridge.exposeInMainWorld('genetta', {
     ipcRenderer.invoke('multiview:solo-audio', targetTabId),
   unmuteAllTabs: () => ipcRenderer.invoke('multiview:unmute-all'),
   pauseAllTabs: () => ipcRenderer.invoke('multiview:pause-all'),
-  setMultiViewStyle: (patch: { backgroundColor?: string; gap?: number }) =>
-    ipcRenderer.invoke('multiview:set-style', patch),
+  setMultiViewStyle: (patch: {
+    backgroundColor?: string;
+    gap?: number;
+    overlayCorner?: MultiViewOverlayCorner;
+    overlaySize?: MultiViewOverlaySize;
+  }) => ipcRenderer.invoke('multiview:set-style', patch),
   setMediaFilter: (filter: Partial<ImageFilterProfile>) =>
     ipcRenderer.invoke('media:set-filter', filter),
   applyFilterToAllVisible: (filter: Partial<ImageFilterProfile>) =>

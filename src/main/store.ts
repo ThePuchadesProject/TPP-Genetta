@@ -14,6 +14,8 @@ import {
   type KeyboardShortcuts,
   type LocaleCode,
   type LogicalButton,
+  type MultiViewOverlayCorner,
+  type MultiViewOverlaySize,
   type ProfileSummary,
   type ServiceShortcut,
   type TextSize,
@@ -200,6 +202,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   autoCheckUpdates: true,
   multiViewBgColor: '#000000',
   multiViewGap: 6,
+  multiViewOverlayCorner: 'bottom-right',
+  multiViewOverlaySize: 'medium',
   gamepad: cloneDefaultGamepadSettings(),
   shortcuts: { ...DEFAULT_KEYBOARD_SHORTCUTS },
 };
@@ -212,6 +216,15 @@ function sanitizeGap(raw: unknown, fallback: number): number {
   if (raw === 0 || raw === 6 || raw === 12) return raw;
   return fallback;
 }
+
+const VALID_OVERLAY_CORNERS = new Set<MultiViewOverlayCorner>([
+  'top-left',
+  'top-right',
+  'bottom-left',
+  'bottom-right',
+]);
+
+const VALID_OVERLAY_SIZES = new Set<MultiViewOverlaySize>(['small', 'medium', 'large']);
 
 const VALID_LOCALES = new Set<LocaleCode>([
   'es',
@@ -357,6 +370,16 @@ export class GenettaStore {
           parsed.settings?.multiViewGap,
           DEFAULT_SETTINGS.multiViewGap,
         ),
+        multiViewOverlayCorner:
+          parsed.settings &&
+          VALID_OVERLAY_CORNERS.has(parsed.settings.multiViewOverlayCorner)
+            ? parsed.settings.multiViewOverlayCorner
+            : DEFAULT_SETTINGS.multiViewOverlayCorner,
+        multiViewOverlaySize:
+          parsed.settings &&
+          VALID_OVERLAY_SIZES.has(parsed.settings.multiViewOverlaySize)
+            ? parsed.settings.multiViewOverlaySize
+            : DEFAULT_SETTINGS.multiViewOverlaySize,
         gamepad: sanitizeGamepadSettings(parsed.settings?.gamepad),
         shortcuts: sanitizeKeyboardShortcuts(parsed.settings?.shortcuts),
       };
@@ -451,6 +474,18 @@ export class GenettaStore {
         patch.multiViewGap,
         this.data.settings.multiViewGap,
       );
+    }
+    if (
+      patch.multiViewOverlayCorner &&
+      VALID_OVERLAY_CORNERS.has(patch.multiViewOverlayCorner)
+    ) {
+      this.data.settings.multiViewOverlayCorner = patch.multiViewOverlayCorner;
+    }
+    if (
+      patch.multiViewOverlaySize &&
+      VALID_OVERLAY_SIZES.has(patch.multiViewOverlaySize)
+    ) {
+      this.data.settings.multiViewOverlaySize = patch.multiViewOverlaySize;
     }
     if (patch.gamepad) {
       this.data.settings.gamepad = sanitizeGamepadSettings(patch.gamepad);

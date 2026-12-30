@@ -193,3 +193,12 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
   - Corregir la accesibilidad con mando: `isWebActive()` devuelve `false` cuando `MediaPanel`, `MultiViewPanel` o `WebBar` tienen el foco de mando, `spatialNav` ajusta sliders `<input type="range">` con izq/der, `getActiveTabBounds()` respeta los límites reales del hueco activo en Multipantalla, y **`L1/R1`** alterna entre `Panel` ↔ `Multipantalla` ↔ `Barra superior` (y pestañas de `SettingsModal`).
 - **Motivo:** Pulir la experiencia de Multipantalla en modo escritorio y consola, evitar desbordamientos y estados inconsistentes, y garantizar que el 100 % de los paneles y controles sean accesibles con mando sin añadir nuevos botones físicos.
 - **Estado:** Aprobada (2026-12-30).
+
+### v0.3.3: silencio de pestaña en Panel y PiP superpuesto nativo en Multipantalla (16 layouts)
+- **Decisión:**
+  - Añadir un botón de **silenciar/activar pestaña** a nivel de Chromium directamente en `MediaPanel` (igual que en `MultiViewPanel`, siempre disponible mientras haya pestaña activa) y marcar los huecos silenciados con `🔇` en los selectores `1–4`.
+  - Añadir 2 distribuciones de **PiP superpuesto dentro de Multipantalla** (`pip-overlay` 1+1 y `pip-overlay-2` 1+2, pasando de 14 a **16 layouts** en cuadrícula 8×2) mediante apilamiento nativo `contentView.addChildView` (DRM Widevine intacto, compatible con Modo Juego y cualquier Linux, intercambio instantáneo `⇄` sin recargas).
+  - Permitir elegir **esquina** (`top-left`, `top-right`, `bottom-left`, `bottom-right`) y **tamaño flotante** (`small` 24 %, `medium` 32 %, `large` 42 %) persistidos en `settings.json`, y dibujar un borde discreto dentro de cada `WebContentsView` flotante (rosa cuando está activo, auto-ocultado a gris tras 3 s de inactividad).
+  - Si se cierra una pestaña en `pip-overlay-2` y quedan `< 3` pestañas, degradar automáticamente a `pip-overlay` (o `single` si queda `≤ 1`).
+- **Motivo:** Permitir ver una pestaña principal a tamaño completo con 1 o 2 emisiones secundarias encima (carrera + onboard, partido + directo, etc.) y silenciar cualquier pestaña cómodamente desde `Panel`.
+- **Estado:** Aprobada (2026-12-30).

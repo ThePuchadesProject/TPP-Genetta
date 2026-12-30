@@ -385,5 +385,17 @@
   "multiview.layoutTriple169": "16:9 3분할 중앙",
   "multiview.pipDisabled": "멀티뷰에서는 PiP를 사용할 수 없습니다",
   "settings.clearCache": "캐시만 비우기",
-  "settings.cacheCleared": "캐시를 비웠습니다. 로그인 세션은 유지됩니다."
+  "settings.cacheCleared": "캐시를 비웠습니다. 로그인 세션은 유지됩니다.",
+  "multiview.layoutPipOverlay": "오버레이 1+1",
+  "multiview.layoutPipOverlay2": "오버레이 1+2",
+  "multiview.overlayTitle": "플로팅 창",
+  "multiview.overlayCorner": "모서리",
+  "multiview.cornerTopLeft": "왼쪽 위",
+  "multiview.cornerTopRight": "오른쪽 위",
+  "multiview.cornerBottomLeft": "왼쪽 아래",
+  "multiview.cornerBottomRight": "오른쪽 아래",
+  "multiview.overlaySize": "크기",
+  "multiview.sizeSmall": "작게",
+  "multiview.sizeMedium": "보통",
+  "multiview.sizeLarge": "크게"
 }

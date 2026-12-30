@@ -385,5 +385,17 @@
   "multiview.layoutTriple169": "3 شاشات 16:9 متوسطة",
   "multiview.pipDisabled": "صورة داخل صورة غير متاح أثناء العرض المتعدد",
   "settings.clearCache": "مسح ذاكرة التخزين المؤقت فقط",
-  "settings.cacheCleared": "تم مسح ذاكرة التخزين المؤقت مع الاحتفاظ بجلساتك."
+  "settings.cacheCleared": "تم مسح ذاكرة التخزين المؤقت مع الاحتفاظ بجلساتك.",
+  "multiview.layoutPipOverlay": "نافذة عائمة 1+1",
+  "multiview.layoutPipOverlay2": "نافذة عائمة 1+2",
+  "multiview.overlayTitle": "النافذة العائمة",
+  "multiview.overlayCorner": "الزاوية",
+  "multiview.cornerTopLeft": "أعلى اليسار",
+  "multiview.cornerTopRight": "أعلى اليمين",
+  "multiview.cornerBottomLeft": "أسفل اليسار",
+  "multiview.cornerBottomRight": "أسفل اليمين",
+  "multiview.overlaySize": "الحجم",
+  "multiview.sizeSmall": "صغير",
+  "multiview.sizeMedium": "متوسط",
+  "multiview.sizeLarge": "كبير"
 }

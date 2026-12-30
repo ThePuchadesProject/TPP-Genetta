@@ -385,5 +385,17 @@
   "multiview.layoutTriple169": "16:9 3画面中央",
   "multiview.pipDisabled": "マルチビュー中はPiPを使用できません",
   "settings.clearCache": "キャッシュのみ削除",
-  "settings.cacheCleared": "キャッシュを削除しました。ログイン状態は保持されます。"
+  "settings.cacheCleared": "キャッシュを削除しました。ログイン状態は保持されます。",
+  "multiview.layoutPipOverlay": "重ね表示 1+1",
+  "multiview.layoutPipOverlay2": "重ね表示 1+2",
+  "multiview.overlayTitle": "フローティング画面",
+  "multiview.overlayCorner": "位置",
+  "multiview.cornerTopLeft": "左上",
+  "multiview.cornerTopRight": "右上",
+  "multiview.cornerBottomLeft": "左下",
+  "multiview.cornerBottomRight": "右下",
+  "multiview.overlaySize": "サイズ",
+  "multiview.sizeSmall": "小",
+  "multiview.sizeMedium": "中",
+  "multiview.sizeLarge": "大"
 }

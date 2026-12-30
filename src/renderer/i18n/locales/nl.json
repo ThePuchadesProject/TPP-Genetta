@@ -385,5 +385,17 @@
   "multiview.layoutTriple169": "3 gecentreerd 16:9",
   "multiview.pipDisabled": "PiP is niet beschikbaar in Multi-weergave",
   "settings.clearCache": "Alleen cache wissen",
-  "settings.cacheCleared": "Cache gewist. Je sessies zijn behouden."
+  "settings.cacheCleared": "Cache gewist. Je sessies zijn behouden.",
+  "multiview.layoutPipOverlay": "Overlay 1+1",
+  "multiview.layoutPipOverlay2": "Overlay 1+2",
+  "multiview.overlayTitle": "Zwevend venster",
+  "multiview.overlayCorner": "Hoek",
+  "multiview.cornerTopLeft": "Linksboven",
+  "multiview.cornerTopRight": "Rechtsboven",
+  "multiview.cornerBottomLeft": "Linksonder",
+  "multiview.cornerBottomRight": "Rechtsonder",
+  "multiview.overlaySize": "Grootte",
+  "multiview.sizeSmall": "Klein",
+  "multiview.sizeMedium": "Middel",
+  "multiview.sizeLarge": "Groot"
 }

@@ -385,5 +385,17 @@
   "multiview.layoutTriple169": "3 centred 16:9",
   "multiview.pipDisabled": "Picture-in-Picture is unavailable during Multi-View",
   "settings.clearCache": "Clear cache only",
-  "settings.cacheCleared": "Cache cleared. Your sessions were kept."
+  "settings.cacheCleared": "Cache cleared. Your sessions were kept.",
+  "multiview.layoutPipOverlay": "Overlay 1+1",
+  "multiview.layoutPipOverlay2": "Overlay 1+2",
+  "multiview.overlayTitle": "Floating window",
+  "multiview.overlayCorner": "Corner",
+  "multiview.cornerTopLeft": "Top left",
+  "multiview.cornerTopRight": "Top right",
+  "multiview.cornerBottomLeft": "Bottom left",
+  "multiview.cornerBottomRight": "Bottom right",
+  "multiview.overlaySize": "Size",
+  "multiview.sizeSmall": "Small",
+  "multiview.sizeMedium": "Medium",
+  "multiview.sizeLarge": "Large"
 }

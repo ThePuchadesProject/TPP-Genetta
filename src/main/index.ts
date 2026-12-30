@@ -27,6 +27,8 @@ import {
   type M3uStatePayload,
   type MediaControlAction,
   type MultiViewLayout,
+  type MultiViewOverlayCorner,
+  type MultiViewOverlaySize,
   type MultiViewSlotRect,
   type ProfileVpnInfo,
   type ServiceShortcut,
@@ -77,6 +79,7 @@ import {
   VALID_MULTIVIEW_LAYOUTS,
   computeMultiViewRects,
   getSlotCountForLayout,
+  isOverlayMultiViewLayout,
 } from './multiview.js';
 
 const WEB_BAR_HEIGHT = 40;
@@ -133,6 +136,8 @@ let webBarVisible = true;
 let mediaPanelOpen = false;
 let webBarGamepadFocused = false;
 let lastWebActivitySentAt = 0;
+let overlayFocusIdle = false;
+let overlayFocusIdleTimer: NodeJS.Timeout | null = null;
 let multiViewLayout: MultiViewLayout = 'single';
 let multiViewPanelOpen = false;
 let multiViewSlotTabIds: string[] = [];
@@ -311,6 +316,69 @@ function getActiveTabBounds(): { width: number; height: number } {
   };
 }
 
+function syncOverlayBorders(): void {
+  const placed = new Map<string, MultiViewSlotRect>();
+  for (const r of lastMultiViewRects) {
+    if (r.tabId) placed.set(r.tabId, r);
+  }
+  const overlayActive = webVisible && !pipMode && isOverlayMultiViewLayout(multiViewLayout);
+  for (const tab of tabs.values()) {
+    const wc = getLiveWebContents(tab);
+    if (!wc) continue;
+    const rect = placed.get(tab.id);
+    if (overlayActive && rect?.isOverlay) {
+      const showActive =
+        tab.id === activeTabId &&
+        (!overlayFocusIdle || mediaPanelOpen || multiViewPanelOpen || webBarGamepadFocused);
+      const borderStyle = showActive
+        ? '2px solid #E14C79'
+        : '1.5px solid rgba(255,255,255,0.28)';
+      const shadowStyle = showActive
+        ? 'inset 0 0 0 1px rgba(0,0,0,0.45)'
+        : 'inset 0 0 0 1px rgba(0,0,0,0.55)';
+      const script = `(() => {
+        let el = document.getElementById('__genetta_overlay_frame');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = '__genetta_overlay_frame';
+          el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483646;box-sizing:border-box;border-radius:4px;transition:border-color 220ms ease,box-shadow 220ms ease;';
+          document.documentElement.appendChild(el);
+        }
+        el.style.border = ${JSON.stringify(borderStyle)};
+        el.style.boxShadow = ${JSON.stringify(shadowStyle)};
+      })();`;
+      wc.executeJavaScript(script, true).catch(() => {});
+    } else {
+      wc.executeJavaScript(
+        `(() => { const el = document.getElementById('__genetta_overlay_frame'); if (el) el.remove(); })();`,
+        true,
+      ).catch(() => {});
+    }
+  }
+}
+
+function wakeOverlayFocus(): void {
+  if (!webVisible || pipMode || !isOverlayMultiViewLayout(multiViewLayout)) {
+    overlayFocusIdle = false;
+    if (overlayFocusIdleTimer) {
+      clearTimeout(overlayFocusIdleTimer);
+      overlayFocusIdleTimer = null;
+    }
+    return;
+  }
+  overlayFocusIdle = false;
+  syncOverlayBorders();
+  if (overlayFocusIdleTimer) {
+    clearTimeout(overlayFocusIdleTimer);
+  }
+  overlayFocusIdleTimer = setTimeout(() => {
+    overlayFocusIdleTimer = null;
+    overlayFocusIdle = true;
+    syncOverlayBorders();
+  }, 3000);
+  overlayFocusIdleTimer.unref();
+}
+
 function notifyWebActivity(): void {
   if (!webVisible || multiViewLayout === 'single' || !mainWindow || mainWindow.isDestroyed()) {
     return;
@@ -318,6 +386,7 @@ function notifyWebActivity(): void {
   const now = Date.now();
   if (now - lastWebActivitySentAt < 350) return;
   lastWebActivitySentAt = now;
+  wakeOverlayFocus();
   mainWindow.webContents.send('web:activity');
 }
 
@@ -969,6 +1038,8 @@ function getWebState(): WebStatePayload {
       panelOpen: multiViewPanelOpen,
       backgroundColor: store.getSettings().multiViewBgColor,
       gap: store.getSettings().multiViewGap,
+      overlayCorner: store.getSettings().multiViewOverlayCorner,
+      overlaySize: store.getSettings().multiViewOverlaySize,
       slots: lastMultiViewRects,
     },
   };
@@ -1153,6 +1224,7 @@ function updateWebViewBounds(): void {
       if (!getLiveWebContents(tab)) continue;
       tab.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
     }
+    syncOverlayBorders();
     syncHomeMediaTimer();
     return;
   }
@@ -1167,6 +1239,7 @@ function updateWebViewBounds(): void {
         tab.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
       }
     }
+    syncOverlayBorders();
     syncHomeMediaTimer();
     return;
   }
@@ -1176,7 +1249,8 @@ function updateWebViewBounds(): void {
     { length: slotCount },
     (_, i) => multiViewSlotTabIds[i] ?? null,
   );
-  const gap = store.getSettings().multiViewGap;
+  const mvSettings = store.getSettings();
+  const gap = mvSettings.multiViewGap;
   const rects = computeMultiViewRects(
     multiViewLayout,
     0,
@@ -1185,6 +1259,10 @@ function updateWebViewBounds(): void {
     availH,
     gap,
     assigned,
+    {
+      corner: mvSettings.multiViewOverlayCorner,
+      size: mvSettings.multiViewOverlaySize,
+    },
   );
   lastMultiViewRects = rects;
   const placed = new Map<string, MultiViewSlotRect>();
@@ -1204,6 +1282,18 @@ function updateWebViewBounds(): void {
     } else {
       tab.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
     }
+  }
+  if (isOverlayMultiViewLayout(multiViewLayout)) {
+    for (const r of rects) {
+      if (!r.isOverlay || !r.tabId) continue;
+      const overlayTab = tabs.get(r.tabId);
+      if (overlayTab && getLiveWebContents(overlayTab)) {
+        mainWindow.contentView.addChildView(overlayTab.view);
+      }
+    }
+    wakeOverlayFocus();
+  } else {
+    syncOverlayBorders();
   }
   syncHomeMediaTimer();
 }
@@ -1236,7 +1326,12 @@ function destroyTab(tabId: string): void {
     }
     webVisible = false;
     webBarVisible = true;
+    multiViewLayout = 'single';
     stopProgressTimer();
+  } else if (multiViewLayout === 'pip-overlay-2' && tabs.size < 3) {
+    multiViewLayout = tabs.size >= 2 ? 'pip-overlay' : 'single';
+  } else if (multiViewLayout !== 'single' && tabs.size < 2) {
+    multiViewLayout = 'single';
   }
   updatePowerSaveBlocker();
 }
@@ -1885,6 +1980,9 @@ function createTabForProfile(
   wc.on('did-finish-load', () => {
     applySavedFilterToTab(tab);
     scheduleResumeSeek(tab);
+    if (webVisible && isOverlayMultiViewLayout(multiViewLayout)) {
+      wakeOverlayFocus();
+    }
     if (isInc || !profileId || !tab.shortcutId) return;
     const currentProfile = store.getRawProfile(profileId);
     const shortcut = currentProfile?.shortcuts.find((s) => s.id === tab.shortcutId);
@@ -2681,6 +2779,12 @@ function registerIpcHandlers(): void {
     if (pipMode && layout !== 'single') {
       return false;
     }
+    if (layout === 'pip-overlay-2' && tabs.size < 3) {
+      return false;
+    }
+    if (layout !== 'single' && tabs.size < 2) {
+      return false;
+    }
     multiViewLayout = layout as MultiViewLayout;
     syncMultiViewSlots();
     updateWebViewBounds();
@@ -2807,7 +2911,12 @@ function registerIpcHandlers(): void {
   ipcMain.handle('multiview:set-style', (event, patch: unknown) => {
     assertTrustedIpcSender(event);
     if (!patch || typeof patch !== 'object') return false;
-    const obj = patch as { backgroundColor?: unknown; gap?: unknown };
+    const obj = patch as {
+      backgroundColor?: unknown;
+      gap?: unknown;
+      overlayCorner?: unknown;
+      overlaySize?: unknown;
+    };
     const nextPatch: Partial<AppSettings> = {};
     if (
       typeof obj.backgroundColor === 'string' &&
@@ -2817,6 +2926,21 @@ function registerIpcHandlers(): void {
     }
     if (obj.gap === 0 || obj.gap === 6 || obj.gap === 12) {
       nextPatch.multiViewGap = obj.gap;
+    }
+    if (
+      obj.overlayCorner === 'top-left' ||
+      obj.overlayCorner === 'top-right' ||
+      obj.overlayCorner === 'bottom-left' ||
+      obj.overlayCorner === 'bottom-right'
+    ) {
+      nextPatch.multiViewOverlayCorner = obj.overlayCorner as MultiViewOverlayCorner;
+    }
+    if (
+      obj.overlaySize === 'small' ||
+      obj.overlaySize === 'medium' ||
+      obj.overlaySize === 'large'
+    ) {
+      nextPatch.multiViewOverlaySize = obj.overlaySize as MultiViewOverlaySize;
     }
     store.updateSettings(nextPatch);
     updateWebViewBounds();

@@ -13,6 +13,8 @@ import type {
   M3uStatePayload,
   MediaControlAction,
   MultiViewLayout,
+  MultiViewOverlayCorner,
+  MultiViewOverlaySize,
   ProfileSummary,
   ProfileStorageInfo,
   ServiceShortcut,
@@ -107,7 +109,12 @@ export interface GenettaApi {
   soloMultiViewAudio: (targetTabId?: string) => Promise<boolean>;
   unmuteAllTabs: () => Promise<boolean>;
   pauseAllTabs: () => Promise<boolean>;
-  setMultiViewStyle: (patch: { backgroundColor?: string; gap?: number }) => Promise<boolean>;
+  setMultiViewStyle: (patch: {
+    backgroundColor?: string;
+    gap?: number;
+    overlayCorner?: MultiViewOverlayCorner;
+    overlaySize?: MultiViewOverlaySize;
+  }) => Promise<boolean>;
   setMediaFilter: (filter: Partial<ImageFilterProfile>) => Promise<ImageFilterProfile>;
   applyFilterToAllVisible: (
     filter: Partial<ImageFilterProfile>,

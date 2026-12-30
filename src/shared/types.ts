@@ -263,6 +263,8 @@ export interface AppSettings {
   autoCheckUpdates: boolean;
   multiViewBgColor: string;
   multiViewGap: number;
+  multiViewOverlayCorner: MultiViewOverlayCorner;
+  multiViewOverlaySize: MultiViewOverlaySize;
   gamepad: GamepadSettings;
   shortcuts: KeyboardShortcuts;
 }
@@ -340,6 +342,14 @@ export interface WebTabInfo {
   mediaProgress?: TabMediaProgress | null;
 }
 
+export type MultiViewOverlayCorner =
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right';
+
+export type MultiViewOverlaySize = 'small' | 'medium' | 'large';
+
 export type MultiViewLayout =
   | 'single'
   | 'split-h'
@@ -354,7 +364,9 @@ export type MultiViewLayout =
   | 'triple-16x9'
   | 'focus-side'
   | 'focus-bottom'
-  | 'quad';
+  | 'quad'
+  | 'pip-overlay'
+  | 'pip-overlay-2';
 
 export interface MultiViewSlotRect {
   slotIndex: number;
@@ -363,6 +375,7 @@ export interface MultiViewSlotRect {
   y: number;
   width: number;
   height: number;
+  isOverlay?: boolean;
 }
 
 export interface MultiViewState {
@@ -370,6 +383,8 @@ export interface MultiViewState {
   panelOpen: boolean;
   backgroundColor: string;
   gap: number;
+  overlayCorner: MultiViewOverlayCorner;
+  overlaySize: MultiViewOverlaySize;
   slots: MultiViewSlotRect[];
 }
 
