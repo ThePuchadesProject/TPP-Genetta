@@ -378,5 +378,12 @@
   "multiview.lightness": "Luminosidade",
   "multiview.controllingSlot": "Controlando",
   "multiview.pauseAll": "Pausar todas",
-  "multiview.applyFiltersAll": "Aplicar a todas"
+  "multiview.applyFiltersAll": "Aplicar a todas",
+  "multiview.layoutSplitH1697030": "16:9 70/30 esq.",
+  "multiview.layoutSplitH1693070": "16:9 30/70 der.",
+  "multiview.layoutTripleCols": "3 columnas",
+  "multiview.layoutTriple169": "3 centrados 16:9",
+  "multiview.pipDisabled": "PiP non está dispoñible en Multipantalla",
+  "settings.clearCache": "Limpar só a caché",
+  "settings.cacheCleared": "Caché limpa. Mantivéronse as túas sesións."
 }

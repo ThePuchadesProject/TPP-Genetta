@@ -378,5 +378,12 @@
   "multiview.lightness": "Lluminositat",
   "multiview.controllingSlot": "Controlant",
   "multiview.pauseAll": "Pausar totes",
-  "multiview.applyFiltersAll": "Aplicar a totes"
+  "multiview.applyFiltersAll": "Aplicar a totes",
+  "multiview.layoutSplitH1697030": "16:9 70/30 esq.",
+  "multiview.layoutSplitH1693070": "16:9 30/70 dre.",
+  "multiview.layoutTripleCols": "3 columnes",
+  "multiview.layoutTriple169": "3 centrats 16:9",
+  "multiview.pipDisabled": "PiP no està disponible en Multipantalla",
+  "settings.clearCache": "Buidar només la memòria cau",
+  "settings.cacheCleared": "Memòria cau buidada. S’han conservat les teues sessions."
 }

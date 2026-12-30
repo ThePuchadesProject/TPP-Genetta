@@ -131,6 +131,8 @@ let liveTvActive = false;
 let webVisible = false;
 let webBarVisible = true;
 let mediaPanelOpen = false;
+let webBarGamepadFocused = false;
+let lastWebActivitySentAt = 0;
 let multiViewLayout: MultiViewLayout = 'single';
 let multiViewPanelOpen = false;
 let multiViewSlotTabIds: string[] = [];
@@ -289,15 +291,34 @@ function applyAppTheme(theme: ThemeMode): void {
 }
 
 function getActiveTabBounds(): { width: number; height: number } {
+  if (activeTabId) {
+    const tab = tabs.get(activeTabId);
+    if (tab && !tab.view.webContents.isDestroyed()) {
+      const b = tab.view.getBounds();
+      if (b.width > 0 && b.height > 0) {
+        return { width: b.width, height: b.height };
+      }
+    }
+  }
   if (!mainWindow || mainWindow.isDestroyed()) return { width: 1280, height: 800 };
   const [width, height] = mainWindow.getContentSize();
   const isFs = mainWindow.isFullScreen();
   const topOffset = isFs ? 0 : pipMode ? PIP_BAR_HEIGHT : webBarVisible ? WEB_BAR_HEIGHT : 0;
-  const rightOffset = !pipMode && mediaPanelOpen ? MEDIA_PANEL_WIDTH : 0;
+  const rightOffset = !pipMode && (mediaPanelOpen || multiViewPanelOpen) ? MEDIA_PANEL_WIDTH : 0;
   return {
     width: Math.max(1, width - rightOffset),
     height: Math.max(1, height - topOffset),
   };
+}
+
+function notifyWebActivity(): void {
+  if (!webVisible || multiViewLayout === 'single' || !mainWindow || mainWindow.isDestroyed()) {
+    return;
+  }
+  const now = Date.now();
+  if (now - lastWebActivitySentAt < 350) return;
+  lastWebActivitySentAt = now;
+  mainWindow.webContents.send('web:activity');
 }
 
 function getOrInitCursorPos(tabId: string): { x: number; y: number } {
@@ -346,12 +367,16 @@ function cycleTab(delta: -1 | 1): void {
 
 function handleGamepadWebButton(btn: GamepadWebButton): void {
   if (!webVisible || !activeTabId) return;
+  notifyWebActivity();
   const tab = tabs.get(activeTabId);
   if (!tab || tab.view.webContents.isDestroyed()) return;
   const wc = tab.view.webContents;
 
   if (btn === 'click') {
+    const bounds = getActiveTabBounds();
     const pos = getOrInitCursorPos(tab.id);
+    pos.x = Math.max(0, Math.min(bounds.width - 1, pos.x));
+    pos.y = Math.max(0, Math.min(bounds.height - 1, pos.y));
     const x = Math.round(pos.x);
     const y = Math.round(pos.y);
     wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
@@ -379,10 +404,19 @@ function handleGamepadWebButton(btn: GamepadWebButton): void {
   if (btn === 'toggle-panel') {
     if (pipMode) return;
     mediaPanelOpen = !mediaPanelOpen;
+    if (mediaPanelOpen) {
+      multiViewPanelOpen = false;
+      webBarGamepadFocused = false;
+    }
     updateWebViewBounds();
     emitWebState();
     if (mediaPanelOpen) {
       mainWindow?.webContents.focus();
+    } else if (activeTabId) {
+      const activeTab = tabs.get(activeTabId);
+      if (activeTab && !activeTab.view.webContents.isDestroyed()) {
+        activeTab.view.webContents.focus();
+      }
     }
     return;
   }
@@ -405,6 +439,7 @@ function handleGamepadWebButton(btn: GamepadWebButton): void {
     return;
   }
   if (btn === 'toggle-pip') {
+    if (!pipMode && multiViewLayout !== 'single') return;
     setPipMode(!pipMode);
     return;
   }
@@ -426,8 +461,14 @@ function startGamepad(): void {
   if (gamepad) return;
   gamepad = new LinuxGamepad(
     {
-      isWebActive: () => webVisible && Boolean(activeTabId),
+      isWebActive: () =>
+        webVisible &&
+        Boolean(activeTabId) &&
+        !mediaPanelOpen &&
+        !multiViewPanelOpen &&
+        !webBarGamepadFocused,
       onUiAction: (action) => {
+        notifyWebActivity();
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.webContents.send('gamepad:action', action);
         }
@@ -439,6 +480,7 @@ function startGamepad(): void {
       },
       onWebMove: (dx, dy) => {
         if (!webVisible || !activeTabId) return;
+        notifyWebActivity();
         const tab = tabs.get(activeTabId);
         if (!tab || tab.view.webContents.isDestroyed()) return;
         const bounds = getActiveTabBounds();
@@ -918,6 +960,7 @@ function getWebState(): WebStatePayload {
     vpnStatus: buildActiveVpnInfo().status,
     warning: activeUrl.startsWith('http://') ? 'http' : activeTab?.warning ?? null,
     panelOpen: mediaPanelOpen,
+    webBarFocused: webBarGamepadFocused,
     sleepTimerEndsAt,
     activeDomain,
     activeFilter,
@@ -1210,6 +1253,8 @@ function destroyAllTabs(): void {
   activeTabId = null;
   webVisible = false;
   webBarVisible = true;
+  mediaPanelOpen = false;
+  webBarGamepadFocused = false;
   multiViewLayout = 'single';
   multiViewPanelOpen = false;
   multiViewSlotTabIds = [];
@@ -1241,6 +1286,7 @@ function setPipMode(next: boolean): boolean {
 
   if (next) {
     if ((!webVisible || !activeTabId) && !liveTvActive) return false;
+    if (!liveTvActive && multiViewLayout !== 'single') return false;
     void ensureKWinPipHelper();
     if (mainWindow.isFullScreen()) {
       mainWindow.setFullScreen(false);
@@ -1251,6 +1297,7 @@ function setPipMode(next: boolean): boolean {
     }
     mediaPanelOpen = false;
     multiViewPanelOpen = false;
+    webBarGamepadFocused = false;
     pipMode = true;
     webBarVisible = true;
     if (mainWindow.isMaximized()) {
@@ -1310,6 +1357,7 @@ function returnToHome(): void {
   }
   mediaPanelOpen = false;
   multiViewPanelOpen = false;
+  webBarGamepadFocused = false;
   webVisible = false;
   webBarVisible = true;
   updateWebViewBounds();
@@ -1416,6 +1464,7 @@ function handleGlobalShortcutInput(
   }
 
   if (combo === shortcuts.togglePip && (liveTvActive || (webVisible && activeTabId))) {
+    if (!pipMode && !liveTvActive && multiViewLayout !== 'single') return;
     event.preventDefault();
     setPipMode(!pipMode);
     return;
@@ -1427,6 +1476,10 @@ function handleGlobalShortcutInput(
     if (pipMode) return;
     event.preventDefault();
     mediaPanelOpen = !mediaPanelOpen;
+    if (mediaPanelOpen) {
+      multiViewPanelOpen = false;
+      webBarGamepadFocused = false;
+    }
     updateWebViewBounds();
     emitWebState();
     if (mediaPanelOpen) {
@@ -1489,6 +1542,20 @@ function isTrustedIpcSender(event: Electron.IpcMainInvokeEvent): boolean {
 function assertTrustedIpcSender(event: Electron.IpcMainInvokeEvent): void {
   if (!isTrustedIpcSender(event)) {
     throw new Error('Untrusted IPC sender');
+  }
+}
+
+async function clearProfileCacheOnly(profileId: string): Promise<void> {
+  const partSession = session.fromPartition(`persist:profile-${profileId}`);
+  try {
+    await partSession.clearCache();
+  } catch {
+    // Continue cleanup
+  }
+  try {
+    await partSession.clearCodeCaches({});
+  } catch {
+    // Ignore if unsupported
   }
 }
 
@@ -1834,6 +1901,10 @@ function createTabForProfile(
     }
   });
   wc.on('focus', () => {
+    if (webBarGamepadFocused) {
+      webBarGamepadFocused = false;
+      emitWebState();
+    }
     if (
       webVisible &&
       multiViewLayout !== 'single' &&
@@ -1842,6 +1913,17 @@ function createTabForProfile(
     ) {
       activeTabId = tab.id;
       emitWebState();
+    }
+    notifyWebActivity();
+  });
+  wc.on('input-event', (_event, inputEvent) => {
+    if (
+      inputEvent.type === 'mouseMove' ||
+      inputEvent.type === 'mouseDown' ||
+      inputEvent.type === 'keyDown' ||
+      inputEvent.type === 'mouseWheel'
+    ) {
+      notifyWebActivity();
     }
   });
   wc.on('enter-html-full-screen', () => {
@@ -2093,6 +2175,15 @@ function registerIpcHandlers(): void {
     emitAppState();
     emitWebState();
     return { ok: true, state: buildAppState() };
+  });
+
+  ipcMain.handle('profile:clear-cache', async (event, profileId: unknown) => {
+    assertTrustedIpcSender(event);
+    if (typeof profileId !== 'string' || profileId !== activeProfileId) {
+      return { ok: false };
+    }
+    await clearProfileCacheOnly(profileId);
+    return { ok: true };
   });
 
   ipcMain.handle('profile:clear-data', async (event, profileId: unknown) => {
@@ -2537,11 +2628,42 @@ function registerIpcHandlers(): void {
     });
   });
 
+  ipcMain.handle('web:set-bar-focus', (event, focused: unknown) => {
+    assertTrustedIpcSender(event);
+    const next =
+      Boolean(focused) &&
+      webVisible &&
+      !pipMode &&
+      webBarVisible &&
+      !mainWindow?.isFullScreen();
+    webBarGamepadFocused = next;
+    if (next) {
+      mediaPanelOpen = false;
+      multiViewPanelOpen = false;
+      updateWebViewBounds();
+      mainWindow?.webContents.focus();
+    } else if (webVisible && !mediaPanelOpen && !multiViewPanelOpen && activeTabId) {
+      const tab = tabs.get(activeTabId);
+      if (tab && !tab.view.webContents.isDestroyed()) {
+        tab.view.webContents.focus();
+      }
+    }
+    emitWebState();
+    return webBarGamepadFocused;
+  });
+
   ipcMain.handle('media:set-panel-open', (event, open: unknown) => {
     assertTrustedIpcSender(event);
-    mediaPanelOpen = Boolean(open);
+    mediaPanelOpen = Boolean(open) && !pipMode;
     if (mediaPanelOpen) {
       multiViewPanelOpen = false;
+      webBarGamepadFocused = false;
+      mainWindow?.webContents.focus();
+    } else if (webVisible && !multiViewPanelOpen && !webBarGamepadFocused && activeTabId) {
+      const tab = tabs.get(activeTabId);
+      if (tab && !tab.view.webContents.isDestroyed()) {
+        tab.view.webContents.focus();
+      }
     }
     updateWebViewBounds();
     emitWebState();
@@ -2556,6 +2678,9 @@ function registerIpcHandlers(): void {
     ) {
       return false;
     }
+    if (pipMode && layout !== 'single') {
+      return false;
+    }
     multiViewLayout = layout as MultiViewLayout;
     syncMultiViewSlots();
     updateWebViewBounds();
@@ -2568,7 +2693,13 @@ function registerIpcHandlers(): void {
     multiViewPanelOpen = Boolean(open) && !pipMode;
     if (multiViewPanelOpen) {
       mediaPanelOpen = false;
+      webBarGamepadFocused = false;
       mainWindow?.webContents.focus();
+    } else if (webVisible && !mediaPanelOpen && !webBarGamepadFocused && activeTabId) {
+      const tab = tabs.get(activeTabId);
+      if (tab && !tab.view.webContents.isDestroyed()) {
+        tab.view.webContents.focus();
+      }
     }
     updateWebViewBounds();
     emitWebState();

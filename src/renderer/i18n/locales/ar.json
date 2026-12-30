@@ -378,5 +378,12 @@
   "multiview.lightness": "الإضاءة",
   "multiview.controllingSlot": "يتم التحكم في",
   "multiview.pauseAll": "إيقاف الكل مؤقتًا",
-  "multiview.applyFiltersAll": "تطبيق على الكل"
+  "multiview.applyFiltersAll": "تطبيق على الكل",
+  "multiview.layoutSplitH1697030": "16:9 70/30 يسار",
+  "multiview.layoutSplitH1693070": "16:9 30/70 يمين",
+  "multiview.layoutTripleCols": "3 أعمدة",
+  "multiview.layoutTriple169": "3 شاشات 16:9 متوسطة",
+  "multiview.pipDisabled": "صورة داخل صورة غير متاح أثناء العرض المتعدد",
+  "settings.clearCache": "مسح ذاكرة التخزين المؤقت فقط",
+  "settings.cacheCleared": "تم مسح ذاكرة التخزين المؤقت مع الاحتفاظ بجلساتك."
 }

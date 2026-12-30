@@ -36,14 +36,24 @@ const LAYOUT_OPTIONS: ReadonlyArray<{ id: MultiViewLayout; labelKey: string }> =
   { id: 'single', labelKey: 'multiview.layoutSingle' },
   { id: 'split-h', labelKey: 'multiview.layoutSplitH' },
   { id: 'split-h-16x9', labelKey: 'multiview.layoutSplitH169' },
+  { id: 'split-v', labelKey: 'multiview.layoutSplitV' },
   { id: 'split-h-70-30', labelKey: 'multiview.layoutSplitH7030' },
   { id: 'split-h-30-70', labelKey: 'multiview.layoutSplitH3070' },
-  { id: 'split-v', labelKey: 'multiview.layoutSplitV' },
+  { id: 'split-h-16x9-70-30', labelKey: 'multiview.layoutSplitH1697030' },
+  { id: 'split-h-16x9-30-70', labelKey: 'multiview.layoutSplitH1693070' },
   { id: 'split-v-70-30', labelKey: 'multiview.layoutSplitV7030' },
+  { id: 'triple-cols', labelKey: 'multiview.layoutTripleCols' },
+  { id: 'triple-16x9', labelKey: 'multiview.layoutTriple169' },
   { id: 'focus-side', labelKey: 'multiview.layoutFocusSide' },
   { id: 'focus-bottom', labelKey: 'multiview.layoutFocusBottom' },
   { id: 'quad', labelKey: 'multiview.layoutQuad' },
 ];
+
+function truncateOptionLabel(text: string, maxLen = 30): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= maxLen) return trimmed;
+  return `${trimmed.slice(0, maxLen - 1).trimEnd()}…`;
+}
 
 function hexToHsl(hex: string): { h: number; s: number; l: number } {
   const clean = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.slice(1) : '000000';
@@ -137,6 +147,39 @@ function LayoutIcon({ layout }: { layout: MultiViewLayout }) {
         <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
           <rect x="2" y="2" width="8" height="18" rx="1.5" fill="currentColor" fillOpacity="0.12" />
           <rect x="12" y="2" width="22" height="18" rx="1.5" fill="currentColor" fillOpacity="0.22" />
+        </svg>
+      );
+    case 'split-h-16x9-70-30':
+      return (
+        <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
+          <rect x="1" y="1" width="34" height="20" rx="2" strokeOpacity="0.35" />
+          <rect x="3" y="5" width="20" height="12" rx="1" fill="currentColor" fillOpacity="0.22" />
+          <rect x="25" y="8" width="8" height="6" rx="1" fill="currentColor" fillOpacity="0.14" />
+        </svg>
+      );
+    case 'split-h-16x9-30-70':
+      return (
+        <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
+          <rect x="1" y="1" width="34" height="20" rx="2" strokeOpacity="0.35" />
+          <rect x="3" y="8" width="8" height="6" rx="1" fill="currentColor" fillOpacity="0.14" />
+          <rect x="13" y="5" width="20" height="12" rx="1" fill="currentColor" fillOpacity="0.22" />
+        </svg>
+      );
+    case 'triple-cols':
+      return (
+        <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
+          <rect x="2" y="2" width="9.3" height="18" rx="1.2" fill="currentColor" fillOpacity="0.16" />
+          <rect x="13.3" y="2" width="9.3" height="18" rx="1.2" fill="currentColor" fillOpacity="0.16" />
+          <rect x="24.6" y="2" width="9.3" height="18" rx="1.2" fill="currentColor" fillOpacity="0.16" />
+        </svg>
+      );
+    case 'triple-16x9':
+      return (
+        <svg viewBox="0 0 36 22" width="36" height="22" fill="none" stroke={stroke} strokeWidth="1.5" aria-hidden="true">
+          <rect x="1" y="1" width="34" height="20" rx="2" strokeOpacity="0.35" />
+          <rect x="11" y="3" width="14" height="7" rx="1" fill="currentColor" fillOpacity="0.22" />
+          <rect x="3" y="12" width="14" height="7" rx="1" fill="currentColor" fillOpacity="0.16" />
+          <rect x="19" y="12" width="14" height="7" rx="1" fill="currentColor" fillOpacity="0.16" />
         </svg>
       );
     case 'split-v':
@@ -329,6 +372,7 @@ export function MultiViewPanel({
                 </div>
                 <select
                   aria-label={t('multiview.slotLabel', { num: idx + 1 })}
+                  title={slotTab?.title ?? ''}
                   value={slot.tabId ?? ''}
                   onChange={(e) => {
                     if (e.target.value) {
@@ -338,8 +382,8 @@ export function MultiViewPanel({
                 >
                   {!slot.tabId && <option value="">{t('multiview.slotEmpty')}</option>}
                   {tabs.map((tab) => (
-                    <option key={tab.id} value={tab.id}>
-                      {tab.title}
+                    <option key={tab.id} value={tab.id} title={tab.title}>
+                      {truncateOptionLabel(tab.title)}
                     </option>
                   ))}
                 </select>

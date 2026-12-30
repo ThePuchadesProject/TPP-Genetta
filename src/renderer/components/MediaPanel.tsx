@@ -16,6 +16,7 @@ interface MediaPanelProps {
   onSwitchTab: (tabId: string) => void;
   onPauseAll: () => void;
   onSoloAudio: () => void;
+  onUnmuteAll: () => void;
   onSetSleepTimer: (minutes: number | null) => void;
   onEnterPip: () => void;
   onClose: () => void;
@@ -40,6 +41,7 @@ export function MediaPanel({
   onSwitchTab,
   onPauseAll,
   onSoloAudio,
+  onUnmuteAll,
   onSetSleepTimer,
   onEnterPip,
   onClose,
@@ -101,6 +103,8 @@ export function MediaPanel({
           <button
             type="button"
             className="web-nav-btn"
+            disabled={isMultiView}
+            title={isMultiView ? t('multiview.pipDisabled') : undefined}
             onClick={onEnterPip}
           >
             {t('web.pip')}
@@ -181,13 +185,18 @@ export function MediaPanel({
         </div>
 
         {isMultiView && (
-          <div className="row-inline">
-            <button type="button" style={{ flex: 1 }} onClick={onPauseAll}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <button type="button" onClick={onPauseAll}>
               {t('multiview.pauseAll')}
             </button>
-            <button type="button" style={{ flex: 1 }} onClick={onSoloAudio}>
-              {t('multiview.soloAudioShort')}
-            </button>
+            <div className="row-inline">
+              <button type="button" style={{ flex: 1 }} onClick={onSoloAudio}>
+                {t('multiview.soloAudioShort')}
+              </button>
+              <button type="button" style={{ flex: 1 }} onClick={onUnmuteAll}>
+                {t('multiview.unmuteAll')}
+              </button>
+            </div>
           </div>
         )}
 

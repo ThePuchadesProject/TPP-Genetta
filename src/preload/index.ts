@@ -39,6 +39,8 @@ contextBridge.exposeInMainWorld('genetta', {
   importVpnConfig: () => ipcRenderer.invoke('vpn:import'),
   setVpnEnabled: (enabled: boolean) => ipcRenderer.invoke('vpn:set-enabled', enabled),
   removeVpnConfig: () => ipcRenderer.invoke('vpn:remove'),
+  clearProfileCache: (profileId: string) =>
+    ipcRenderer.invoke('profile:clear-cache', profileId),
   clearProfileData: (profileId: string) =>
     ipcRenderer.invoke('profile:clear-data', profileId),
   removeContinueWatching: (profileId: string, url: string) =>
@@ -58,6 +60,12 @@ contextBridge.exposeInMainWorld('genetta', {
   navWeb: (action: 'back' | 'forward' | 'reload' | 'go', url?: string) =>
     ipcRenderer.invoke('web:nav', action, url),
   setWebBarVisible: (visible: boolean) => ipcRenderer.invoke('web:set-bar-visible', visible),
+  setWebBarFocus: (focused: boolean) => ipcRenderer.invoke('web:set-bar-focus', focused),
+  onWebActivity: (cb: () => void) => {
+    const listener = () => cb();
+    ipcRenderer.on('web:activity', listener);
+    return () => ipcRenderer.removeListener('web:activity', listener);
+  },
   setMediaPanelOpen: (open: boolean) => ipcRenderer.invoke('media:set-panel-open', open),
   setMultiViewLayout: (layout: MultiViewLayout) =>
     ipcRenderer.invoke('multiview:set-layout', layout),

@@ -64,6 +64,7 @@ export interface GenettaApi {
     error?: string;
     state?: AppStatePayload;
   }>;
+  clearProfileCache: (profileId: string) => Promise<{ ok: boolean }>;
   clearProfileData: (profileId: string) => Promise<{ ok: boolean }>;
   removeContinueWatching: (
     profileId: string,
@@ -96,6 +97,8 @@ export interface GenettaApi {
     url?: string,
   ) => Promise<{ ok: boolean; isHttps?: boolean; error?: string }>;
   setWebBarVisible: (visible: boolean) => Promise<boolean>;
+  setWebBarFocus: (focused: boolean) => Promise<boolean>;
+  onWebActivity: (cb: () => void) => () => void;
   setMediaPanelOpen: (open: boolean) => Promise<boolean>;
   setMultiViewLayout: (layout: MultiViewLayout) => Promise<boolean>;
   setMultiViewPanelOpen: (open: boolean) => Promise<boolean>;

@@ -183,3 +183,13 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
 - **Decisión:** Implementar **Multipantalla** nativa posicionando de 2 a 4 `WebContentsView` reales e independientes (`src/main/multiview.ts`, `src/renderer/components/MultiViewPanel.tsx`, `src/main/index.ts`, `src/renderer/App.tsx`), con 6 layouts (`single`, `split-h`, `split-h-16x9`, `split-v`, `focus-side`, `quad`), color de fondo personalizable (`multiViewBgColor`, 6 presets + selector libre), margen configurable (`multiViewGap`: `0/6/12 px`), **Solo audio** / **Activar todos**, silencio por hueco, intercambio y reasignación de huecos sin recargar pestañas, y pantalla completa HTML5 individual con vuelta automática a la cuadrícula.
 - **Motivo:** Permitir ver varios directos/eventos (incluidos servicios DRM con Widevine) simultáneamente dentro de la misma ventana, aprovechando la base multipestaña de hasta 4 `WebContentsView` de TPP Genetta.
 - **Estado:** Aprobada (2026-12-30).
+
+### v0.3.2: 14 distribuciones Multipantalla, bloqueo de PiP, vaciar solo caché y modo UI de mando con `L1/R1`
+- **Decisión:**
+  - Ampliar Multipantalla de 10 a **14 distribuciones** (cuadrícula 2×7 par) añadiendo `split-h-16x9-70-30`, `split-h-16x9-30-70`, `triple-cols` y `triple-16x9` (1 arriba + 2 abajo, todas en proporción exacta 16:9).
+  - Desvanecer suavemente el borde rosa del hueco activo tras ~3 s de inactividad (reactivado por ratón, teclado, mando o actividad en `WebContentsView`) y truncar títulos largos en los `<select>` de *Audio y huecos*.
+  - Bloquear **PiP** mientras Multipantalla está activa (`layout !== 'single'`) en proceso principal, atajos, mando y botones de UI; exponer **Activar todas** junto a **Solo audio** tanto en `WebBar` como en `MediaPanel`.
+  - Añadir el botón **Vaciar solo caché** (`clearCache()` + `clearCodeCaches({})`) en Ajustes para liberar cientos de MB sin cerrar sesiones ni borrar cookies; mantener la gestión automática de caché de Chromium **sin `--disk-cache-size` artificial** por decisión del usuario.
+  - Corregir la accesibilidad con mando: `isWebActive()` devuelve `false` cuando `MediaPanel`, `MultiViewPanel` o `WebBar` tienen el foco de mando, `spatialNav` ajusta sliders `<input type="range">` con izq/der, `getActiveTabBounds()` respeta los límites reales del hueco activo en Multipantalla, y **`L1/R1`** alterna entre `Panel` ↔ `Multipantalla` ↔ `Barra superior` (y pestañas de `SettingsModal`).
+- **Motivo:** Pulir la experiencia de Multipantalla en modo escritorio y consola, evitar desbordamientos y estados inconsistentes, y garantizar que el 100 % de los paneles y controles sean accesibles con mando sin añadir nuevos botones físicos.
+- **Estado:** Aprobada (2026-12-30).

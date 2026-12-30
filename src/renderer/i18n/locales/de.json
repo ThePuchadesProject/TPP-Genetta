@@ -378,5 +378,12 @@
   "multiview.lightness": "Helligkeit",
   "multiview.controllingSlot": "Steuerung",
   "multiview.pauseAll": "Alle pausieren",
-  "multiview.applyFiltersAll": "Auf alle anwenden"
+  "multiview.applyFiltersAll": "Auf alle anwenden",
+  "multiview.layoutSplitH1697030": "16:9 70/30 links",
+  "multiview.layoutSplitH1693070": "16:9 30/70 rechts",
+  "multiview.layoutTripleCols": "3 Spalten",
+  "multiview.layoutTriple169": "3 zentriert 16:9",
+  "multiview.pipDisabled": "PiP ist in der Mehrfachansicht nicht verfügbar",
+  "settings.clearCache": "Nur Cache leeren",
+  "settings.cacheCleared": "Cache geleert. Deine Sitzungen blieben erhalten."
 }

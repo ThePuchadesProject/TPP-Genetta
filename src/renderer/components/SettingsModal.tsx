@@ -21,6 +21,7 @@ interface SettingsModalProps {
   t: (key: string, params?: Record<string, string | number>) => string;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onUpdateProfileLocale: (profileId: string, locale: LocaleCode) => Promise<void>;
+  onClearProfileCache: (profileId: string) => Promise<void>;
   onClearProfileData: (profileId: string) => Promise<void>;
   onImportVpn: () => Promise<void>;
   onSetVpnEnabled: (enabled: boolean) => Promise<void>;
@@ -42,6 +43,7 @@ export function SettingsModal({
   t,
   onUpdateSettings,
   onUpdateProfileLocale,
+  onClearProfileCache,
   onClearProfileData,
   onImportVpn,
   onSetVpnEnabled,
@@ -58,6 +60,7 @@ export function SettingsModal({
   const [tab, setTab] = useState<'general' | 'controls' | 'about'>('general');
   const [decodeChanged, setDecodeChanged] = useState(false);
   const [addingToSteam, setAddingToSteam] = useState(false);
+  const [clearingCache, setClearingCache] = useState(false);
   const [confirmingClearData, setConfirmingClearData] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [vpnBusy, setVpnBusy] = useState(false);
@@ -67,6 +70,15 @@ export function SettingsModal({
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const { settings, versions, widevineStatus, vpn } = appState;
+
+  const refreshStorageInfo = async () => {
+    if (!activeProfile || appState.isIncognito) {
+      setStorageInfo(null);
+      return;
+    }
+    const info = await window.genetta.getProfileStorageInfo(activeProfile.id);
+    setStorageInfo(info);
+  };
 
   useEffect(() => {
     if (!activeProfile || appState.isIncognito) {
@@ -81,6 +93,18 @@ export function SettingsModal({
       mounted = false;
     };
   }, [activeProfile, appState.isIncognito, appState.vpn.configured]);
+
+  useEffect(() => {
+    const order: Array<'general' | 'controls' | 'about'> = ['general', 'controls', 'about'];
+    const onGamepadTab = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail !== 'prev-tab' && detail !== 'next-tab') return;
+      const delta = detail === 'next-tab' ? 1 : -1;
+      setTab((curr) => order[(order.indexOf(curr) + delta + order.length) % order.length]);
+    };
+    window.addEventListener('genetta:settings-gamepad', onGamepadTab);
+    return () => window.removeEventListener('genetta:settings-gamepad', onGamepadTab);
+  }, []);
 
   const formatBytes = (bytes: number): string => {
     if (bytes < 1024) return `${bytes} B`;
@@ -135,10 +159,22 @@ export function SettingsModal({
     setDecodeChanged(true);
   };
 
+  const handleClearCache = async () => {
+    if (!activeProfile || clearingCache) return;
+    setClearingCache(true);
+    try {
+      await onClearProfileCache(activeProfile.id);
+      await refreshStorageInfo();
+    } finally {
+      setClearingCache(false);
+    }
+  };
+
   const handleConfirmClearData = async () => {
     if (!activeProfile) return;
     await onClearProfileData(activeProfile.id);
     setConfirmingClearData(false);
+    await refreshStorageInfo();
   };
 
   const handleConfirmDelete = async () => {
@@ -544,7 +580,18 @@ export function SettingsModal({
             {activeProfile && (
               <section className="setting-section">
                 {!confirmingDelete && !confirmingClearData && (
-                  <div className="row-inline">
+                  <div className="row-inline" style={{ flexWrap: 'wrap' }}>
+                    {!appState.isIncognito && (
+                      <button
+                        type="button"
+                        disabled={clearingCache}
+                        onClick={() => {
+                          void handleClearCache();
+                        }}
+                      >
+                        {t('settings.clearCache')}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {

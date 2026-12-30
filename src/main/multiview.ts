@@ -6,8 +6,12 @@ export const VALID_MULTIVIEW_LAYOUTS = new Set<MultiViewLayout>([
   'split-h-16x9',
   'split-h-70-30',
   'split-h-30-70',
+  'split-h-16x9-70-30',
+  'split-h-16x9-30-70',
   'split-v',
   'split-v-70-30',
+  'triple-cols',
+  'triple-16x9',
   'focus-side',
   'focus-bottom',
   'quad',
@@ -24,9 +28,14 @@ export function getSlotCountForLayout(
     case 'split-h-16x9':
     case 'split-h-70-30':
     case 'split-h-30-70':
+    case 'split-h-16x9-70-30':
+    case 'split-h-16x9-30-70':
     case 'split-v':
     case 'split-v-70-30':
       return 2;
+    case 'triple-cols':
+    case 'triple-16x9':
+      return 3;
     case 'focus-side':
     case 'focus-bottom':
       return Math.max(2, Math.min(4, openTabCount));
@@ -139,6 +148,108 @@ export function computeMultiViewRects(
         y: y0 + gap,
         width: rightW,
         height: cellH,
+      },
+    ];
+  }
+
+  if (layout === 'split-h-16x9-70-30' || layout === 'split-h-16x9-30-70') {
+    const ratio = layout === 'split-h-16x9-70-30' ? 0.7 : 0.3;
+    const availW = clampDim(w0 - gap * 3);
+    const leftW = clampDim(availW * ratio);
+    const rightW = clampDim(availW - leftW);
+    const maxH = clampDim(h0 - gap * 2);
+    const leftH = Math.min(maxH, Math.round((leftW * 9) / 16));
+    const rightH = Math.min(maxH, Math.round((rightW * 9) / 16));
+    const leftY = y0 + Math.floor((h0 - leftH) / 2);
+    const rightY = y0 + Math.floor((h0 - rightH) / 2);
+    return [
+      {
+        slotIndex: 0,
+        tabId: slotTabIds[0] ?? null,
+        x: x0 + gap,
+        y: leftY,
+        width: leftW,
+        height: leftH,
+      },
+      {
+        slotIndex: 1,
+        tabId: slotTabIds[1] ?? null,
+        x: x0 + gap * 2 + leftW,
+        y: rightY,
+        width: rightW,
+        height: rightH,
+      },
+    ];
+  }
+
+  if (layout === 'triple-cols') {
+    const availW = clampDim(w0 - gap * 4);
+    const colW = Math.floor(availW / 3);
+    const lastW = clampDim(availW - colW * 2);
+    const cellH = clampDim(h0 - gap * 2);
+    return [
+      {
+        slotIndex: 0,
+        tabId: slotTabIds[0] ?? null,
+        x: x0 + gap,
+        y: y0 + gap,
+        width: colW,
+        height: cellH,
+      },
+      {
+        slotIndex: 1,
+        tabId: slotTabIds[1] ?? null,
+        x: x0 + gap * 2 + colW,
+        y: y0 + gap,
+        width: colW,
+        height: cellH,
+      },
+      {
+        slotIndex: 2,
+        tabId: slotTabIds[2] ?? null,
+        x: x0 + gap * 3 + colW * 2,
+        y: y0 + gap,
+        width: lastW,
+        height: cellH,
+      },
+    ];
+  }
+
+  if (layout === 'triple-16x9') {
+    const wByWidth = (w0 - gap * 3) / 2;
+    const maxRowH = (h0 - gap * 3) / 2;
+    const wByHeight = (maxRowH * 16) / 9;
+    const paneW = clampDim(Math.min(wByWidth, wByHeight));
+    const paneH = clampDim(Math.round((paneW * 9) / 16));
+    const totalH = paneH * 2 + gap;
+    const startY = y0 + Math.floor((h0 - totalH) / 2);
+    const topX = x0 + Math.floor((w0 - paneW) / 2);
+    const botRowW = paneW * 2 + gap;
+    const botStartX = x0 + Math.floor((w0 - botRowW) / 2);
+    return [
+      {
+        slotIndex: 0,
+        tabId: slotTabIds[0] ?? null,
+        x: topX,
+        y: startY,
+        width: paneW,
+        height: paneH,
+      },
+      {
+        slotIndex: 1,
+        tabId: slotTabIds[1] ?? null,
+        x: botStartX,
+        y: startY + paneH + gap,
+        width: paneW,
+        height: paneH,
+      },
+      {
+        slotIndex: 2,
+        tabId: slotTabIds[2] ?? null,
+        x: botStartX + paneW + gap,
+        y: startY + paneH + gap,
+        width: paneW,
+        height: paneH,
       },
     ];
   }

@@ -10,6 +10,7 @@ interface WebBarProps {
   onNewTab: () => void;
   onToggleMultiView: () => void;
   onSoloAudio: () => void;
+  onUnmuteAll: () => void;
   onTogglePanel: () => void;
   onSetPip: (next: boolean) => void;
   onPlayPause: () => void;
@@ -26,6 +27,7 @@ export function WebBar({
   onNewTab,
   onToggleMultiView,
   onSoloAudio,
+  onUnmuteAll,
   onTogglePanel,
   onSetPip,
   onPlayPause,
@@ -94,8 +96,10 @@ export function WebBar({
     return null;
   }
 
+  const isMultiView = webState.multiView.layout !== 'single';
+
   return (
-    <header className="web-bar">
+    <header className={`web-bar ${webState.webBarFocused ? 'gamepad-focused' : ''}`}>
       <button type="button" className="web-nav-btn" onClick={onHome}>
         {t('web.home')}
       </button>
@@ -199,15 +203,20 @@ export function WebBar({
         </span>
       )}
 
-      {webState.multiView.layout !== 'single' && (
-        <button type="button" className="web-nav-btn" onClick={onSoloAudio}>
-          {t('multiview.soloAudioShort')}
-        </button>
+      {isMultiView && (
+        <>
+          <button type="button" className="web-nav-btn" onClick={onSoloAudio}>
+            {t('multiview.soloAudioShort')}
+          </button>
+          <button type="button" className="web-nav-btn" onClick={onUnmuteAll}>
+            {t('multiview.unmuteAll')}
+          </button>
+        </>
       )}
 
       <button
         type="button"
-        className={`web-nav-btn ${webState.multiView.layout !== 'single' || webState.multiView.panelOpen ? 'option-active' : ''}`}
+        className={`web-nav-btn ${isMultiView || webState.multiView.panelOpen ? 'option-active' : ''}`}
         onClick={onToggleMultiView}
       >
         {t('multiview.button')}
@@ -221,7 +230,13 @@ export function WebBar({
         {t('media.panelTitle')}
       </button>
 
-      <button type="button" className="web-nav-btn" onClick={() => onSetPip(true)}>
+      <button
+        type="button"
+        className="web-nav-btn"
+        disabled={isMultiView}
+        title={isMultiView ? t('multiview.pipDisabled') : undefined}
+        onClick={() => onSetPip(true)}
+      >
         {t('web.pip')}
       </button>
 

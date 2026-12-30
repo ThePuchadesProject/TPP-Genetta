@@ -378,5 +378,12 @@
   "multiview.lightness": "Argitasuna",
   "multiview.controllingSlot": "Kontrolatzen",
   "multiview.pauseAll": "Pausatu denak",
-  "multiview.applyFiltersAll": "Aplikatu denei"
+  "multiview.applyFiltersAll": "Aplikatu denei",
+  "multiview.layoutSplitH1697030": "16:9 70/30 ezk.",
+  "multiview.layoutSplitH1693070": "16:9 30/70 esk.",
+  "multiview.layoutTripleCols": "3 zutabe",
+  "multiview.layoutTriple169": "3 erdiratu 16:9",
+  "multiview.pipDisabled": "PiP ez dago erabilgarri Pantaila anitzean",
+  "settings.clearCache": "Garbitu cachea bakarrik",
+  "settings.cacheCleared": "Cachea garbitu da. Zure saioak mantendu dira."
 }

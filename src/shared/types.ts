@@ -346,8 +346,12 @@ export type MultiViewLayout =
   | 'split-h-16x9'
   | 'split-h-70-30'
   | 'split-h-30-70'
+  | 'split-h-16x9-70-30'
+  | 'split-h-16x9-30-70'
   | 'split-v'
   | 'split-v-70-30'
+  | 'triple-cols'
+  | 'triple-16x9'
   | 'focus-side'
   | 'focus-bottom'
   | 'quad';
@@ -381,6 +385,7 @@ export interface WebStatePayload {
   vpnStatus: VpnStatus;
   warning: 'http' | null;
   panelOpen: boolean;
+  webBarFocused: boolean;
   sleepTimerEndsAt: number | null;
   activeDomain: string | null;
   activeFilter: ImageFilterProfile;

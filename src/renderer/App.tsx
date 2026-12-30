@@ -14,7 +14,7 @@ import {
   type WebStatePayload,
 } from '../shared/types.js';
 import { createTranslator } from './i18n';
-import { activateFocused, moveSpatialFocus } from './input/spatialNav';
+import { activateFocused, focusFirstInScope, moveSpatialFocus } from './input/spatialNav';
 import { WelcomeFlow } from './components/WelcomeFlow';
 import { ProfileSelector } from './components/ProfileSelector';
 import { OnboardingWizard } from './components/OnboardingWizard';
@@ -38,6 +38,7 @@ const EMPTY_WEB_STATE: WebStatePayload = {
   vpnStatus: 'unconfigured',
   warning: null,
   panelOpen: false,
+  webBarFocused: false,
   sleepTimerEndsAt: null,
   activeDomain: null,
   activeFilter: { ...DEFAULT_IMAGE_FILTER },
@@ -59,19 +60,35 @@ export function App() {
   const [tourHighlight, setTourHighlight] = useState<TourTarget | null>(null);
   const [liveTvOpen, setLiveTvOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [focusRingIdle, setFocusRingIdle] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateStatePayload | null>(null);
   const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const localeRef = useRef<LocaleCode>('en-GB');
   const settingsOpenRef = useRef(false);
   const webVisibleRef = useRef(false);
+  const webStateRef = useRef<WebStatePayload>(EMPTY_WEB_STATE);
   const homeTourOpenRef = useRef(false);
   const liveTvOpenRef = useRef(false);
+  const focusIdleTimerRef = useRef<number | null>(null);
+  const prevOverlayActiveRef = useRef(false);
 
   settingsOpenRef.current = settingsOpen;
   webVisibleRef.current = webState.visible;
+  webStateRef.current = webState;
   homeTourOpenRef.current = homeTourOpen;
   liveTvOpenRef.current = liveTvOpen;
+
+  const wakeFocusRing = () => {
+    setFocusRingIdle(false);
+    if (focusIdleTimerRef.current !== null) {
+      window.clearTimeout(focusIdleTimerRef.current);
+    }
+    focusIdleTimerRef.current = window.setTimeout(() => {
+      setFocusRingIdle(true);
+      focusIdleTimerRef.current = null;
+    }, 3000);
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -115,8 +132,67 @@ export function App() {
       const tr = createTranslator(localeRef.current);
       showToast(tr('web.kidsBlocked', { domain: payload.domain }));
     });
+    const offWebActivity = window.genetta.onWebActivity(() => {
+      wakeFocusRing();
+    });
     const offGamepad = window.genetta.onGamepadAction((action) => {
-      if (webVisibleRef.current) return;
+      const ws = webStateRef.current;
+      const inWebUiOverlay =
+        ws.visible && (ws.panelOpen || ws.multiView.panelOpen || ws.webBarFocused);
+
+      if (ws.visible && !inWebUiOverlay) return;
+
+      if (inWebUiOverlay) {
+        wakeFocusRing();
+        if (
+          action === 'up' ||
+          action === 'down' ||
+          action === 'left' ||
+          action === 'right'
+        ) {
+          moveSpatialFocus(action);
+          return;
+        }
+        if (action === 'confirm') {
+          activateFocused();
+          return;
+        }
+        if (action === 'back') {
+          if (ws.panelOpen) void window.genetta.setMediaPanelOpen(false);
+          if (ws.multiView.panelOpen) void window.genetta.setMultiViewPanelOpen(false);
+          if (ws.webBarFocused) void window.genetta.setWebBarFocus(false);
+          return;
+        }
+        if (action === 'menu') {
+          void window.genetta.closeWeb();
+          return;
+        }
+        if (action === 'prev-tab' || action === 'next-tab') {
+          const zones: Array<'panel' | 'multiview' | 'bar'> =
+            ws.barVisible && !ws.isFullscreen
+              ? ['panel', 'multiview', 'bar']
+              : ['panel', 'multiview'];
+          const current: 'panel' | 'multiview' | 'bar' = ws.panelOpen
+            ? 'panel'
+            : ws.multiView.panelOpen
+              ? 'multiview'
+              : 'bar';
+          const delta = action === 'next-tab' ? 1 : -1;
+          const idx = zones.indexOf(current);
+          const next = zones[(idx + delta + zones.length) % zones.length];
+          if (next === 'panel') {
+            void window.genetta.setMediaPanelOpen(true);
+          } else if (next === 'multiview') {
+            void window.genetta.setMultiViewPanelOpen(true);
+          } else {
+            void window.genetta.setWebBarFocus(true);
+          }
+          window.setTimeout(() => focusFirstInScope(), 50);
+          return;
+        }
+        return;
+      }
+
       if (
         action === 'up' ||
         action === 'down' ||
@@ -162,15 +238,21 @@ export function App() {
         setSettingsOpen((prev) => !prev);
         return;
       }
-      if (
-        (action === 'prev-tab' || action === 'next-tab') &&
-        liveTvOpenRef.current &&
-        !settingsOpenRef.current &&
-        document.querySelectorAll('.modal-backdrop').length === 0
-      ) {
-        window.dispatchEvent(
-          new CustomEvent('genetta:livetv-gamepad', { detail: action }),
-        );
+      if (action === 'prev-tab' || action === 'next-tab') {
+        if (settingsOpenRef.current) {
+          window.dispatchEvent(
+            new CustomEvent('genetta:settings-gamepad', { detail: action }),
+          );
+          return;
+        }
+        if (
+          liveTvOpenRef.current &&
+          document.querySelectorAll('.modal-backdrop').length === 0
+        ) {
+          window.dispatchEvent(
+            new CustomEvent('genetta:livetv-gamepad', { detail: action }),
+          );
+        }
       }
     });
 
@@ -205,10 +287,62 @@ export function App() {
       offWeb();
       offToggleSettings();
       offKids();
+      offWebActivity();
       offGamepad();
+      if (focusIdleTimerRef.current !== null) {
+        window.clearTimeout(focusIdleTimerRef.current);
+        focusIdleTimerRef.current = null;
+      }
       window.removeEventListener('keydown', onKeyDown);
     };
   }, []);
+
+  useEffect(() => {
+    const overlayActive =
+      webState.visible &&
+      (webState.panelOpen || webState.multiView.panelOpen || webState.webBarFocused);
+    if (overlayActive && !prevOverlayActiveRef.current) {
+      window.requestAnimationFrame(() => {
+        focusFirstInScope();
+      });
+    }
+    prevOverlayActiveRef.current = overlayActive;
+  }, [
+    webState.visible,
+    webState.panelOpen,
+    webState.multiView.panelOpen,
+    webState.webBarFocused,
+  ]);
+
+  useEffect(() => {
+    if (!webState.visible || webState.multiView.layout === 'single') {
+      setFocusRingIdle(false);
+      if (focusIdleTimerRef.current !== null) {
+        window.clearTimeout(focusIdleTimerRef.current);
+        focusIdleTimerRef.current = null;
+      }
+      return;
+    }
+    wakeFocusRing();
+    const onActivity = () => wakeFocusRing();
+    window.addEventListener('mousemove', onActivity);
+    window.addEventListener('mousedown', onActivity);
+    window.addEventListener('keydown', onActivity);
+    window.addEventListener('wheel', onActivity);
+    return () => {
+      window.removeEventListener('mousemove', onActivity);
+      window.removeEventListener('mousedown', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      window.removeEventListener('wheel', onActivity);
+    };
+  }, [
+    webState.visible,
+    webState.multiView.layout,
+    webState.activeTabId,
+    webState.panelOpen,
+    webState.multiView.panelOpen,
+    webState.webBarFocused,
+  ]);
 
   const activeProfile = useMemo(() => {
     if (!appState || !appState.activeProfileId) return null;
@@ -376,6 +510,13 @@ export function App() {
       }
     }
     return res;
+  };
+
+  const handleClearProfileCache = async (profileId: string) => {
+    const res = await window.genetta.clearProfileCache(profileId);
+    if (res.ok) {
+      showToast(t('settings.cacheCleared'));
+    }
   };
 
   const handleClearProfileData = async (profileId: string) => {
@@ -593,10 +734,15 @@ export function App() {
                 );
               }
               const isActive = slot.tabId === webState.activeTabId;
+              const isIdle =
+                focusRingIdle &&
+                !webState.panelOpen &&
+                !webState.multiView.panelOpen &&
+                !webState.webBarFocused;
               return (
                 <div
                   key={slot.slotIndex}
-                  className={`multiview-slot-frame ${isActive ? 'active' : ''}`}
+                  className={`multiview-slot-frame ${isActive ? 'active' : ''} ${isActive && isIdle ? 'idle' : ''}`}
                   style={{
                     left: Math.max(0, slot.x - 2),
                     top: Math.max(0, slot.y - 2),
@@ -629,6 +775,9 @@ export function App() {
           }}
           onSoloAudio={() => {
             void window.genetta.soloMultiViewAudio();
+          }}
+          onUnmuteAll={() => {
+            void window.genetta.unmuteAllTabs();
           }}
           onTogglePanel={() => {
             void window.genetta.setMediaPanelOpen(!webState.panelOpen);
@@ -695,6 +844,9 @@ export function App() {
             }}
             onSoloAudio={() => {
               void window.genetta.soloMultiViewAudio();
+            }}
+            onUnmuteAll={() => {
+              void window.genetta.unmuteAllTabs();
             }}
             onSetSleepTimer={(mins) => {
               void window.genetta.setSleepTimer(mins);
@@ -896,6 +1048,7 @@ export function App() {
           t={t}
           onUpdateSettings={handleUpdateSettings}
           onUpdateProfileLocale={handleUpdateProfileLocale}
+          onClearProfileCache={handleClearProfileCache}
           onClearProfileData={handleClearProfileData}
           onImportVpn={handleImportVpn}
           onSetVpnEnabled={handleSetVpnEnabled}

@@ -12,7 +12,19 @@ function getScope(): ParentNode {
   if (tourCard) return tourCard;
   const liveTvMenu = document.querySelector('.livetv-drawer, .livetv-panel');
   if (liveTvMenu) return liveTvMenu;
+  const sidePanel = document.querySelector('.media-panel');
+  if (sidePanel) return sidePanel;
+  const webBarFocused = document.querySelector('.web-bar.gamepad-focused');
+  if (webBarFocused) return webBarFocused;
   return document.body;
+}
+
+export function focusFirstInScope(): boolean {
+  const items = getFocusableElements();
+  if (items.length === 0) return false;
+  items[0].focus();
+  items[0].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  return true;
 }
 
 export function getFocusableElements(): HTMLElement[] {
@@ -36,6 +48,32 @@ export function moveSpatialFocus(direction: NavDirection): boolean {
   if (!active || !items.includes(active)) {
     items[0].focus();
     items[0].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    return true;
+  }
+
+  if (
+    active instanceof HTMLInputElement &&
+    active.type === 'range' &&
+    (direction === 'left' || direction === 'right')
+  ) {
+    const min = Number(active.min === '' ? 0 : active.min);
+    const max = Number(active.max === '' ? 100 : active.max);
+    const rawStep = Number(active.step === '' || active.step === 'any' ? 1 : active.step);
+    const step = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : 1;
+    const cur = Number(active.value);
+    const range = Math.max(step, max - min);
+    const delta = range / step > 40 ? Math.max(step, Math.round(range / 20)) : step;
+    const next = Math.max(min, Math.min(max, cur + (direction === 'right' ? delta : -delta)));
+    const decimals = (String(step).split('.')[1] ?? '').length;
+    const formatted = String(Number(next.toFixed(decimals)));
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    if (setter) {
+      setter.call(active, formatted);
+    } else {
+      active.value = formatted;
+    }
+    active.dispatchEvent(new Event('input', { bubbles: true }));
+    active.dispatchEvent(new Event('change', { bubbles: true }));
     return true;
   }
 
