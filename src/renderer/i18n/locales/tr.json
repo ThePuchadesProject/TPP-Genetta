@@ -410,5 +410,6 @@
   "home.keepEditing": "Düzenlemeye devam et",
   "home.discardChanges": "Vazgeç",
   "controls.l1r1SwitchHint": "Paneller ve üst çubuk arasında geçiş yapmak için L1 / R1 kullanın",
-  "controls.selectOptionTitle": "Bir seçenek belirleyin"
+  "controls.selectOptionTitle": "Bir seçenek belirleyin",
+  "app.quit": "Çıkış"
 }

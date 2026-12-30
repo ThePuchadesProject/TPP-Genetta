@@ -13,6 +13,7 @@ interface ProfileSelectorProps {
   onDelete: (profileId: string, pin?: string) => Promise<{ ok: boolean; error?: string }>;
   onCreateNew: () => void;
   onOpenSettings: () => void;
+  onQuitApp: () => void;
 }
 
 export function ProfileSelector({
@@ -25,6 +26,7 @@ export function ProfileSelector({
   onDelete,
   onCreateNew,
   onOpenSettings,
+  onQuitApp,
 }: ProfileSelectorProps) {
   const [managing, setManaging] = useState(false);
   const [pinProfile, setPinProfile] = useState<ProfileSummary | null>(null);
@@ -150,6 +152,19 @@ export function ProfileSelector({
           label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeLight' : 'settings.themeDark')}`}
           onToggle={onToggleTheme}
         />
+        <button
+          type="button"
+          className="quit-btn"
+          title={t('app.quit')}
+          aria-label={t('app.quit')}
+          onClick={onQuitApp}
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ marginInlineEnd: '6px', verticalAlign: '-2px' }}>
+            <path d="M12 2v10" />
+            <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+          </svg>
+          <span>{t('app.quit')}</span>
+        </button>
       </div>
 
       {pinProfile && (

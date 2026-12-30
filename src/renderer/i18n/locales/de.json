@@ -410,5 +410,6 @@
   "home.keepEditing": "Weiter bearbeiten",
   "home.discardChanges": "Verwerfen",
   "controls.l1r1SwitchHint": "Mit L1 / R1 zwischen Menüs und der oberen Leiste wechseln",
-  "controls.selectOptionTitle": "Option wählen"
+  "controls.selectOptionTitle": "Option wählen",
+  "app.quit": "Beenden"
 }

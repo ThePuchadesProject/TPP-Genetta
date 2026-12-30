@@ -320,6 +320,7 @@ export interface AppStatePayload {
   widevineStatus: WidevineStatusInfo;
   gpuFeatureStatus: Record<string, string>;
   isSteamOS: boolean;
+  isGamingMode: boolean;
   isAddedToSteam: boolean;
   isIncognito: boolean;
   vpn: ProfileVpnInfo;
@@ -401,6 +402,7 @@ export interface WebStatePayload {
   barVisible: boolean;
   isFullscreen: boolean;
   isPip: boolean;
+  isGamingMode: boolean;
   isIncognito: boolean;
   vpnStatus: VpnStatus;
   warning: 'http' | null;

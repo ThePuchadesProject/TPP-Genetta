@@ -410,5 +410,6 @@
   "home.keepEditing": "Jarraitu editatzen",
   "home.discardChanges": "Baztertu",
   "controls.l1r1SwitchHint": "Erabili L1 / R1 panelen eta goiko barraren artean aldatzeko",
-  "controls.selectOptionTitle": "Aukeratu aukera bat"
+  "controls.selectOptionTitle": "Aukeratu aukera bat",
+  "app.quit": "Irten"
 }

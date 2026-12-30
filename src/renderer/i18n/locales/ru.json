@@ -410,5 +410,6 @@
   "home.keepEditing": "Продолжить",
   "home.discardChanges": "Отменить",
   "controls.l1r1SwitchHint": "Используйте L1 / R1 для переключения между панелями и верхней строкой",
-  "controls.selectOptionTitle": "Выберите вариант"
+  "controls.selectOptionTitle": "Выберите вариант",
+  "app.quit": "Выход"
 }

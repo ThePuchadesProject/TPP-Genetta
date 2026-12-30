@@ -38,6 +38,7 @@ interface HomeScreenProps {
   onOpenLiveTv: () => void;
   onSwitchProfile: () => void;
   onOpenSettings: () => void;
+  onQuitApp: () => void;
 }
 
 function getMonogram(name: string): string {
@@ -92,6 +93,7 @@ export function HomeScreen({
   onOpenLiveTv,
   onSwitchProfile,
   onOpenSettings,
+  onQuitApp,
 }: HomeScreenProps) {
   const [reordering, setReordering] = useState(false);
   const [draftShortcuts, setDraftShortcuts] = useState<ServiceShortcut[]>([]);
@@ -711,6 +713,19 @@ export function HomeScreen({
             label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeLight' : 'settings.themeDark')}`}
             onToggle={onToggleTheme}
           />
+          <button
+            type="button"
+            className="icon-btn quit-btn"
+            disabled={reordering}
+            title={t('app.quit')}
+            aria-label={t('app.quit')}
+            onClick={onQuitApp}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 2v10" />
+              <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+            </svg>
+          </button>
         </div>
       </header>
 

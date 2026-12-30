@@ -410,5 +410,6 @@
   "home.keepEditing": "Keep editing",
   "home.discardChanges": "Discard",
   "controls.l1r1SwitchHint": "Use L1 / R1 to switch between panels and the top bar",
-  "controls.selectOptionTitle": "Choose an option"
+  "controls.selectOptionTitle": "Choose an option",
+  "app.quit": "Quit"
 }

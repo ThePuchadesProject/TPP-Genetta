@@ -410,5 +410,6 @@
   "home.keepEditing": "Seguir editant",
   "home.discardChanges": "Descartar",
   "controls.l1r1SwitchHint": "Usa L1 / R1 per a canviar entre panells i la barra superior",
-  "controls.selectOptionTitle": "Triar opció"
+  "controls.selectOptionTitle": "Triar opció",
+  "app.quit": "Eixir"
 }

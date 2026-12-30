@@ -410,5 +410,6 @@
   "home.keepEditing": "Verder bewerken",
   "home.discardChanges": "Verwerpen",
   "controls.l1r1SwitchHint": "Gebruik L1 / R1 om tussen panelen en de bovenste balk te wisselen",
-  "controls.selectOptionTitle": "Kies een optie"
+  "controls.selectOptionTitle": "Kies een optie",
+  "app.quit": "Afsluiten"
 }

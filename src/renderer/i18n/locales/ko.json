@@ -410,5 +410,6 @@
   "home.keepEditing": "계속 편집",
   "home.discardChanges": "버리기",
   "controls.l1r1SwitchHint": "L1 / R1로 패널과 상단 바 사이를 전환합니다",
-  "controls.selectOptionTitle": "옵션 선택"
+  "controls.selectOptionTitle": "옵션 선택",
+  "app.quit": "종료"
 }

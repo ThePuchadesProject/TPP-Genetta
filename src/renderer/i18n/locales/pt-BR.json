@@ -410,5 +410,6 @@
   "home.keepEditing": "Continuar editando",
   "home.discardChanges": "Descartar",
   "controls.l1r1SwitchHint": "Use L1 / R1 para alternar entre painéis e a barra superior",
-  "controls.selectOptionTitle": "Escolher opção"
+  "controls.selectOptionTitle": "Escolher opção",
+  "app.quit": "Sair"
 }

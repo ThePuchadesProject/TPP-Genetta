@@ -410,5 +410,6 @@
   "home.keepEditing": "編集を続ける",
   "home.discardChanges": "破棄",
   "controls.l1r1SwitchHint": "L1 / R1 でパネルと上部バーを切り替えます",
-  "controls.selectOptionTitle": "項目を選択"
+  "controls.selectOptionTitle": "項目を選択",
+  "app.quit": "終了"
 }

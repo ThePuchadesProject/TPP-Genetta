@@ -410,5 +410,6 @@
   "home.keepEditing": "Edytuj dalej",
   "home.discardChanges": "Odrzuć",
   "controls.l1r1SwitchHint": "Użyj L1 / R1, aby przełączać panele i górny pasek",
-  "controls.selectOptionTitle": "Wybierz opcję"
+  "controls.selectOptionTitle": "Wybierz opcję",
+  "app.quit": "Wyjdź"
 }

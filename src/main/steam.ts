@@ -13,6 +13,29 @@ export function isSteamOS(): boolean {
   return fs.existsSync(STEAM_ADD_BIN);
 }
 
+export function isGamingMode(): boolean {
+  const env = process.env;
+  if (env.GAMESCOPE_WAYLAND_DISPLAY) return true;
+  if (/gamescope/i.test(env.WAYLAND_DISPLAY ?? '')) return true;
+  if (/gamescope/i.test(env.XDG_CURRENT_DESKTOP ?? '')) return true;
+  if (/gamescope/i.test(env.DESKTOP_SESSION ?? '')) return true;
+  const hasDesktopCompositor =
+    Boolean(env.KDE_FULL_SESSION) ||
+    Boolean(env.GNOME_DESKTOP_SESSION_ID) ||
+    Boolean(env.HYPRLAND_INSTANCE_SIGNATURE) ||
+    Boolean(env.SWAYSOCK) ||
+    /kde|plasma|gnome|xfce|cinnamon|mate|lxqt|budgie|hyprland|sway|cosmic/i.test(
+      env.XDG_CURRENT_DESKTOP ?? '',
+    );
+  if (
+    (env.SteamGamepadUI === '1' || env.STEAM_GAMEPADUI === '1') &&
+    !hasDesktopCompositor
+  ) {
+    return true;
+  }
+  return false;
+}
+
 const CRC32_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {

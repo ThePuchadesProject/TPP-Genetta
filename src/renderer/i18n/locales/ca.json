@@ -410,5 +410,6 @@
   "home.keepEditing": "Continua editant",
   "home.discardChanges": "Descarta",
   "controls.l1r1SwitchHint": "Fes servir L1 / R1 per canviar entre panells i la barra superior",
-  "controls.selectOptionTitle": "Tria una opció"
+  "controls.selectOptionTitle": "Tria una opció",
+  "app.quit": "Surt"
 }

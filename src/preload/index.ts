@@ -108,6 +108,7 @@ contextBridge.exposeInMainWorld('genetta', {
   openIssuesPage: () => ipcRenderer.invoke('system:open-issues'),
   openExternalLink: (target: 'github' | 'linkedin' | 'website' | 'releases') =>
     ipcRenderer.invoke('system:open-external', target),
+  quitApp: () => ipcRenderer.invoke('system:quit-app'),
   copyDiagnostics: () => ipcRenderer.invoke('system:copy-diagnostics'),
   getUpdateState: () => ipcRenderer.invoke('updater:get-state'),
   checkForUpdates: () => ipcRenderer.invoke('updater:check'),

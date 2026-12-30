@@ -410,5 +410,6 @@
   "home.keepEditing": "متابعة التعديل",
   "home.discardChanges": "تجاهل",
   "controls.l1r1SwitchHint": "استخدم L1 / R1 للتبديل بين اللوحات والشريط العلوي",
-  "controls.selectOptionTitle": "اختر خياراً"
+  "controls.selectOptionTitle": "اختر خياراً",
+  "app.quit": "خروج"
 }

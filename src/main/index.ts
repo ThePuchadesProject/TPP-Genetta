@@ -46,7 +46,7 @@ import {
 } from './security.js';
 import { GenettaStore, clampImageFilter, readVideoDecodeModeSync } from './store.js';
 import { LinuxGamepad, type GamepadWebButton } from './gamepad.js';
-import { addToSteam, isAddedToSteam, isSteamOS } from './steam.js';
+import { addToSteam, isAddedToSteam, isGamingMode, isSteamOS } from './steam.js';
 import { GenettaUpdater } from './updater.js';
 import {
   VpnManager,
@@ -520,7 +520,7 @@ function handleGamepadWebButton(btn: GamepadWebButton): void {
     return;
   }
   if (btn === 'toggle-pip') {
-    if (!pipMode && multiViewLayout !== 'single') return;
+    if (!pipMode && (isGamingMode() || multiViewLayout !== 'single')) return;
     setPipMode(!pipMode);
     return;
   }
@@ -705,6 +705,7 @@ function buildAppState(): AppStatePayload {
     widevineStatus,
     gpuFeatureStatus: app.getGPUFeatureStatus() as unknown as Record<string, string>,
     isSteamOS: isSteamOS(),
+    isGamingMode: isGamingMode(),
     isAddedToSteam: isSteamOS() ? isAddedToSteam() : false,
     isIncognito: incognitoActive,
     vpn: buildActiveVpnInfo(),
@@ -1037,6 +1038,7 @@ function getWebState(): WebStatePayload {
     barVisible: webBarVisible,
     isFullscreen: mainWindow ? mainWindow.isFullScreen() : false,
     isPip: pipMode,
+    isGamingMode: isGamingMode(),
     isIncognito: incognitoActive,
     vpnStatus: buildActiveVpnInfo().status,
     warning: activeUrl.startsWith('http://') ? 'http' : activeTab?.warning ?? null,
@@ -1393,6 +1395,7 @@ function setPipMode(next: boolean): boolean {
   if (next === pipMode) return pipMode;
 
   if (next) {
+    if (isGamingMode()) return false;
     if ((!webVisible || !activeTabId) && !liveTvActive) return false;
     if (!liveTvActive && multiViewLayout !== 'single') return false;
     void ensureKWinPipHelper();
@@ -1574,7 +1577,9 @@ function handleGlobalShortcutInput(
   }
 
   if (combo === shortcuts.togglePip && (liveTvActive || (webVisible && activeTabId))) {
-    if (!pipMode && !liveTvActive && multiViewLayout !== 'single') return;
+    if (!pipMode && (isGamingMode() || (!liveTvActive && multiViewLayout !== 'single'))) {
+      return;
+    }
     event.preventDefault();
     setPipMode(!pipMode);
     return;
@@ -2734,6 +2739,45 @@ function registerIpcHandlers(): void {
     return true;
   });
 
+  ipcMain.handle('system:quit-app', async (event) => {
+    assertTrustedIpcSender(event);
+    if (activeTabId) {
+      const tab = tabs.get(activeTabId);
+      if (tab) {
+        try {
+          await saveTabProgress(tab);
+        } catch {
+          // Continue shutting down
+        }
+      }
+    }
+    clearSleepTimer();
+    stopHomeMediaTimer();
+    stopProgressTimer();
+    m3uPlaying = false;
+    liveTvActive = false;
+    stopPowerSaveBlocker();
+    gamepad?.stop();
+    gamepad = null;
+    destroyAllTabs();
+    activeProfilePin = null;
+    try {
+      await vpnManager?.stop();
+    } catch {
+      // Ignore cleanup errors
+    }
+    incognitoFilters.clear();
+    void clearIncognitoSession(incognitoPartition);
+    void cleanupKWinPipHelper();
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.destroy();
+    }
+    app.quit();
+    const forceTimer = setTimeout(() => app.exit(0), 600);
+    forceTimer.unref();
+    return true;
+  });
+
   ipcMain.handle('system:copy-diagnostics', (event) => {
     assertTrustedIpcSender(event);
     const lines = [
@@ -3606,6 +3650,7 @@ app.whenReady().then(async () => {
       widevineStatus,
       gpuFeatureStatus: app.getGPUFeatureStatus(),
       isSteamOS: isSteamOS(),
+      isGamingMode: isGamingMode(),
     };
     process.stdout.write(JSON.stringify(report, null, 2) + '\n');
     app.exit(0);

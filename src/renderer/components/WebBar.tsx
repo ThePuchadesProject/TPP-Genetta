@@ -230,15 +230,17 @@ export function WebBar({
         {t('media.panelTitle')}
       </button>
 
-      <button
-        type="button"
-        className="web-nav-btn"
-        disabled={isMultiView}
-        title={isMultiView ? t('multiview.pipDisabled') : undefined}
-        onClick={() => onSetPip(true)}
-      >
-        {t('web.pip')}
-      </button>
+      {!webState.isGamingMode && (
+        <button
+          type="button"
+          className="web-nav-btn"
+          disabled={isMultiView}
+          title={isMultiView ? t('multiview.pipDisabled') : undefined}
+          onClick={() => onSetPip(true)}
+        >
+          {t('web.pip')}
+        </button>
+      )}
 
       <button type="button" className="web-nav-btn" onClick={onToggleFullscreen}>
         {t('web.fullscreen')}

@@ -41,6 +41,7 @@ const EMPTY_WEB_STATE: WebStatePayload = {
   barVisible: true,
   isFullscreen: false,
   isPip: false,
+  isGamingMode: false,
   isIncognito: false,
   vpnStatus: 'unconfigured',
   warning: null,
@@ -1035,6 +1036,7 @@ export function App() {
         <LiveTvView
           t={t}
           gamepadConnected={gamepadConnected}
+          isGamingMode={appState.isGamingMode}
           isFullscreen={webState.isFullscreen}
           isPip={webState.isPip}
           isIncognito={appState.isIncognito}
@@ -1102,6 +1104,9 @@ export function App() {
             void handleSwitchProfile();
           }}
           onOpenSettings={() => setSettingsOpen(true)}
+          onQuitApp={() => {
+            void window.genetta.quitApp();
+          }}
         />
       ) : (
         <ProfileSelector
@@ -1116,6 +1121,9 @@ export function App() {
           onDelete={handleDeleteProfile}
           onCreateNew={() => setCreatingProfile(true)}
           onOpenSettings={() => setSettingsOpen(true)}
+          onQuitApp={() => {
+            void window.genetta.quitApp();
+          }}
         />
       )}
 

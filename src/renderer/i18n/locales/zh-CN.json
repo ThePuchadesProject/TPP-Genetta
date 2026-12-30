@@ -410,5 +410,6 @@
   "home.keepEditing": "继续编辑",
   "home.discardChanges": "放弃",
   "controls.l1r1SwitchHint": "使用 L1 / R1 在面板和顶部栏之间切换",
-  "controls.selectOptionTitle": "选择一项"
+  "controls.selectOptionTitle": "选择一项",
+  "app.quit": "退出"
 }

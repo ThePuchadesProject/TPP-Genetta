@@ -2346,6 +2346,12 @@ video.livetv-video::cue {
   white-space: nowrap;
 }
 
+.quit-btn:hover:not(:disabled),
+.quit-btn:focus-visible:not(:disabled) {
+  color: var(--danger-text);
+  border-color: color-mix(in srgb, var(--danger-text) 45%, transparent);
+}
+
 .multiview-empty-slot {
   position: fixed;
   display: flex;

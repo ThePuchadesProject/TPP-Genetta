@@ -12,6 +12,7 @@ import { GenettaHlsLoader } from '../media/genettaHlsLoader';
 interface LiveTvViewProps {
   t: (key: string, params?: Record<string, string | number>) => string;
   gamepadConnected: boolean;
+  isGamingMode: boolean;
   isFullscreen: boolean;
   isPip: boolean;
   isIncognito: boolean;
@@ -83,6 +84,7 @@ function sanitizeCueText(raw: string): string[] {
 export function LiveTvView({
   t,
   gamepadConnected,
+  isGamingMode,
   isFullscreen,
   isPip,
   isIncognito,
@@ -1049,14 +1051,16 @@ export function LiveTvView({
             >
               {t('media.panelTitle')}
             </button>
-            <button
-              type="button"
-              className="web-nav-btn"
-              disabled={!selectedChannel}
-              onClick={() => onSetPip(true)}
-            >
-              {t('web.pip')}
-            </button>
+            {!isGamingMode && (
+              <button
+                type="button"
+                className="web-nav-btn"
+                disabled={!selectedChannel}
+                onClick={() => onSetPip(true)}
+              >
+                {t('web.pip')}
+              </button>
+            )}
             <button type="button" className="web-nav-btn" onClick={onToggleFullscreen}>
               {t('web.fullscreen')}
             </button>

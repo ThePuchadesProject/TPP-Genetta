@@ -218,3 +218,11 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
   - Rehacer la navegación por mando: **`GamepadSelectPicker`** global para los 17 `<select>` de la app (incluido *Todos los grupos* en TV en directo), **`L1/R1`** para recorrer `WebBar` / barra de `LiveTvView` / OSD (revelando la barra temporalmente en pantalla completa) y alternar entre paneles, y acción `'toggle-panel'` (`Y`) para abrir y cerrar `Panel` en cualquier vista.
 - **Motivo:** Corregir los bloqueos reales detectados al usar mando (grupos M3U, `L1/R1` en web/TV, `Y` en paneles), eliminar redundancias y redondear el flujo de edición de accesos.
 - **Estado:** Aprobada (2026-12-30).
+
+### v0.3.8: botón Salir de la app y desactivación de PiP de escritorio en Modo Juego
+- **Decisión:**
+  - Añadir el botón **Salir** (`system:quit-app`) en `HomeScreen` (icono de encendido en la barra superior) y en `ProfileSelector`, que guarda progreso, detiene temporizadores/mando/VPN, destruye pestañas, limpia incógnito/KWin y cierra limpiamente (`app.quit()` con respaldo `app.exit(0)` tras 600 ms) para evitar que Steam se quede en «En ejecución».
+  - Detectar **Modo Juego (Gamescope)** en `src/main/steam.ts` (`isGamingMode()`) mediante variables de sesión de Gamescope (y `SteamGamepadUI` únicamente cuando no hay compositor de escritorio), exponiendo `isGamingMode` en `AppStatePayload` y `WebStatePayload`.
+  - En Modo Juego, ocultar el botón de **PiP de escritorio** en `WebBar` y `LiveTvView` y bloquear `setPipMode(true)`, `Alt+I` y el atajo del mando para evitar la ventana flotante sobreescalada; en **Modo Escritorio** el PiP funciona sin ningún cambio, y los modos **Superpuesto 1+1 / 1+2** de Multipantalla siguen funcionando dentro de la propia ventana en Modo Juego.
+- **Motivo:** Evitar dejar bloqueado al usuario en Gamescope con un PiP pensado para escritorio y ofrecer una salida limpia e inmediata desde la propia interfaz.
+- **Estado:** Aprobada (2026-12-30).
