@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { LOCALE_OPTIONS } from '../../shared/catalog.js';
 import {
+  ACCENT_PRESETS,
   PROFILE_AVATAR_COLORS,
   PROFILE_AVATAR_ICONS,
+  type AccentPreset,
   type AppSettings,
   type AppStatePayload,
+  type HomeLayoutMode,
   type LocaleCode,
   type ProfileAvatarIcon,
   type ProfileStorageInfo,
@@ -12,6 +15,7 @@ import {
   type TextSize,
   type ThemeMode,
   type UiScaleMode,
+  type UpdateProfileInput,
   type UpdateStatePayload,
   type VideoDecodeMode,
 } from '../../shared/types.js';
@@ -19,6 +23,7 @@ import genettaLogo from '../../../assets/brand/genetta-2048.png';
 import logotpp from '../../../assets/brand/logotpp.png';
 import { ControllerSettings } from './ControllerSettings';
 import { ProfileAvatar } from './ProfileAvatar';
+import { ProfileEditModal } from './ProfileEditModal';
 
 interface SettingsModalProps {
   appState: AppStatePayload;
@@ -31,6 +36,10 @@ interface SettingsModalProps {
     profileId: string,
     patch: { avatarColor?: string; avatarIcon?: ProfileAvatarIcon },
   ) => Promise<void>;
+  onUpdateProfile: (
+    profileId: string,
+    input: UpdateProfileInput,
+  ) => Promise<{ ok: boolean; error?: string }>;
   onClearProfileCache: (profileId: string) => Promise<void>;
   onClearProfileData: (profileId: string) => Promise<void>;
   onImportVpn: () => Promise<void>;
@@ -54,6 +63,7 @@ export function SettingsModal({
   onUpdateSettings,
   onUpdateProfileLocale,
   onUpdateProfileAppearance,
+  onUpdateProfile,
   onClearProfileCache,
   onClearProfileData,
   onImportVpn,
@@ -74,6 +84,7 @@ export function SettingsModal({
   const [clearingCache, setClearingCache] = useState(false);
   const [confirmingClearData, setConfirmingClearData] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [editingProfileOpen, setEditingProfileOpen] = useState(false);
   const [vpnBusy, setVpnBusy] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const [storageInfo, setStorageInfo] = useState<ProfileStorageInfo | null>(null);
@@ -292,6 +303,7 @@ export function SettingsModal({
                       name={activeProfile.name}
                       color={activeProfile.avatarColor}
                       icon={activeProfile.avatarIcon}
+                      imageDataUrl={activeProfile.avatarImageDataUrl}
                       size="md"
                     />
                     <div className="avatar-picker-controls">
@@ -316,7 +328,7 @@ export function SettingsModal({
                           <button
                             key={ic}
                             type="button"
-                            className={`avatar-icon-btn ${activeProfile.avatarIcon === ic ? 'active' : ''}`}
+                            className={`avatar-icon-btn ${!activeProfile.avatarImageDataUrl && activeProfile.avatarIcon === ic ? 'active' : ''}`}
                             aria-label={ic}
                             onClick={() => {
                               void onUpdateProfileAppearance(activeProfile.id, {
@@ -334,6 +346,12 @@ export function SettingsModal({
                         ))}
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingProfileOpen(true)}
+                    >
+                      ✎ {t('profile.edit')}
+                    </button>
                   </div>
                 </div>
               )}
@@ -385,9 +403,82 @@ export function SettingsModal({
                   }}
                 >
                   <option value="dark">{t('settings.themeDark')}</option>
+                  <option value="oled">{t('settings.themeOled')}</option>
                   <option value="light">{t('settings.themeLight')}</option>
                 </select>
               </div>
+
+              <div className="setting-row">
+                <label>{t('settings.accentColor')}</label>
+                <div className="accent-swatch-row">
+                  {ACCENT_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`avatar-color-swatch ${settings.accentPreset === preset.id ? 'active' : ''}`}
+                      style={{ backgroundColor: preset.color }}
+                      aria-label={preset.id}
+                      onClick={() => {
+                        void onUpdateSettings({
+                          accentPreset: preset.id as AccentPreset,
+                        });
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <label htmlFor="set-home-layout">{t('settings.homeLayout')}</label>
+                <select
+                  id="set-home-layout"
+                  value={settings.homeLayout}
+                  onChange={(e) => {
+                    void onUpdateSettings({
+                      homeLayout: e.target.value as HomeLayoutMode,
+                    });
+                  }}
+                >
+                  <option value="list">{t('settings.layoutList')}</option>
+                  <option value="grid">{t('settings.layoutGrid')}</option>
+                </select>
+              </div>
+
+              <div className="setting-row">
+                <label htmlFor="set-show-clock">{t('settings.showClock')}</label>
+                <input
+                  id="set-show-clock"
+                  type="checkbox"
+                  checked={settings.showClock}
+                  onChange={(e) => {
+                    void onUpdateSettings({ showClock: e.target.checked });
+                  }}
+                />
+              </div>
+
+              {appState.profiles.length > 1 && (
+                <div className="setting-row">
+                  <label htmlFor="set-startup-profile">{t('settings.startupProfile')}</label>
+                  <select
+                    id="set-startup-profile"
+                    value={settings.autoLoginProfileId ?? ''}
+                    onChange={(e) => {
+                      void onUpdateSettings({
+                        autoLoginProfileId: e.target.value || null,
+                      });
+                    }}
+                  >
+                    <option value="">{t('settings.startupProfileAsk')}</option>
+                    {appState.profiles
+                      .filter((p) => !p.hasPin)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
 
               <div className="setting-row">
                 <label htmlFor="set-animations">{t('settings.animations')}</label>
@@ -920,6 +1011,16 @@ export function SettingsModal({
           </div>
         )}
       </div>
+
+      {editingProfileOpen && activeProfile && !appState.isIncognito && (
+        <ProfileEditModal
+          profile={activeProfile}
+          isUnlockedActive={true}
+          t={t}
+          onSave={onUpdateProfile}
+          onClose={() => setEditingProfileOpen(false)}
+        />
+      )}
     </div>
   );
 }

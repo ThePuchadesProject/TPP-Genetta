@@ -19,6 +19,7 @@ import type {
   ProfileSummary,
   ProfileStorageInfo,
   ServiceShortcut,
+  UpdateProfileInput,
   UpdateStatePayload,
   VideoStatsPayload,
   WebStatePayload,
@@ -81,6 +82,24 @@ export interface GenettaApi {
     profileId: string,
     patch: { avatarColor?: string; avatarIcon?: ProfileAvatarIcon },
   ) => Promise<ProfileSummary | null>;
+  pickProfileAvatarImage: () => Promise<{
+    ok: boolean;
+    canceled?: boolean;
+    dataUrl?: string;
+    error?: string;
+  }>;
+  updateProfile: (
+    profileId: string,
+    input: UpdateProfileInput,
+  ) => Promise<{
+    ok: boolean;
+    error?: string;
+    profile?: ProfileSummary;
+    state?: AppStatePayload;
+  }>;
+  reorderProfiles: (
+    orderedIds: string[],
+  ) => Promise<{ ok: boolean; state?: AppStatePayload }>;
   updateShortcuts: (
     profileId: string,
     shortcuts: ServiceShortcut[],

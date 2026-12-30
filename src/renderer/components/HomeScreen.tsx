@@ -6,6 +6,7 @@ import {
 } from '../../shared/catalog.js';
 import type {
   ContinueWatchingItem,
+  HomeLayoutMode,
   ProfileSummary,
   RegionCode,
   ServiceCategory,
@@ -43,8 +44,11 @@ interface HomeScreenProps {
   hasMultipleProfiles: boolean;
   webState: WebStatePayload;
   theme: ThemeMode;
+  homeLayout: HomeLayoutMode;
+  showClock: boolean;
   tourHighlight?: TourTarget | null;
   onToggleTheme: () => void;
+  onToggleHomeLayout: () => void;
   onToggleIncognito: (next: boolean) => void;
   t: (key: string, params?: Record<string, string | number>) => string;
   onOpenService: (shortcut: ServiceShortcut) => void;
@@ -100,8 +104,11 @@ export function HomeScreen({
   hasMultipleProfiles,
   webState,
   theme,
+  homeLayout,
+  showClock,
   tourHighlight,
   onToggleTheme,
+  onToggleHomeLayout,
   onToggleIncognito,
   t,
   onOpenService,
@@ -127,7 +134,25 @@ export function HomeScreen({
   const [editName, setEditName] = useState('');
   const [editUrl, setEditUrl] = useState('');
   const [editCategory, setEditCategory] = useState<ServiceCategory>('custom');
+  const [editFavorite, setEditFavorite] = useState(false);
   const [editError, setEditError] = useState('');
+  const [clockText, setClockText] = useState('');
+
+  useEffect(() => {
+    if (!showClock) {
+      setClockText('');
+      return;
+    }
+    const updateClock = () => {
+      const now = new Date();
+      setClockText(
+        `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+      );
+    };
+    updateClock();
+    const timer = window.setInterval(updateClock, 15_000);
+    return () => window.clearInterval(timer);
+  }, [showClock]);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const doneBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -209,17 +234,25 @@ export function HomeScreen({
 
   const activeShortcuts = reordering ? draftShortcuts : profile.shortcuts;
 
-  const { videoShortcuts, audioShortcuts } = useMemo(() => {
+  const { favoriteShortcuts, videoShortcuts, audioShortcuts } = useMemo(() => {
+    const favorites: Array<{ shortcut: ServiceShortcut; index: number }> = [];
     const video: Array<{ shortcut: ServiceShortcut; index: number }> = [];
     const audio: Array<{ shortcut: ServiceShortcut; index: number }> = [];
     activeShortcuts.forEach((shortcut, index) => {
+      if (shortcut.isFavorite) {
+        favorites.push({ shortcut, index });
+      }
       if (shortcut.category === 'music') {
         audio.push({ shortcut, index });
       } else {
         video.push({ shortcut, index });
       }
     });
-    return { videoShortcuts: video, audioShortcuts: audio };
+    return {
+      favoriteShortcuts: favorites,
+      videoShortcuts: video,
+      audioShortcuts: audio,
+    };
   }, [activeShortcuts]);
 
   const showGroupedSections = videoShortcuts.length > 0 && audioShortcuts.length > 0;
@@ -234,7 +267,8 @@ export function HomeScreen({
         item.id !== orig.id ||
         item.name !== orig.name ||
         item.url !== orig.url ||
-        item.category !== orig.category
+        item.category !== orig.category ||
+        Boolean(item.isFavorite) !== Boolean(orig.isFavorite)
       );
     });
   }, [reordering, draftShortcuts, profile.shortcuts]);
@@ -293,6 +327,7 @@ export function HomeScreen({
     setEditName(item.name);
     setEditUrl(item.url);
     setEditCategory(item.category);
+    setEditFavorite(Boolean(item.isFavorite));
     setEditError('');
     setEditingShortcutIdx(index);
   };
@@ -326,7 +361,13 @@ export function HomeScreen({
     setDraftShortcuts((prev) =>
       prev.map((item, idx) =>
         idx === editingShortcutIdx
-          ? { ...item, name: trimmedName, url: nextUrl, category: editCategory }
+          ? {
+              ...item,
+              name: trimmedName,
+              url: nextUrl,
+              category: editCategory,
+              isFavorite: editFavorite,
+            }
           : item,
       ),
     );
@@ -457,7 +498,7 @@ export function HomeScreen({
   const renderShortcutList = (
     items: Array<{ shortcut: ServiceShortcut; index: number }>,
   ) => (
-    <div className="service-list">
+    <div className={`service-list ${homeLayout === 'grid' && !reordering ? 'grid-view' : ''}`}>
       {items.map(({ shortcut, index }, pos) => (
         <div
           key={shortcut.id}
@@ -566,6 +607,21 @@ export function HomeScreen({
               </button>
               <button
                 type="button"
+                className={`icon-btn fav-star-btn ${shortcut.isFavorite ? 'active' : ''}`}
+                title={t('home.favoriteToggle')}
+                aria-label={t('home.favoriteToggle')}
+                onClick={() => {
+                  setDraftShortcuts((prev) =>
+                    prev.map((s, i) =>
+                      i === index ? { ...s, isFavorite: !s.isFavorite } : s,
+                    ),
+                  );
+                }}
+              >
+                {shortcut.isFavorite ? '★' : '☆'}
+              </button>
+              <button
+                type="button"
                 className="icon-btn"
                 title={t('home.editShortcut')}
                 aria-label={t('home.editShortcut')}
@@ -656,6 +712,7 @@ export function HomeScreen({
                 name={profile.name}
                 color={profile.avatarColor}
                 icon={profile.avatarIcon}
+                imageDataUrl={profile.avatarImageDataUrl}
                 size="sm"
               />
             )}
@@ -740,11 +797,42 @@ export function HomeScreen({
           >
             {t('home.settings')}
           </button>
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={reordering}
+            title={homeLayout === 'grid' ? t('home.viewList') : t('home.viewGrid')}
+            aria-label={homeLayout === 'grid' ? t('home.viewList') : t('home.viewGrid')}
+            onClick={onToggleHomeLayout}
+          >
+            {homeLayout === 'grid' ? (
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6" />
+                <line x1="8" y1="12" x2="21" y2="12" />
+                <line x1="8" y1="18" x2="21" y2="18" />
+                <line x1="3" y1="6" x2="3.01" y2="6" />
+                <line x1="3" y1="12" x2="3.01" y2="12" />
+                <line x1="3" y1="18" x2="3.01" y2="18" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="14" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+              </svg>
+            )}
+          </button>
           <ThemeToggle
             theme={theme}
-            label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeLight' : 'settings.themeDark')}`}
+            label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeOled' : theme === 'oled' ? 'settings.themeLight' : 'settings.themeDark')}`}
             onToggle={onToggleTheme}
           />
+          {showClock && clockText && (
+            <span className="home-clock" aria-label={clockText}>
+              {clockText}
+            </span>
+          )}
           <button
             type="button"
             className="icon-btn quit-btn"
@@ -991,6 +1079,13 @@ export function HomeScreen({
             </div>
           </section>
         )}
+
+      {!reordering && favoriteShortcuts.length > 0 && (
+        <section className="home-group">
+          <h2 className="section-title">★ {t('home.favorites')}</h2>
+          {renderShortcutList(favoriteShortcuts)}
+        </section>
+      )}
 
       {profile.shortcuts.length === 0 ? (
         <div className="empty-state">
@@ -1243,6 +1338,14 @@ export function HomeScreen({
                 <option value="custom">{t('category.custom')}</option>
               </select>
             </div>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={editFavorite}
+                onChange={(e) => setEditFavorite(e.target.checked)}
+              />
+              <span>{t('home.favoriteToggle')}</span>
+            </label>
             {editError && <p className="field-error">{editError}</p>}
             <div className="modal-footer">
               <button type="button" onClick={() => setEditingShortcutIdx(null)}>

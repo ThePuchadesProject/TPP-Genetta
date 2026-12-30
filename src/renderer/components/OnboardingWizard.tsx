@@ -61,6 +61,7 @@ export function OnboardingWizard({
   const [isKids, setIsKids] = useState(false);
   const [avatarColor, setAvatarColor] = useState<string>(PROFILE_AVATAR_COLORS[0]);
   const [avatarIcon, setAvatarIcon] = useState<ProfileAvatarIcon>('initials');
+  const [avatarImageDataUrl, setAvatarImageDataUrl] = useState<string | undefined>(undefined);
   const [error, setError] = useState('');
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set(['youtube', 'netflix']));
@@ -204,6 +205,7 @@ export function OnboardingWizard({
       pin: pin.trim() || undefined,
       avatarColor,
       avatarIcon,
+      ...(avatarImageDataUrl ? { avatarImageDataUrl } : {}),
       shortcuts,
     });
   };
@@ -274,6 +276,7 @@ export function OnboardingWizard({
                 name={name || 'G'}
                 color={avatarColor}
                 icon={avatarIcon}
+                imageDataUrl={avatarImageDataUrl}
                 size="md"
               />
               <div className="avatar-picker-controls">
@@ -294,9 +297,12 @@ export function OnboardingWizard({
                     <button
                       key={ic}
                       type="button"
-                      className={`avatar-icon-btn ${avatarIcon === ic ? 'active' : ''}`}
+                      className={`avatar-icon-btn ${!avatarImageDataUrl && avatarIcon === ic ? 'active' : ''}`}
                       aria-label={ic}
-                      onClick={() => setAvatarIcon(ic)}
+                      onClick={() => {
+                        setAvatarImageDataUrl(undefined);
+                        setAvatarIcon(ic);
+                      }}
                     >
                       <ProfileAvatar
                         name={name || 'A'}
@@ -306,6 +312,32 @@ export function OnboardingWizard({
                       />
                     </button>
                   ))}
+                </div>
+                <div className="row-inline">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void window.genetta.pickProfileAvatarImage().then((res) => {
+                        if (res.canceled) return;
+                        if (res.ok && res.dataUrl) {
+                          setError('');
+                          setAvatarImageDataUrl(res.dataUrl);
+                        } else {
+                          setError(t('profile.photoError'));
+                        }
+                      });
+                    }}
+                  >
+                    {t('profile.uploadPhoto')}
+                  </button>
+                  {avatarImageDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setAvatarImageDataUrl(undefined)}
+                    >
+                      {t('profile.removePhoto')}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

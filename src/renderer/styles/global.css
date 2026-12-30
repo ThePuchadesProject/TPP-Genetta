@@ -31,6 +31,25 @@
   --ui-scale: 1;
 }
 
+[data-theme='oled'] {
+  --bg: #000000;
+  --surface: #0A0B0F;
+  --surface-hover: #171A22;
+  --text: #F2F0F4;
+  --text-muted: #9A96A3;
+  --accent: #E14C79;
+  --accent-hover: #EA648C;
+  --accent-text: #000000;
+  --accent-ink: #E14C79;
+  --secondary: #872E48;
+  --hairline: rgba(242, 240, 244, 0.12);
+  --danger-text: #FF8C8C;
+  --danger-hover: rgba(224, 82, 82, 0.18);
+  --warning-text: #F5C451;
+  --backdrop: rgba(0, 0, 0, 0.82);
+  --shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.72);
+}
+
 [data-theme='light'] {
   --bg: #F2F0F4;
   --surface: #FFFFFF;
@@ -49,6 +68,21 @@
   --backdrop: rgba(16, 19, 26, 0.45);
   --shadow-overlay: 0 12px 32px rgba(16, 19, 26, 0.16);
 }
+
+/* Accent presets (dark & OLED) */
+[data-accent='blue'] { --accent: #3B82F6; --accent-hover: #60A5FA; --accent-ink: #60A5FA; }
+[data-accent='emerald'] { --accent: #10B981; --accent-hover: #34D399; --accent-ink: #34D399; }
+[data-accent='amber'] { --accent: #F59E0B; --accent-hover: #FBBF24; --accent-ink: #FBBF24; }
+[data-accent='violet'] { --accent: #8B5CF6; --accent-hover: #A78BFA; --accent-ink: #A78BFA; }
+[data-accent='cyan'] { --accent: #06B6D4; --accent-hover: #22D3EE; --accent-ink: #22D3EE; }
+[data-accent='cinema'] { --accent: #EF4444; --accent-hover: #F87171; --accent-ink: #F87171; }
+
+[data-theme='light'][data-accent='blue'] { --accent-ink: #1D4ED8; }
+[data-theme='light'][data-accent='emerald'] { --accent-ink: #047857; }
+[data-theme='light'][data-accent='amber'] { --accent-ink: #B45309; }
+[data-theme='light'][data-accent='violet'] { --accent-ink: #6D28D9; }
+[data-theme='light'][data-accent='cyan'] { --accent-ink: #0E7490; }
+[data-theme='light'][data-accent='cinema'] { --accent-ink: #B91C1C; }
 
 [data-text-size='small'] {
   --text-mult: 0.88;
@@ -2515,8 +2549,16 @@ video.livetv-video::cue {
   color: #ffffff;
   font-weight: 700;
   flex-shrink: 0;
+  overflow: hidden;
   background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.18));
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25);
+}
+
+.profile-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .profile-avatar-sm {
@@ -2696,4 +2738,102 @@ video.livetv-video::cue {
 .shield-badge.inline {
   margin-top: 4px;
   width: fit-content;
+}
+
+/* Profile manage mode & edit modal */
+.profile-manage-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.profile-item-wrap.dragging {
+  opacity: 0.45;
+}
+
+.profile-item-wrap.drag-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: 6px;
+  border-radius: var(--radius-overlay);
+}
+
+.profile-edit-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: min(86vh, 720px);
+  overflow-y: auto;
+}
+
+/* Accent swatch row */
+.accent-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Home clock */
+.home-clock {
+  font-size: 0.92rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  padding-inline: 6px;
+}
+
+/* Home grid view */
+.service-list.grid-view {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(160px, 16vw, 220px), 1fr));
+  gap: var(--space-3);
+}
+
+.service-list.grid-view .service-row {
+  min-height: 112px;
+}
+
+.service-list.grid-view .service-row-btn {
+  min-height: 112px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-overlay);
+  padding: var(--space-4) var(--space-3);
+}
+
+.service-list.grid-view .service-row-left {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.service-list.grid-view .service-text {
+  align-items: center;
+}
+
+.service-list.grid-view .service-open-hint {
+  display: none;
+}
+
+/* Favorite star button */
+.fav-star-btn.active {
+  color: #F5C451;
+}
+
+/* MediaPanel filter presets */
+.filter-preset-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.filter-preset-row button {
+  min-height: 30px;
+  font-size: 0.78rem;
+  background: var(--surface);
 }

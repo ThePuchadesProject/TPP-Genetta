@@ -84,7 +84,39 @@ export const PROFILE_AVATAR_ICONS: readonly ProfileAvatarIcon[] = [
   'smile',
 ];
 
-export type ThemeMode = 'dark' | 'light';
+export type ThemeMode = 'dark' | 'oled' | 'light';
+
+export type AccentPreset =
+  | 'raspberry'
+  | 'blue'
+  | 'emerald'
+  | 'amber'
+  | 'violet'
+  | 'cyan'
+  | 'cinema';
+
+export const ACCENT_PRESETS: ReadonlyArray<{
+  id: AccentPreset;
+  color: string;
+  hover: string;
+  inkDark: string;
+  inkLight: string;
+}> = [
+  { id: 'raspberry', color: '#E14C79', hover: '#EA648C', inkDark: '#E14C79', inkLight: '#A6264E' },
+  { id: 'blue', color: '#3B82F6', hover: '#60A5FA', inkDark: '#60A5FA', inkLight: '#1D4ED8' },
+  { id: 'emerald', color: '#10B981', hover: '#34D399', inkDark: '#34D399', inkLight: '#047857' },
+  { id: 'amber', color: '#F59E0B', hover: '#FBBF24', inkDark: '#FBBF24', inkLight: '#B45309' },
+  { id: 'violet', color: '#8B5CF6', hover: '#A78BFA', inkDark: '#A78BFA', inkLight: '#6D28D9' },
+  { id: 'cyan', color: '#06B6D4', hover: '#22D3EE', inkDark: '#22D3EE', inkLight: '#0E7490' },
+  { id: 'cinema', color: '#EF4444', hover: '#F87171', inkDark: '#F87171', inkLight: '#B91C1C' },
+];
+
+export type HomeLayoutMode = 'list' | 'grid';
+
+export type ProfileStartupAction =
+  | { type: 'home' }
+  | { type: 'livetv' }
+  | { type: 'preset'; presetId: string };
 
 export type VideoDecodeMode = 'hardware' | 'software';
 
@@ -101,6 +133,16 @@ export const DEFAULT_IMAGE_FILTER: ImageFilterProfile = {
   saturate: 1,
   sharpness: 0,
 };
+
+export const IMAGE_FILTER_PRESETS: ReadonlyArray<{
+  id: 'standard' | 'cinema' | 'sports' | 'night';
+  filter: ImageFilterProfile;
+}> = [
+  { id: 'standard', filter: { brightness: 1, contrast: 1, saturate: 1, sharpness: 0 } },
+  { id: 'cinema', filter: { brightness: 0.96, contrast: 1.12, saturate: 1.06, sharpness: 0.15 } },
+  { id: 'sports', filter: { brightness: 1.04, contrast: 1.08, saturate: 1.22, sharpness: 0.35 } },
+  { id: 'night', filter: { brightness: 0.84, contrast: 0.96, saturate: 0.9, sharpness: 0 } },
+];
 
 export type MediaControlAction =
   | 'toggle-play'
@@ -256,6 +298,7 @@ export interface ServiceShortcut {
   category: ServiceCategory;
   accentColor: string;
   isCustom?: boolean;
+  isFavorite?: boolean;
   iconDataUrl?: string;
 }
 
@@ -298,8 +341,11 @@ export interface ProfileSummary {
   hasPin: boolean;
   avatarColor: string;
   avatarIcon: ProfileAvatarIcon;
+  avatarImageDataUrl?: string;
   shortcuts: ServiceShortcut[];
   allowedDomains: string[];
+  extraAllowedDomains: string[];
+  startupAction: ProfileStartupAction;
   locale: LocaleCode;
   continueWatching: ContinueWatchingItem[];
   multiViewPresets: MultiViewPreset[];
@@ -312,6 +358,10 @@ export interface AppSettings {
   textSize: TextSize;
   uiScale: UiScaleMode;
   theme: ThemeMode;
+  accentPreset: AccentPreset;
+  homeLayout: HomeLayoutMode;
+  showClock: boolean;
+  autoLoginProfileId: string | null;
   animationsEnabled: boolean;
   preventSleepDuringPlayback: boolean;
   blockTrackers: boolean;
@@ -476,7 +526,21 @@ export interface CreateProfileInput {
   pin?: string;
   avatarColor?: string;
   avatarIcon?: ProfileAvatarIcon;
+  avatarImageDataUrl?: string;
   shortcuts: ServiceShortcut[];
+}
+
+export interface UpdateProfileInput {
+  name?: string;
+  locale?: LocaleCode;
+  avatarColor?: string;
+  avatarIcon?: ProfileAvatarIcon;
+  avatarImageDataUrl?: string | null;
+  isKids?: boolean;
+  extraAllowedDomains?: string[];
+  startupAction?: ProfileStartupAction;
+  currentPin?: string;
+  newPin?: string | null;
 }
 
 export interface UrlValidationResult {

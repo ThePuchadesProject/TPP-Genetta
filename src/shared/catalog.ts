@@ -93,6 +93,22 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     accentColor: '#9AA0A6',
     regions: ['global'],
   },
+  {
+    id: 'mubi',
+    name: 'MUBI',
+    url: 'https://mubi.com',
+    category: 'movies',
+    accentColor: '#1F2937',
+    regions: ['global'],
+  },
+  {
+    id: 'viki',
+    name: 'Rakuten Viki',
+    url: 'https://www.viki.com',
+    category: 'movies',
+    accentColor: '#1C94E0',
+    regions: ['global'],
+  },
 
   // Global — Video & live
   {
@@ -117,6 +133,48 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://kick.com',
     category: 'live',
     accentColor: '#53FC18',
+    regions: ['global'],
+  },
+  {
+    id: 'vimeo',
+    name: 'Vimeo',
+    url: 'https://vimeo.com',
+    category: 'live',
+    accentColor: '#1AB7EA',
+    regions: ['global'],
+  },
+
+  // Global — Sports
+  {
+    id: 'f1-tv',
+    name: 'F1 TV',
+    url: 'https://f1tv.formula1.com',
+    category: 'sports',
+    accentColor: '#E10600',
+    regions: ['global'],
+  },
+  {
+    id: 'nba-league-pass',
+    name: 'NBA League Pass',
+    url: 'https://www.nba.com/watch',
+    category: 'sports',
+    accentColor: '#1D428A',
+    regions: ['global'],
+  },
+  {
+    id: 'tennis-tv',
+    name: 'Tennis TV',
+    url: 'https://www.tennistv.com',
+    category: 'sports',
+    accentColor: '#9EE825',
+    regions: ['global'],
+  },
+  {
+    id: 'wta-tv',
+    name: 'WTA TV',
+    url: 'https://www.wtatv.com',
+    category: 'sports',
+    accentColor: '#7B2CBF',
     regions: ['global'],
   },
 
@@ -202,6 +260,30 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     regions: ['global'],
   },
   {
+    id: 'bandcamp',
+    name: 'Bandcamp',
+    url: 'https://bandcamp.com',
+    category: 'music',
+    accentColor: '#1DA0C3',
+    regions: ['global'],
+  },
+  {
+    id: 'mixcloud',
+    name: 'Mixcloud',
+    url: 'https://www.mixcloud.com',
+    category: 'music',
+    accentColor: '#5000FF',
+    regions: ['global'],
+  },
+  {
+    id: 'radio-garden',
+    name: 'Radio Garden',
+    url: 'https://radio.garden',
+    category: 'music',
+    accentColor: '#22C55E',
+    regions: ['global'],
+  },
+  {
     id: 'ivoox',
     name: 'iVoox',
     url: 'https://www.ivoox.com',
@@ -247,6 +329,24 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     regions: ['global'],
     needsUserUrl: true,
   },
+  {
+    id: 'navidrome',
+    name: 'Navidrome',
+    url: 'https://',
+    category: 'selfhosted',
+    accentColor: '#0084FF',
+    regions: ['global'],
+    needsUserUrl: true,
+  },
+  {
+    id: 'audiobookshelf',
+    name: 'Audiobookshelf',
+    url: 'https://',
+    category: 'selfhosted',
+    accentColor: '#C48F2D',
+    regions: ['global'],
+    needsUserUrl: true,
+  },
 
   // Spain (es / ca-valencia / ca)
   {
@@ -263,7 +363,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://www.max.com',
     category: 'movies',
     accentColor: '#3B66FF',
-    regions: ['es', 'en-US', 'pt', 'pt-BR'],
+    regions: ['es', 'en-US', 'fr', 'nl', 'pl', 'pt', 'pt-BR'],
   },
   {
     id: 'skyshowtime',
@@ -271,7 +371,7 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://www.skyshowtime.com',
     category: 'movies',
     accentColor: '#2D6BFF',
-    regions: ['es', 'nl'],
+    regions: ['es', 'nl', 'pt', 'pl'],
   },
   {
     id: 'filmin',
@@ -371,7 +471,56 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://pluto.tv',
     category: 'live',
     accentColor: '#FFF200',
-    regions: ['es', 'en-US', 'en-GB', 'pt-BR'],
+    regions: ['es', 'en-US', 'en-GB', 'fr', 'de', 'it', 'pt-BR'],
+  },
+  {
+    id: 'tivify',
+    name: 'Tivify',
+    url: 'https://www.tivify.tv',
+    category: 'live',
+    accentColor: '#6366F1',
+    regions: ['es'],
+  },
+  {
+    id: 'eitb-nahieran',
+    name: 'EITB Nahieran',
+    url: 'https://www.eitb.tv',
+    category: 'movies',
+    accentColor: '#0284C7',
+    regions: ['es'],
+    highlightLocales: ['eu'],
+  },
+  {
+    id: 'rtve-audio',
+    name: 'RTVE Audio',
+    url: 'https://www.rtve.es/play/radio/',
+    category: 'music',
+    accentColor: '#EA580C',
+    regions: ['es'],
+  },
+  {
+    id: 'podimo',
+    name: 'Podimo',
+    url: 'https://podimo.com',
+    category: 'music',
+    accentColor: '#7C3AED',
+    regions: ['es', 'de', 'nl'],
+  },
+  {
+    id: 'eurosport',
+    name: 'Eurosport',
+    url: 'https://www.eurosport.com',
+    category: 'sports',
+    accentColor: '#14235C',
+    regions: ['es', 'en-GB', 'fr', 'de', 'it', 'nl', 'pl'],
+  },
+  {
+    id: 'discovery-plus',
+    name: 'discovery+',
+    url: 'https://www.discoveryplus.com',
+    category: 'movies',
+    accentColor: '#2175D9',
+    regions: ['it', 'en-GB', 'de', 'es', 'nl', 'pl'],
   },
 
   // US (en-US)
@@ -407,6 +556,46 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     accentColor: '#FA382F',
     regions: ['en-US'],
   },
+  {
+    id: 'tennis-channel',
+    name: 'Tennis Channel',
+    url: 'https://www.tennischannel.com',
+    category: 'sports',
+    accentColor: '#84CC16',
+    regions: ['en-US'],
+  },
+  {
+    id: 'espn-plus',
+    name: 'ESPN+',
+    url: 'https://www.espn.com/watch',
+    category: 'sports',
+    accentColor: '#E11D48',
+    regions: ['en-US'],
+  },
+  {
+    id: 'pbs-video',
+    name: 'PBS Video',
+    url: 'https://www.pbs.org/video',
+    category: 'movies',
+    accentColor: '#2563EB',
+    regions: ['en-US'],
+  },
+  {
+    id: 'roku-channel',
+    name: 'The Roku Channel',
+    url: 'https://therokuchannel.roku.com',
+    category: 'movies',
+    accentColor: '#662D91',
+    regions: ['en-US'],
+  },
+  {
+    id: 'npr',
+    name: 'NPR',
+    url: 'https://www.npr.org',
+    category: 'music',
+    accentColor: '#D62021',
+    regions: ['en-US'],
+  },
 
   // UK (en-GB)
   {
@@ -439,6 +628,22 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://www.nowtv.com',
     category: 'movies',
     accentColor: '#00C2B8',
+    regions: ['en-GB'],
+  },
+  {
+    id: 'bbc-sounds',
+    name: 'BBC Sounds',
+    url: 'https://www.bbc.co.uk/sounds',
+    category: 'music',
+    accentColor: '#FA6400',
+    regions: ['en-GB'],
+  },
+  {
+    id: 'channel-5',
+    name: 'Channel 5',
+    url: 'https://www.channel5.com',
+    category: 'movies',
+    accentColor: '#0EA5E9',
     regions: ['en-GB'],
   },
 
@@ -491,6 +696,22 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     accentColor: '#0099FF',
     regions: ['fr'],
   },
+  {
+    id: 'tf1-plus',
+    name: 'TF1+',
+    url: 'https://www.tf1.fr',
+    category: 'movies',
+    accentColor: '#2563EB',
+    regions: ['fr'],
+  },
+  {
+    id: 'radio-france',
+    name: 'Radio France',
+    url: 'https://www.radiofrance.fr',
+    category: 'music',
+    accentColor: '#3B82F6',
+    regions: ['fr'],
+  },
 
   // DE
   {
@@ -533,6 +754,22 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     accentColor: '#00C896',
     regions: ['de'],
   },
+  {
+    id: 'magentatv',
+    name: 'MagentaTV',
+    url: 'https://web.magentatv.de',
+    category: 'live',
+    accentColor: '#E20074',
+    regions: ['de'],
+  },
+  {
+    id: 'ard-audiothek',
+    name: 'ARD Audiothek',
+    url: 'https://www.ardaudiothek.de',
+    category: 'music',
+    accentColor: '#1D4ED8',
+    regions: ['de'],
+  },
 
   // IT
   {
@@ -559,6 +796,14 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     accentColor: '#00C2B8',
     regions: ['it'],
   },
+  {
+    id: 'raiplay-sound',
+    name: 'RaiPlay Sound',
+    url: 'https://www.raiplaysound.it',
+    category: 'music',
+    accentColor: '#0284C7',
+    regions: ['it'],
+  },
 
   // PT (Portugal)
   {
@@ -569,6 +814,30 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     accentColor: '#0073E6',
     regions: ['pt'],
   },
+  {
+    id: 'opto-sic',
+    name: 'OPTO SIC',
+    url: 'https://opto.sic.pt',
+    category: 'movies',
+    accentColor: '#F59E0B',
+    regions: ['pt'],
+  },
+  {
+    id: 'tvi-player',
+    name: 'TVI Player',
+    url: 'https://tviplayer.iol.pt',
+    category: 'movies',
+    accentColor: '#EF4444',
+    regions: ['pt'],
+  },
+  {
+    id: 'filmin-pt',
+    name: 'Filmin PT',
+    url: 'https://www.filmin.pt',
+    category: 'movies',
+    accentColor: '#02FFA1',
+    regions: ['pt'],
+  },
 
   // PT-BR (Brazil)
   {
@@ -577,6 +846,30 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://globoplay.globo.com',
     category: 'movies',
     accentColor: '#FF2D46',
+    regions: ['pt-BR'],
+  },
+  {
+    id: 'mercado-play',
+    name: 'Mercado Play',
+    url: 'https://play.mercadolivre.com.br',
+    category: 'movies',
+    accentColor: '#FFE600',
+    regions: ['pt-BR'],
+  },
+  {
+    id: 'playplus',
+    name: 'PlayPlus',
+    url: 'https://www.playplus.com',
+    category: 'movies',
+    accentColor: '#F97316',
+    regions: ['pt-BR'],
+  },
+  {
+    id: 'sbt-plus',
+    name: 'SBT+',
+    url: 'https://mais.sbt.com.br',
+    category: 'movies',
+    accentColor: '#2563EB',
     regions: ['pt-BR'],
   },
 
@@ -605,6 +898,22 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     accentColor: '#00A9E0',
     regions: ['nl'],
   },
+  {
+    id: 'viaplay',
+    name: 'Viaplay',
+    url: 'https://viaplay.com',
+    category: 'sports',
+    accentColor: '#F43F5E',
+    regions: ['nl', 'pl', 'en-GB'],
+  },
+  {
+    id: 'npo-luister',
+    name: 'NPO Luister',
+    url: 'https://npo.nl/luister',
+    category: 'music',
+    accentColor: '#EA580C',
+    regions: ['nl'],
+  },
 
   // PL (Poland)
   {
@@ -629,6 +938,14 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://polsatboxgo.pl',
     category: 'movies',
     accentColor: '#FF7900',
+    regions: ['pl'],
+  },
+  {
+    id: 'canal-plus-pl',
+    name: 'Canal+ Online',
+    url: 'https://www.canalplus.com/pl/',
+    category: 'movies',
+    accentColor: '#E6E6E6',
     regions: ['pl'],
   },
 
@@ -665,6 +982,22 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     accentColor: '#D9D9D9',
     regions: ['ja'],
   },
+  {
+    id: 'dmm-tv',
+    name: 'DMM TV',
+    url: 'https://tv.dmm.com',
+    category: 'movies',
+    accentColor: '#06B6D4',
+    regions: ['ja'],
+  },
+  {
+    id: 'radiko',
+    name: 'radiko',
+    url: 'https://radiko.jp',
+    category: 'music',
+    accentColor: '#0095D9',
+    regions: ['ja'],
+  },
 
   // KO (Korea)
   {
@@ -689,6 +1022,22 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://chzzk.naver.com',
     category: 'live',
     accentColor: '#00FFA3',
+    regions: ['ko'],
+  },
+  {
+    id: 'coupang-play',
+    name: 'Coupang Play',
+    url: 'https://www.coupangplay.com',
+    category: 'movies',
+    accentColor: '#00A7E1',
+    regions: ['ko'],
+  },
+  {
+    id: 'soop',
+    name: 'SOOP',
+    url: 'https://www.sooplive.co.kr',
+    category: 'live',
+    accentColor: '#0545B1',
     regions: ['ko'],
   },
 
@@ -717,6 +1066,22 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     accentColor: '#00A0E9',
     regions: ['zh-CN'],
   },
+  {
+    id: 'tencent-video',
+    name: 'Tencent Video',
+    url: 'https://v.qq.com',
+    category: 'movies',
+    accentColor: '#FF7A00',
+    regions: ['zh-CN'],
+  },
+  {
+    id: 'mango-tv',
+    name: 'Mango TV',
+    url: 'https://www.mgtv.com',
+    category: 'movies',
+    accentColor: '#FF6F00',
+    regions: ['zh-CN'],
+  },
 
   // AR (Arabic)
   {
@@ -733,6 +1098,30 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     url: 'https://osnplus.com',
     category: 'movies',
     accentColor: '#E60039',
+    regions: ['ar'],
+  },
+  {
+    id: 'watch-it',
+    name: 'Watch It',
+    url: 'https://www.watchit.com',
+    category: 'movies',
+    accentColor: '#F59E0B',
+    regions: ['ar'],
+  },
+  {
+    id: 'starzplay',
+    name: 'STARZPLAY',
+    url: 'https://starzplay.com',
+    category: 'movies',
+    accentColor: '#10B981',
+    regions: ['ar'],
+  },
+  {
+    id: 'anghami',
+    name: 'Anghami',
+    url: 'https://play.anghami.com',
+    category: 'music',
+    accentColor: '#A855F7',
     regions: ['ar'],
   },
 

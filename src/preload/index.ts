@@ -15,6 +15,7 @@ import type {
   MultiViewOverlaySize,
   ProfileAvatarIcon,
   ServiceShortcut,
+  UpdateProfileInput,
   UpdateStatePayload,
   WebStatePayload,
 } from '../shared/types.js';
@@ -54,6 +55,11 @@ contextBridge.exposeInMainWorld('genetta', {
     profileId: string,
     patch: { avatarColor?: string; avatarIcon?: ProfileAvatarIcon },
   ) => ipcRenderer.invoke('profile:update-appearance', profileId, patch),
+  pickProfileAvatarImage: () => ipcRenderer.invoke('profile:pick-avatar-image'),
+  updateProfile: (profileId: string, input: UpdateProfileInput) =>
+    ipcRenderer.invoke('profile:update', profileId, input),
+  reorderProfiles: (orderedIds: string[]) =>
+    ipcRenderer.invoke('profile:reorder', orderedIds),
   updateShortcuts: (profileId: string, shortcuts: ServiceShortcut[]) =>
     ipcRenderer.invoke('profile:update-shortcuts', profileId, shortcuts),
   openWeb: (url: string, shortcutId?: string, resumeAtSec?: number, forceNewTab?: boolean) =>

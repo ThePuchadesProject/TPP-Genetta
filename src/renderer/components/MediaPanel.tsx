@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   DEFAULT_IMAGE_FILTER,
+  IMAGE_FILTER_PRESETS,
   type ImageFilterProfile,
   type MediaControlAction,
   type VideoStatsPayload,
@@ -286,6 +287,39 @@ export function MediaPanel({
         {webState.activeDomain && (
           <span className="field-hint">{webState.activeDomain}</span>
         )}
+
+        <div className="filter-preset-row">
+          {IMAGE_FILTER_PRESETS.map((preset) => {
+            const p = preset.filter;
+            const active =
+              Math.abs(filter.brightness - p.brightness) < 0.01 &&
+              Math.abs(filter.contrast - p.contrast) < 0.01 &&
+              Math.abs(filter.saturate - p.saturate) < 0.01 &&
+              Math.abs(filter.sharpness - p.sharpness) < 0.01;
+            const labelKey =
+              preset.id === 'standard'
+                ? 'media.presetStandard'
+                : preset.id === 'cinema'
+                  ? 'media.presetCinema'
+                  : preset.id === 'sports'
+                    ? 'media.presetSports'
+                    : 'media.presetNight';
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                className={active ? 'option-active' : ''}
+                onClick={() => {
+                  const next = { ...p };
+                  setFilter(next);
+                  onFilterChange(next);
+                }}
+              >
+                {t(labelKey)}
+              </button>
+            );
+          })}
+        </div>
 
         <div className="slider-field">
           <div className="slider-label">

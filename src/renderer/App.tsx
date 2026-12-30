@@ -11,6 +11,8 @@ import {
   type ProfileSummary,
   type ServiceShortcut,
   type TextSize,
+  type ThemeMode,
+  type UpdateProfileInput,
   type UpdateStatePayload,
   type WebStatePayload,
 } from '../shared/types.js';
@@ -86,6 +88,7 @@ export function App() {
   const liveTvOpenRef = useRef(false);
   const focusIdleTimerRef = useRef<number | null>(null);
   const prevOverlayActiveRef = useRef(false);
+  const startupActionRanRef = useRef<string | null>(null);
 
   settingsOpenRef.current = settingsOpen;
   webVisibleRef.current = webState.visible;
@@ -445,9 +448,27 @@ export function App() {
     if (!appState) return;
     document.documentElement.dataset.textSize = appState.settings.textSize;
     document.documentElement.dataset.theme = appState.settings.theme;
+    document.documentElement.dataset.accent = appState.settings.accentPreset;
     document.documentElement.dataset.animations = appState.settings.animationsEnabled
       ? 'on'
       : 'off';
+  }, [appState]);
+
+  useEffect(() => {
+    if (!appState || appState.isIncognito || !appState.activeProfileId) {
+      startupActionRanRef.current = null;
+      return;
+    }
+    if (startupActionRanRef.current === appState.activeProfileId) return;
+    const prof = appState.profiles.find((p) => p.id === appState.activeProfileId);
+    if (!prof) return;
+    startupActionRanRef.current = prof.id;
+    const action = prof.startupAction;
+    if (!prof.isKids && action.type === 'livetv') {
+      setLiveTvOpen(true);
+    } else if (!prof.isKids && action.type === 'preset') {
+      void window.genetta.launchMultiViewPreset(action.presetId);
+    }
   }, [appState]);
 
   useEffect(() => {
@@ -487,6 +508,8 @@ export function App() {
       avatarIcon: 'initials',
       locale: activeLocale,
       allowedDomains: [],
+      extraAllowedDomains: [],
+      startupAction: { type: 'home' },
       continueWatching: [],
       multiViewPresets: [],
       shortcuts: SERVICE_CATALOG.filter(
@@ -561,9 +584,35 @@ export function App() {
   };
 
   const handleToggleTheme = () => {
+    const order: ThemeMode[] = ['dark', 'oled', 'light'];
+    const next = order[(order.indexOf(appState.settings.theme) + 1) % order.length];
+    void handleUpdateSettings({ theme: next });
+  };
+
+  const handleToggleHomeLayout = () => {
     void handleUpdateSettings({
-      theme: appState.settings.theme === 'dark' ? 'light' : 'dark',
+      homeLayout: appState.settings.homeLayout === 'grid' ? 'list' : 'grid',
     });
+  };
+
+  const handleUpdateProfile = async (
+    profileId: string,
+    input: UpdateProfileInput,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await window.genetta.updateProfile(profileId, input);
+    if (res.ok && res.state) {
+      setAppState(res.state);
+      showToast(t('profile.updated'));
+    }
+    return { ok: res.ok, error: res.error };
+  };
+
+  const handleReorderProfiles = async (orderedIds: string[]) => {
+    const res = await window.genetta.reorderProfiles(orderedIds);
+    if (res.ok && res.state) {
+      setAppState(res.state);
+      showToast(t('profile.orderSaved'));
+    }
   };
 
   const handleUpdateProfileLocale = async (profileId: string, locale: LocaleCode) => {
@@ -1161,8 +1210,11 @@ export function App() {
           hasMultipleProfiles={appState.profiles.length > 1}
           webState={webState}
           theme={appState.settings.theme}
+          homeLayout={appState.settings.homeLayout}
+          showClock={appState.settings.showClock}
           tourHighlight={homeTourOpen ? tourHighlight : null}
           onToggleTheme={handleToggleTheme}
+          onToggleHomeLayout={handleToggleHomeLayout}
           onToggleIncognito={(next) => {
             void handleToggleIncognito(next);
           }}
@@ -1215,6 +1267,8 @@ export function App() {
           t={t}
           onSelect={handleSelectProfile}
           onDelete={handleDeleteProfile}
+          onUpdateProfile={handleUpdateProfile}
+          onReorderProfiles={handleReorderProfiles}
           onCreateNew={() => setCreatingProfile(true)}
           onOpenSettings={() => setSettingsOpen(true)}
           onQuitApp={() => {
@@ -1242,6 +1296,7 @@ export function App() {
           onUpdateSettings={handleUpdateSettings}
           onUpdateProfileLocale={handleUpdateProfileLocale}
           onUpdateProfileAppearance={handleUpdateProfileAppearance}
+          onUpdateProfile={handleUpdateProfile}
           onClearProfileCache={handleClearProfileCache}
           onClearProfileData={handleClearProfileData}
           onImportVpn={handleImportVpn}

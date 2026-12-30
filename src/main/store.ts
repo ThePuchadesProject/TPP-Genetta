@@ -2,16 +2,19 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {
+  ACCENT_PRESETS,
   DEFAULT_GAMEPAD_BINDINGS,
   DEFAULT_IMAGE_FILTER,
   DEFAULT_KEYBOARD_SHORTCUTS,
   PROFILE_AVATAR_COLORS,
   PROFILE_AVATAR_ICONS,
+  type AccentPreset,
   type AppSettings,
   type ContinueWatchingItem,
   type CreateProfileInput,
   type GamepadBindings,
   type GamepadSettings,
+  type HomeLayoutMode,
   type ImageFilterProfile,
   type KeyboardShortcuts,
   type LocaleCode,
@@ -21,16 +24,19 @@ import {
   type MultiViewOverlaySize,
   type MultiViewPreset,
   type ProfileAvatarIcon,
+  type ProfileStartupAction,
   type ProfileSummary,
   type ServiceShortcut,
   type TextSize,
   type ThemeMode,
   type UiScaleMode,
+  type UpdateProfileInput,
   type VideoDecodeMode,
 } from '../shared/types.js';
 import {
   deriveAllowedDomainsFromUrls,
   hashPin,
+  normalizeAllowedDomain,
   validateServiceUrl,
   verifyPin,
 } from './security.js';
@@ -54,8 +60,11 @@ interface StoredProfile {
   pinHash: string | null;
   avatarColor?: string;
   avatarIcon?: ProfileAvatarIcon;
+  avatarImageDataUrl?: string;
   shortcuts: ServiceShortcut[];
   allowedDomains: string[];
+  extraAllowedDomains?: string[];
+  startupAction?: ProfileStartupAction;
   serviceFilters?: Record<string, ImageFilterProfile>;
   continueWatching?: ContinueWatchingItem[];
   multiViewPresets?: MultiViewPreset[];
@@ -206,6 +215,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   textSize: 'normal',
   uiScale: 'auto',
   theme: 'dark',
+  accentPreset: 'raspberry',
+  homeLayout: 'list',
+  showClock: false,
+  autoLoginProfileId: null,
   animationsEnabled: true,
   preventSleepDuringPlayback: false,
   blockTrackers: false,
@@ -358,8 +371,63 @@ function normalizeLocale(raw: unknown, fallback: LocaleCode): LocaleCode {
 }
 
 const VALID_TEXT_SIZES = new Set<TextSize>(['small', 'normal', 'large', 'xlarge']);
-const VALID_THEMES = new Set<ThemeMode>(['dark', 'light']);
+const VALID_THEMES = new Set<ThemeMode>(['dark', 'oled', 'light']);
+const VALID_ACCENTS = new Set<AccentPreset>(ACCENT_PRESETS.map((a) => a.id));
+const VALID_HOME_LAYOUTS = new Set<HomeLayoutMode>(['list', 'grid']);
 const VALID_DECODE = new Set<VideoDecodeMode>(['hardware', 'software']);
+
+function isValidAvatarImageDataUrl(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= 160_000 &&
+    /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)
+  );
+}
+
+function sanitizeExtraAllowedDomains(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const norm = normalizeAllowedDomain(item);
+    if (!norm || seen.has(norm)) continue;
+    seen.add(norm);
+    out.push(norm);
+    if (out.length >= 50) break;
+  }
+  return out;
+}
+
+function computeAllowedDomains(
+  shortcuts: ServiceShortcut[],
+  extraAllowedDomains: string[],
+): string[] {
+  const set = new Set<string>(deriveAllowedDomainsFromUrls(shortcuts.map((s) => s.url)));
+  for (const d of extraAllowedDomains) {
+    const norm = normalizeAllowedDomain(d);
+    if (norm) set.add(norm);
+  }
+  return Array.from(set);
+}
+
+function sanitizeStartupAction(
+  raw: unknown,
+  presets: MultiViewPreset[],
+  isKids: boolean,
+): ProfileStartupAction {
+  if (isKids || !raw || typeof raw !== 'object') return { type: 'home' };
+  const obj = raw as { type?: unknown; presetId?: unknown };
+  if (obj.type === 'livetv') return { type: 'livetv' };
+  if (
+    obj.type === 'preset' &&
+    typeof obj.presetId === 'string' &&
+    presets.some((p) => p.id === obj.presetId)
+  ) {
+    return { type: 'preset', presetId: obj.presetId };
+  }
+  return { type: 'home' };
+}
 
 function isValidIconDataUrl(value: unknown): value is string {
   return (
@@ -391,6 +459,8 @@ export function readVideoDecodeModeSync(userDataDir: string): VideoDecodeMode {
 }
 
 export function toProfileSummary(profile: StoredProfile): ProfileSummary {
+  const presets = sanitizeMultiViewPresets(profile.multiViewPresets);
+  const extraAllowedDomains = sanitizeExtraAllowedDomains(profile.extraAllowedDomains);
   return {
     id: profile.id,
     name: profile.name,
@@ -398,13 +468,18 @@ export function toProfileSummary(profile: StoredProfile): ProfileSummary {
     hasPin: Boolean(profile.pinHash && profile.pinSalt),
     avatarColor: sanitizeAvatarColor(profile.avatarColor, 0),
     avatarIcon: sanitizeAvatarIcon(profile.avatarIcon),
+    ...(isValidAvatarImageDataUrl(profile.avatarImageDataUrl)
+      ? { avatarImageDataUrl: profile.avatarImageDataUrl }
+      : {}),
     shortcuts: profile.shortcuts,
     allowedDomains: profile.allowedDomains,
+    extraAllowedDomains,
+    startupAction: sanitizeStartupAction(profile.startupAction, presets, profile.isKids),
     locale: profile.locale,
     continueWatching: Array.isArray(profile.continueWatching)
       ? profile.continueWatching
       : [],
-    multiViewPresets: sanitizeMultiViewPresets(profile.multiViewPresets),
+    multiViewPresets: presets,
   };
 }
 
@@ -422,14 +497,33 @@ export class GenettaStore {
       const raw = fs.readFileSync(this.filePath, 'utf-8');
       const parsed = JSON.parse(raw) as Partial<StoreFile>;
       const profiles = Array.isArray(parsed.profiles)
-        ? parsed.profiles.map((p, idx) => ({
-            ...p,
-            locale: normalizeLocale(p.locale, DEFAULT_SETTINGS.locale),
-            avatarColor: sanitizeAvatarColor(p.avatarColor, idx),
-            avatarIcon: sanitizeAvatarIcon(p.avatarIcon),
-            multiViewPresets: sanitizeMultiViewPresets(p.multiViewPresets),
-          }))
+        ? parsed.profiles.map((p, idx) => {
+            const presets = sanitizeMultiViewPresets(p.multiViewPresets);
+            const extra = sanitizeExtraAllowedDomains(p.extraAllowedDomains);
+            return {
+              ...p,
+              locale: normalizeLocale(p.locale, DEFAULT_SETTINGS.locale),
+              avatarColor: sanitizeAvatarColor(p.avatarColor, idx),
+              avatarIcon: sanitizeAvatarIcon(p.avatarIcon),
+              ...(isValidAvatarImageDataUrl(p.avatarImageDataUrl)
+                ? { avatarImageDataUrl: p.avatarImageDataUrl }
+                : {}),
+              extraAllowedDomains: extra,
+              allowedDomains: computeAllowedDomains(
+                Array.isArray(p.shortcuts) ? p.shortcuts : [],
+                extra,
+              ),
+              startupAction: sanitizeStartupAction(p.startupAction, presets, Boolean(p.isKids)),
+              multiViewPresets: presets,
+            };
+          })
         : [];
+      const rawAutoId = parsed.settings?.autoLoginProfileId;
+      const validAutoId =
+        typeof rawAutoId === 'string' &&
+        profiles.some((p) => p.id === rawAutoId && !(p.pinHash && p.pinSalt))
+          ? rawAutoId
+          : null;
       const rawUiScale = (parsed.settings as { uiScale?: unknown } | undefined)?.uiScale;
       const settings: AppSettings = {
         locale: normalizeLocale(parsed.settings?.locale, DEFAULT_SETTINGS.locale),
@@ -453,6 +547,19 @@ export class GenettaStore {
           parsed.settings && VALID_THEMES.has(parsed.settings.theme)
             ? parsed.settings.theme
             : DEFAULT_SETTINGS.theme,
+        accentPreset:
+          parsed.settings && VALID_ACCENTS.has(parsed.settings.accentPreset)
+            ? parsed.settings.accentPreset
+            : DEFAULT_SETTINGS.accentPreset,
+        homeLayout:
+          parsed.settings && VALID_HOME_LAYOUTS.has(parsed.settings.homeLayout)
+            ? parsed.settings.homeLayout
+            : DEFAULT_SETTINGS.homeLayout,
+        showClock:
+          typeof parsed.settings?.showClock === 'boolean'
+            ? parsed.settings.showClock
+            : DEFAULT_SETTINGS.showClock,
+        autoLoginProfileId: validAutoId,
         animationsEnabled:
           typeof parsed.settings?.animationsEnabled === 'boolean'
             ? parsed.settings.animationsEnabled
@@ -566,6 +673,24 @@ export class GenettaStore {
     if (patch.theme && VALID_THEMES.has(patch.theme)) {
       this.data.settings.theme = patch.theme;
     }
+    if (patch.accentPreset && VALID_ACCENTS.has(patch.accentPreset)) {
+      this.data.settings.accentPreset = patch.accentPreset;
+    }
+    if (patch.homeLayout && VALID_HOME_LAYOUTS.has(patch.homeLayout)) {
+      this.data.settings.homeLayout = patch.homeLayout;
+    }
+    if (typeof patch.showClock === 'boolean') {
+      this.data.settings.showClock = patch.showClock;
+    }
+    if (patch.autoLoginProfileId !== undefined) {
+      if (patch.autoLoginProfileId === null) {
+        this.data.settings.autoLoginProfileId = null;
+      } else if (typeof patch.autoLoginProfileId === 'string') {
+        const target = this.getRawProfile(patch.autoLoginProfileId);
+        this.data.settings.autoLoginProfileId =
+          target && !(target.pinHash && target.pinSalt) ? target.id : null;
+      }
+    }
     if (typeof patch.animationsEnabled === 'boolean') {
       this.data.settings.animationsEnabled = patch.animationsEnabled;
     }
@@ -644,6 +769,7 @@ export class GenettaStore {
         category: s.category,
         accentColor: /^#[0-9a-fA-F]{6}$/.test(s.accentColor) ? s.accentColor : '#E14C79',
         isCustom: Boolean(s.isCustom),
+        ...(s.isFavorite ? { isFavorite: true } : {}),
         ...(isValidIconDataUrl(s.iconDataUrl) ? { iconDataUrl: s.iconDataUrl } : {}),
       });
     }
@@ -665,8 +791,13 @@ export class GenettaStore {
       pinHash,
       avatarColor: sanitizeAvatarColor(input.avatarColor, this.data.profiles.length),
       avatarIcon: sanitizeAvatarIcon(input.avatarIcon),
+      ...(isValidAvatarImageDataUrl(input.avatarImageDataUrl)
+        ? { avatarImageDataUrl: input.avatarImageDataUrl }
+        : {}),
       shortcuts: cleanShortcuts,
       allowedDomains: deriveAllowedDomainsFromUrls(cleanShortcuts.map((s) => s.url)),
+      extraAllowedDomains: [],
+      startupAction: { type: 'home' },
       multiViewPresets: [],
     };
 
@@ -686,8 +817,98 @@ export class GenettaStore {
     const idx = this.data.profiles.findIndex((p) => p.id === profileId);
     if (idx === -1) return false;
     this.data.profiles.splice(idx, 1);
+    if (this.data.settings.autoLoginProfileId === profileId) {
+      this.data.settings.autoLoginProfileId = null;
+    }
     this.save();
     return true;
+  }
+
+  updateProfile(profileId: string, input: UpdateProfileInput): ProfileSummary | null {
+    const profile = this.getRawProfile(profileId);
+    if (!profile) return null;
+
+    if (typeof input.name === 'string') {
+      const cleanName = input.name.trim().slice(0, 40);
+      if (cleanName) profile.name = cleanName;
+    }
+    if (input.locale) {
+      profile.locale = normalizeLocale(input.locale, profile.locale);
+    }
+    if (input.avatarColor !== undefined) {
+      profile.avatarColor = sanitizeAvatarColor(
+        input.avatarColor,
+        this.data.profiles.indexOf(profile),
+      );
+    }
+    if (input.avatarIcon !== undefined) {
+      profile.avatarIcon = sanitizeAvatarIcon(input.avatarIcon);
+    }
+    if (input.avatarImageDataUrl === null) {
+      delete profile.avatarImageDataUrl;
+    } else if (isValidAvatarImageDataUrl(input.avatarImageDataUrl)) {
+      profile.avatarImageDataUrl = input.avatarImageDataUrl;
+    }
+    if (typeof input.isKids === 'boolean') {
+      profile.isKids = input.isKids;
+    }
+    if (input.extraAllowedDomains !== undefined) {
+      profile.extraAllowedDomains = sanitizeExtraAllowedDomains(input.extraAllowedDomains);
+    }
+    const presets = sanitizeMultiViewPresets(profile.multiViewPresets);
+    if (input.startupAction !== undefined) {
+      profile.startupAction = sanitizeStartupAction(
+        input.startupAction,
+        presets,
+        profile.isKids,
+      );
+    } else if (profile.isKids) {
+      profile.startupAction = { type: 'home' };
+    }
+
+    if (input.newPin === null) {
+      profile.pinSalt = null;
+      profile.pinHash = null;
+    } else if (typeof input.newPin === 'string') {
+      const cleanPin = input.newPin.trim();
+      if (cleanPin.length >= 4 && cleanPin.length <= 12) {
+        const hashed = hashPin(cleanPin);
+        profile.pinSalt = hashed.salt;
+        profile.pinHash = hashed.hash;
+        if (this.data.settings.autoLoginProfileId === profileId) {
+          this.data.settings.autoLoginProfileId = null;
+        }
+      }
+    }
+
+    profile.allowedDomains = computeAllowedDomains(
+      profile.shortcuts,
+      profile.extraAllowedDomains ?? [],
+    );
+    this.save();
+    return toProfileSummary(profile);
+  }
+
+  reorderProfiles(orderedIds: string[]): ProfileSummary[] {
+    const byId = new Map(this.data.profiles.map((p) => [p.id, p]));
+    const next: StoredProfile[] = [];
+    const seen = new Set<string>();
+    for (const id of orderedIds) {
+      if (typeof id !== 'string' || seen.has(id)) continue;
+      const found = byId.get(id);
+      if (found) {
+        next.push(found);
+        seen.add(id);
+      }
+    }
+    for (const p of this.data.profiles) {
+      if (!seen.has(p.id)) {
+        next.push(p);
+      }
+    }
+    this.data.profiles = next;
+    this.save();
+    return this.getProfileSummaries();
   }
 
   updateProfileLocale(profileId: string, locale: LocaleCode): ProfileSummary | null {
@@ -748,6 +969,12 @@ export class GenettaStore {
     if (!profile) return null;
     const list = sanitizeMultiViewPresets(profile.multiViewPresets);
     profile.multiViewPresets = list.filter((p) => p.id !== presetId);
+    if (
+      profile.startupAction?.type === 'preset' &&
+      profile.startupAction.presetId === presetId
+    ) {
+      profile.startupAction = { type: 'home' };
+    }
     this.save();
     return toProfileSummary(profile);
   }
@@ -810,12 +1037,16 @@ export class GenettaStore {
         category: s.category,
         accentColor: /^#[0-9a-fA-F]{6}$/.test(s.accentColor) ? s.accentColor : '#E14C79',
         isCustom: Boolean(s.isCustom),
+        ...(s.isFavorite ? { isFavorite: true } : {}),
         ...(isValidIconDataUrl(s.iconDataUrl) ? { iconDataUrl: s.iconDataUrl } : {}),
       });
     }
 
     profile.shortcuts = cleanShortcuts;
-    profile.allowedDomains = deriveAllowedDomainsFromUrls(cleanShortcuts.map((s) => s.url));
+    profile.allowedDomains = computeAllowedDomains(
+      cleanShortcuts,
+      profile.extraAllowedDomains ?? [],
+    );
     this.save();
     return toProfileSummary(profile);
   }
@@ -1013,6 +1244,15 @@ export class GenettaStore {
         locale: p.locale,
         avatarColor: sanitizeAvatarColor(p.avatarColor, 0),
         avatarIcon: sanitizeAvatarIcon(p.avatarIcon),
+        ...(isValidAvatarImageDataUrl(p.avatarImageDataUrl)
+          ? { avatarImageDataUrl: p.avatarImageDataUrl }
+          : {}),
+        extraAllowedDomains: sanitizeExtraAllowedDomains(p.extraAllowedDomains),
+        startupAction: sanitizeStartupAction(
+          p.startupAction,
+          sanitizeMultiViewPresets(p.multiViewPresets),
+          p.isKids,
+        ),
         shortcuts: p.shortcuts,
         serviceFilters: p.serviceFilters ?? {},
         multiViewPresets: sanitizeMultiViewPresets(p.multiViewPresets),
@@ -1047,6 +1287,9 @@ export class GenettaStore {
           locale?: unknown;
           avatarColor?: unknown;
           avatarIcon?: unknown;
+          avatarImageDataUrl?: unknown;
+          extraAllowedDomains?: unknown;
+          startupAction?: unknown;
           shortcuts?: unknown;
           serviceFilters?: unknown;
           multiViewPresets?: unknown;
@@ -1072,6 +1315,7 @@ export class GenettaStore {
                   ? sh.accentColor
                   : '#E14C79',
               isCustom: Boolean(sh.isCustom),
+              ...(sh.isFavorite ? { isFavorite: true } : {}),
               ...(isValidIconDataUrl(sh.iconDataUrl) ? { iconDataUrl: sh.iconDataUrl } : {}),
             });
           }
@@ -1091,6 +1335,12 @@ export class GenettaStore {
         }
 
         const cleanPresets = sanitizeMultiViewPresets(p.multiViewPresets);
+        const cleanExtraDomains = sanitizeExtraAllowedDomains(p.extraAllowedDomains);
+        const cleanStartup = sanitizeStartupAction(
+          p.startupAction,
+          cleanPresets,
+          Boolean(p.isKids),
+        );
         const existing = this.data.profiles.find(
           (x) => x.name.toLowerCase() === cleanName.toLowerCase(),
         );
@@ -1105,9 +1355,19 @@ export class GenettaStore {
           if (p.avatarIcon !== undefined) {
             existing.avatarIcon = sanitizeAvatarIcon(p.avatarIcon);
           }
+          if (isValidAvatarImageDataUrl(p.avatarImageDataUrl)) {
+            existing.avatarImageDataUrl = p.avatarImageDataUrl;
+          }
+          existing.extraAllowedDomains = cleanExtraDomains;
+          existing.startupAction = sanitizeStartupAction(
+            p.startupAction,
+            cleanPresets,
+            existing.isKids,
+          );
           existing.shortcuts = cleanShortcuts;
-          existing.allowedDomains = deriveAllowedDomainsFromUrls(
-            cleanShortcuts.map((s) => s.url),
+          existing.allowedDomains = computeAllowedDomains(
+            cleanShortcuts,
+            cleanExtraDomains,
           );
           existing.serviceFilters = cleanFilters;
           existing.multiViewPresets = cleanPresets;
@@ -1121,8 +1381,13 @@ export class GenettaStore {
             pinHash: null,
             avatarColor: sanitizeAvatarColor(p.avatarColor, this.data.profiles.length),
             avatarIcon: sanitizeAvatarIcon(p.avatarIcon),
+            ...(isValidAvatarImageDataUrl(p.avatarImageDataUrl)
+              ? { avatarImageDataUrl: p.avatarImageDataUrl }
+              : {}),
+            extraAllowedDomains: cleanExtraDomains,
+            startupAction: cleanStartup,
             shortcuts: cleanShortcuts,
-            allowedDomains: deriveAllowedDomainsFromUrls(cleanShortcuts.map((s) => s.url)),
+            allowedDomains: computeAllowedDomains(cleanShortcuts, cleanExtraDomains),
             serviceFilters: cleanFilters,
             multiViewPresets: cleanPresets,
           });

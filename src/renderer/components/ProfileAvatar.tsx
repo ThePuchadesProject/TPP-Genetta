@@ -4,6 +4,7 @@ interface ProfileAvatarProps {
   name: string;
   color: string;
   icon: ProfileAvatarIcon;
+  imageDataUrl?: string;
   size?: 'sm' | 'md' | 'lg';
 }
 
@@ -81,16 +82,24 @@ export function ProfileAvatar({
   name,
   color,
   icon,
+  imageDataUrl,
   size = 'md',
 }: ProfileAvatarProps) {
   const safeColor = /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#E14C79';
+  const hasPhoto =
+    typeof imageDataUrl === 'string' &&
+    /^data:image\/(png|jpeg|webp);base64,/.test(imageDataUrl);
   return (
     <span
       className={`profile-avatar-comp profile-avatar-${size}`}
       style={{ backgroundColor: safeColor }}
       aria-hidden="true"
     >
-      {renderAvatarGlyph(icon, name, size)}
+      {hasPhoto ? (
+        <img src={imageDataUrl} alt="" className="profile-avatar-img" />
+      ) : (
+        renderAvatarGlyph(icon, name, size)
+      )}
     </span>
   );
 }
