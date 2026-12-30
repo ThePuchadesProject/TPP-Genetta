@@ -133,6 +133,7 @@ export interface GenettaApi {
     alreadyAdded?: boolean;
   }>;
   openIssuesPage: () => Promise<boolean>;
+  openExternalLink: (target: 'github' | 'linkedin' | 'website') => Promise<boolean>;
   copyDiagnostics: () => Promise<boolean>;
   getUpdateState: () => Promise<UpdateStatePayload | null>;
   checkForUpdates: () => Promise<UpdateStatePayload | null>;

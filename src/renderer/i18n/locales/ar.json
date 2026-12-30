@@ -397,5 +397,10 @@
   "multiview.overlaySize": "الحجم",
   "multiview.sizeSmall": "صغير",
   "multiview.sizeMedium": "متوسط",
-  "multiview.sizeLarge": "كبير"
+  "multiview.sizeLarge": "كبير",
+  "region.ru": "روسيا",
+  "region.tr": "تركيا",
+  "about.creatorTitle": "عن المطوّر",
+  "about.creatorRole": "مطوّر Full-Stack ومهندس حلول",
+  "about.creatorBio": "من فالنسيا، إسبانيا. يركز على دورة حياة البرمجيات الكاملة: من واجهات React السلسة إلى معمارية الخلفية وواجهات REST API وقواعد البيانات العلائقية والحاويات ونشر خوادم Linux."
 }

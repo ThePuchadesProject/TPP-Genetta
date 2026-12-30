@@ -397,5 +397,10 @@
   "multiview.overlaySize": "Tamaina",
   "multiview.sizeSmall": "Txikia",
   "multiview.sizeMedium": "Ertaina",
-  "multiview.sizeLarge": "Handia"
+  "multiview.sizeLarge": "Handia",
+  "region.ru": "Errusia",
+  "region.tr": "Turkia",
+  "about.creatorTitle": "Sortzaileari buruz",
+  "about.creatorRole": "Full-Stack garatzailea eta soluzio arkitektoa",
+  "about.creatorBio": "Valentziatik (Espainia). Softwarearen bizi-ziklo osoan zentratua: React interfaze arinetatik backend arkitekturara, REST APIak, datu-base erlazionalak, edukiontziak eta Linux zerbitzarietako hedapenak."
 }

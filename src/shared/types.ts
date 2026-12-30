@@ -16,7 +16,9 @@ export type LocaleCode =
   | 'ko'
   | 'zh-CN'
   | 'pl'
-  | 'ar';
+  | 'ar'
+  | 'ru'
+  | 'tr';
 
 export type RegionCode =
   | 'global'
@@ -33,7 +35,9 @@ export type RegionCode =
   | 'ko'
   | 'zh-CN'
   | 'pl'
-  | 'ar';
+  | 'ar'
+  | 'ru'
+  | 'tr';
 
 export type ServiceCategory =
   | 'movies'

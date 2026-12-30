@@ -397,5 +397,10 @@
   "multiview.overlaySize": "Mida",
   "multiview.sizeSmall": "Menut",
   "multiview.sizeMedium": "Mitjà",
-  "multiview.sizeLarge": "Gran"
+  "multiview.sizeLarge": "Gran",
+  "region.ru": "Rússia",
+  "region.tr": "Turquia",
+  "about.creatorTitle": "Sobre el creador",
+  "about.creatorRole": "Desenvolupador Full-Stack i Arquitecte de Solucions",
+  "about.creatorBio": "Des de València, Espanya. Enfocat en el cicle de vida complet del programari: des d’interfícies fluides en React fins a backend, API REST, bases de dades relacionals, contenidors i desplegaments en servidors Linux."
 }

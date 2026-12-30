@@ -235,6 +235,8 @@ function localeToAcceptLanguage(locale: LocaleCode): string {
     ko: 'ko-KR,ko,en',
     'zh-CN': 'zh-CN,zh,en',
     ar: 'ar,en',
+    ru: 'ru-RU,ru,en',
+    tr: 'tr-TR,tr,en',
   };
   return map[locale] ?? 'en-GB,en';
 }
@@ -2687,6 +2689,21 @@ function registerIpcHandlers(): void {
     await shell.openExternal(
       'https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose',
     );
+    return true;
+  });
+
+  const ALLOWED_EXTERNAL_LINKS: Record<'github' | 'linkedin' | 'website', string> = {
+    github: 'https://github.com/ThePuchadesProject/TPP-Genetta'.replace(/\/TPP-Genetta$/, ''),
+    linkedin: 'https://www.linkedin.com/in/joselupuchades/',
+    website: 'https://thepuchadesproject.com',
+  };
+
+  ipcMain.handle('system:open-external', async (event, target: unknown) => {
+    assertTrustedIpcSender(event);
+    if (target !== 'github' && target !== 'linkedin' && target !== 'website') {
+      return false;
+    }
+    await shell.openExternal(ALLOWED_EXTERNAL_LINKS[target]);
     return true;
   });
 

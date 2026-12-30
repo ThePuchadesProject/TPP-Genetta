@@ -693,6 +693,44 @@ export function SettingsModal({
               </div>
             </div>
 
+            <div className="about-creator-card">
+              <div className="about-creator-head">
+                <h4 style={{ margin: 0 }}>{t('about.creatorTitle')}</h4>
+                <span className="field-hint">
+                  José Luis Puchades Nova · {t('about.creatorRole')}
+                </span>
+              </div>
+              <p className="muted-text" style={{ margin: 0 }}>
+                {t('about.creatorBio')}
+              </p>
+              <div className="row-inline">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void window.genetta.openExternalLink('github');
+                  }}
+                >
+                  GitHub
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void window.genetta.openExternalLink('linkedin');
+                  }}
+                >
+                  LinkedIn
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void window.genetta.openExternalLink('website');
+                  }}
+                >
+                  thepuchadesproject.com
+                </button>
+              </div>
+            </div>
+
             <dl className="about-grid">
               <dt>{t('about.version')}</dt>
               <dd>{versions.app}</dd>
@@ -705,7 +743,7 @@ export function SettingsModal({
               <dt>{t('about.license')}</dt>
               <dd>GPL-3.0-or-later</dd>
               <dt>{t('about.author')}</dt>
-              <dd>ThePuchadesProject (thepuchadesproject.com)</dd>
+              <dd>José Luis Puchades Nova · ThePuchadesProject</dd>
             </dl>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>

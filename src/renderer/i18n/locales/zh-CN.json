@@ -397,5 +397,10 @@
   "multiview.overlaySize": "大小",
   "multiview.sizeSmall": "小",
   "multiview.sizeMedium": "中",
-  "multiview.sizeLarge": "大"
+  "multiview.sizeLarge": "大",
+  "region.ru": "俄罗斯",
+  "region.tr": "土耳其",
+  "about.creatorTitle": "关于作者",
+  "about.creatorRole": "全栈开发者与解决方案架构师",
+  "about.creatorBio": "位于西班牙瓦伦西亚。专注于软件完整生命周期：从流畅的 React 界面到后端架构、REST API、关系型数据库、容器化以及 Linux 生产环境部署。"
 }

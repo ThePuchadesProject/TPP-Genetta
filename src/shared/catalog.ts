@@ -19,6 +19,8 @@ export const LOCALE_OPTIONS: ReadonlyArray<{ code: LocaleCode; nativeName: strin
   { code: 'ko', nativeName: '한국어' },
   { code: 'zh-CN', nativeName: '简体中文' },
   { code: 'ar', nativeName: 'العربية' },
+  { code: 'ru', nativeName: 'Русский' },
+  { code: 'tr', nativeName: 'Türkçe' },
 ];
 
 export const REGION_CODES: ReadonlyArray<RegionCode> = [
@@ -37,6 +39,8 @@ export const REGION_CODES: ReadonlyArray<RegionCode> = [
   'ko',
   'zh-CN',
   'ar',
+  'ru',
+  'tr',
 ];
 
 export function isRtlLocale(locale: LocaleCode): boolean {
@@ -730,5 +734,89 @@ export const SERVICE_CATALOG: ReadonlyArray<CatalogEntry> = [
     category: 'movies',
     accentColor: '#E60039',
     regions: ['ar'],
+  },
+
+  // RU (Russian)
+  {
+    id: 'kinopoisk',
+    name: 'Kinopoisk',
+    url: 'https://hd.kinopoisk.ru',
+    category: 'movies',
+    accentColor: '#FF5500',
+    regions: ['ru'],
+  },
+  {
+    id: 'okko',
+    name: 'Okko',
+    url: 'https://okko.tv',
+    category: 'movies',
+    accentColor: '#6D3BFF',
+    regions: ['ru'],
+  },
+  {
+    id: 'ivi',
+    name: 'Ivi',
+    url: 'https://www.ivi.ru',
+    category: 'movies',
+    accentColor: '#EA003D',
+    regions: ['ru'],
+  },
+  {
+    id: 'vk-video',
+    name: 'VK Video',
+    url: 'https://vkvideo.ru',
+    category: 'live',
+    accentColor: '#0077FF',
+    regions: ['ru'],
+  },
+  {
+    id: 'yandex-music',
+    name: 'Yandex Music',
+    url: 'https://music.yandex.ru',
+    category: 'music',
+    accentColor: '#FFCC00',
+    regions: ['ru'],
+  },
+
+  // TR (Turkish)
+  {
+    id: 'blutv',
+    name: 'BluTV',
+    url: 'https://www.blutv.com',
+    category: 'movies',
+    accentColor: '#00A8E8',
+    regions: ['tr'],
+  },
+  {
+    id: 'exxen',
+    name: 'Exxen',
+    url: 'https://www.exxen.com',
+    category: 'movies',
+    accentColor: '#FFD600',
+    regions: ['tr'],
+  },
+  {
+    id: 'gain',
+    name: 'GAİN',
+    url: 'https://www.gain.tv',
+    category: 'movies',
+    accentColor: '#E50914',
+    regions: ['tr'],
+  },
+  {
+    id: 'tod',
+    name: 'TOD',
+    url: 'https://www.todtv.com.tr',
+    category: 'sports',
+    accentColor: '#FF4500',
+    regions: ['tr'],
+  },
+  {
+    id: 'tabii',
+    name: 'tabii',
+    url: 'https://www.tabii.com',
+    category: 'movies',
+    accentColor: '#00C853',
+    regions: ['tr'],
   },
 ];

@@ -17,6 +17,8 @@ import ja from './locales/ja.json';
 import ko from './locales/ko.json';
 import zhCn from './locales/zh-CN.json';
 import ar from './locales/ar.json';
+import ru from './locales/ru.json';
+import tr from './locales/tr.json';
 
 type Messages = Record<string, string>;
 
@@ -39,6 +41,8 @@ const DICTIONARIES: Record<LocaleCode, Messages> = {
   ko,
   'zh-CN': zhCn,
   ar,
+  ru,
+  tr,
 };
 
 const fallbackDict: Messages = enGb;

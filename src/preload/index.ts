@@ -106,6 +106,8 @@ contextBridge.exposeInMainWorld('genetta', {
   },
   addToSteam: () => ipcRenderer.invoke('system:add-to-steam'),
   openIssuesPage: () => ipcRenderer.invoke('system:open-issues'),
+  openExternalLink: (target: 'github' | 'linkedin' | 'website') =>
+    ipcRenderer.invoke('system:open-external', target),
   copyDiagnostics: () => ipcRenderer.invoke('system:copy-diagnostics'),
   getUpdateState: () => ipcRenderer.invoke('updater:get-state'),
   checkForUpdates: () => ipcRenderer.invoke('updater:check'),

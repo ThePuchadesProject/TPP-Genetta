@@ -397,5 +397,10 @@
   "multiview.overlaySize": "サイズ",
   "multiview.sizeSmall": "小",
   "multiview.sizeMedium": "中",
-  "multiview.sizeLarge": "大"
+  "multiview.sizeLarge": "大",
+  "region.ru": "ロシア",
+  "region.tr": "トルコ",
+  "about.creatorTitle": "作者について",
+  "about.creatorRole": "フルスタック開発者・ソリューションアーキテクト",
+  "about.creatorBio": "スペイン・バレンシア在住。滑らかな React UI からバックエンド設計、REST API、リレーショナルデータベース、コンテナ化、Linux 本番サーバー運用までソフトウェアの全ライフサイクルを手掛けています。"
 }

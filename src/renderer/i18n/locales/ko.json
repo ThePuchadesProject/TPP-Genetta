@@ -397,5 +397,10 @@
   "multiview.overlaySize": "크기",
   "multiview.sizeSmall": "작게",
   "multiview.sizeMedium": "보통",
-  "multiview.sizeLarge": "크게"
+  "multiview.sizeLarge": "크게",
+  "region.ru": "러시아",
+  "region.tr": "튀르키예",
+  "about.creatorTitle": "제작자 소개",
+  "about.creatorRole": "풀스택 개발자 & 솔루션 아키텍트",
+  "about.creatorBio": "스페인 발렌시아 기반. 매끄러운 React 인터페이스부터 백엔드 아키텍처, REST API, 관계형 데이터베이스, 컨테이너화, Linux 운영 배포까지 소프트웨어 전체 수명 주기에 집중합니다."
 }

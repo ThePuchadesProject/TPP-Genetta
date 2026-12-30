@@ -202,3 +202,10 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
   - Si se cierra una pestaña en `pip-overlay-2` y quedan `< 3` pestañas, degradar automáticamente a `pip-overlay` (o `single` si queda `≤ 1`).
 - **Motivo:** Permitir ver una pestaña principal a tamaño completo con 1 o 2 emisiones secundarias encima (carrera + onboard, partido + directo, etc.) y silenciar cualquier pestaña cómodamente desde `Panel`.
 - **Estado:** Aprobada (2026-12-30).
+
+### v0.3.6: tarjeta del creador en Acerca de y 2 nuevos idiomas (`ru` y `tr`, total 20)
+- **Decisión:**
+  - Añadir una tarjeta dedicada **Sobre el creador** en `Acerca de` con **José Luis Puchades Nova** (`ThePuchadesProject`), Full-Stack Developer & Solutions Architect (Valencia, España), una breve bio profesional y enlaces externos seguros por lista blanca (`system:open-external`: `github`, `linkedin`, `website`).
+  - Ampliar de 18 a **20 idiomas** incorporando **Русский (`ru`)** y **Türkçe (`tr`)** con traducciones completas (404 claves), cabeceras `Accept-Language` por perfil, catálogos regionales (`Kinopoisk`, `Okko`, `Ivi`, `VK Video`, `Yandex Music` / `BluTV`, `Exxen`, `GAİN`, `TOD`, `tabii`) y `README.ru.md` / `README.tr.md` enlazados desde todos los README.
+- **Motivo:** Dar visibilidad al autor del proyecto en la propia app y cubrir dos de las comunidades más grandes de Steam/Steam Deck y Linux aún pendientes.
+- **Estado:** Aprobada (2026-12-30).

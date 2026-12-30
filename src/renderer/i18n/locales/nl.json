@@ -397,5 +397,10 @@
   "multiview.overlaySize": "Grootte",
   "multiview.sizeSmall": "Klein",
   "multiview.sizeMedium": "Middel",
-  "multiview.sizeLarge": "Groot"
+  "multiview.sizeLarge": "Groot",
+  "region.ru": "Rusland",
+  "region.tr": "Turkije",
+  "about.creatorTitle": "Over de maker",
+  "about.creatorRole": "Full-Stack Developer & Solutions Architect",
+  "about.creatorBio": "Uit Valencia, Spanje. Gericht op de volledige softwarelevenscyclus: van vloeiende React-interfaces tot backend-architectuur, REST-API’s, relationele databases, containers en Linux-productiedeployments."
 }

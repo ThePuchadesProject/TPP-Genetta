@@ -245,6 +245,8 @@ const VALID_LOCALES = new Set<LocaleCode>([
   'zh-CN',
   'pl',
   'ar',
+  'ru',
+  'tr',
 ]);
 
 function normalizeLocale(raw: unknown, fallback: LocaleCode): LocaleCode {
