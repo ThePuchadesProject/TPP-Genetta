@@ -50,6 +50,40 @@ export type ServiceCategory =
 
 export type TextSize = 'small' | 'normal' | 'large' | 'xlarge';
 
+export type UiScaleMode = 'auto' | 'deck' | 'tv-1080' | 'tv-4k';
+
+export type ProfileAvatarIcon =
+  | 'initials'
+  | 'tv'
+  | 'film'
+  | 'gamepad'
+  | 'music'
+  | 'bolt'
+  | 'star'
+  | 'smile';
+
+export const PROFILE_AVATAR_COLORS: readonly string[] = [
+  '#E14C79',
+  '#3B82F6',
+  '#10B981',
+  '#F59E0B',
+  '#8B5CF6',
+  '#EC4899',
+  '#06B6D4',
+  '#EF4444',
+];
+
+export const PROFILE_AVATAR_ICONS: readonly ProfileAvatarIcon[] = [
+  'initials',
+  'tv',
+  'film',
+  'gamepad',
+  'music',
+  'bolt',
+  'star',
+  'smile',
+];
+
 export type ThemeMode = 'dark' | 'light';
 
 export type VideoDecodeMode = 'hardware' | 'software';
@@ -173,6 +207,7 @@ export interface VideoStatsPayload {
   height: number;
   fps: number | null;
   suggestedHz: number | null;
+  suggestedHzOptions: number[];
   totalFrames: number;
   droppedFrames: number;
   decodeMode: VideoDecodeMode;
@@ -244,15 +279,30 @@ export interface ContinueWatchingItem {
   updatedAt: number;
 }
 
+export interface MultiViewPreset {
+  id: string;
+  name: string;
+  layout: MultiViewLayout;
+  urls: string[];
+  titles?: string[];
+  backgroundColor?: string;
+  gap?: number;
+  overlayCorner?: MultiViewOverlayCorner;
+  overlaySize?: MultiViewOverlaySize;
+}
+
 export interface ProfileSummary {
   id: string;
   name: string;
   isKids: boolean;
   hasPin: boolean;
+  avatarColor: string;
+  avatarIcon: ProfileAvatarIcon;
   shortcuts: ServiceShortcut[];
   allowedDomains: string[];
   locale: LocaleCode;
   continueWatching: ContinueWatchingItem[];
+  multiViewPresets: MultiViewPreset[];
 }
 
 export interface AppSettings {
@@ -260,10 +310,12 @@ export interface AppSettings {
   onboardingCompleted: boolean;
   homeTourCompleted: boolean;
   textSize: TextSize;
+  uiScale: UiScaleMode;
   theme: ThemeMode;
   animationsEnabled: boolean;
   preventSleepDuringPlayback: boolean;
   blockTrackers: boolean;
+  restoreTabsOnStartup: boolean;
   videoDecodeMode: VideoDecodeMode;
   autoCheckUpdates: boolean;
   multiViewBgColor: string;
@@ -323,6 +375,7 @@ export interface AppStatePayload {
   isGamingMode: boolean;
   isAddedToSteam: boolean;
   isIncognito: boolean;
+  blockedRequestsCount: number;
   vpn: ProfileVpnInfo;
 }
 
@@ -412,6 +465,8 @@ export interface WebStatePayload {
   activeDomain: string | null;
   activeFilter: ImageFilterProfile;
   multiView: MultiViewState;
+  blockedRequestsCount: number;
+  shieldEnabled: boolean;
 }
 
 export interface CreateProfileInput {
@@ -419,6 +474,8 @@ export interface CreateProfileInput {
   locale: LocaleCode;
   isKids: boolean;
   pin?: string;
+  avatarColor?: string;
+  avatarIcon?: ProfileAvatarIcon;
   shortcuts: ServiceShortcut[];
 }
 

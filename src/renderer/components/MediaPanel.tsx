@@ -269,19 +269,7 @@ export function MediaPanel({
         <div className="slider-label">
           <span className="section-title">{t('media.filters')}</span>
           <div className="row-inline">
-            {activeTab && (
-          <button
-            type="button"
-            className={activeTab.isMuted ? 'option-active' : ''}
-            onClick={() => onToggleTabMute(activeTab.id)}
-          >
-            {activeTab.isMuted
-              ? `🔇 ${t('audio.unmute')}`
-              : `🔊 ${t('audio.mute')}`}
-          </button>
-        )}
-
-        {isMultiView && (
+            {isMultiView && (
               <button
                 type="button"
                 className="tab-item-main"
@@ -398,27 +386,51 @@ export function MediaPanel({
       <section className="media-section">
         <span className="section-title">{t('media.stats')}</span>
         {stats && stats.hasVideo ? (
-          <dl className="stats-grid">
-            <dt>{t('media.resolution')}</dt>
-            <dd>
-              {stats.width}×{stats.height}
-            </dd>
-            <dt>{t('media.fps')}</dt>
-            <dd>
-              {stats.fps !== null ? `${stats.fps}` : '—'}
-              {stats.suggestedHz ? ` · ${stats.suggestedHz} Hz` : ''}
-            </dd>
-            <dt>{t('media.dropped')}</dt>
-            <dd>
-              {stats.droppedFrames} / {stats.totalFrames}
-            </dd>
-            <dt>{t('media.decoder')}</dt>
-            <dd>{stats.decodeMode === 'hardware' ? 'VA-API' : 'CPU'}</dd>
-          </dl>
+          <>
+            <dl className="stats-grid">
+              <dt>{t('media.resolution')}</dt>
+              <dd>
+                {stats.width}×{stats.height}
+              </dd>
+              <dt>{t('media.fps')}</dt>
+              <dd>{stats.fps !== null ? `${stats.fps}` : '—'}</dd>
+              {(stats.suggestedHzOptions.length > 0 || stats.suggestedHz) && (
+                <>
+                  <dt>{t('media.recommendedHz')}</dt>
+                  <dd className="hz-advice">
+                    {(stats.suggestedHzOptions.length > 0
+                      ? stats.suggestedHzOptions
+                      : [stats.suggestedHz]
+                    ).join(' / ')}{' '}
+                    Hz
+                  </dd>
+                </>
+              )}
+              <dt>{t('media.dropped')}</dt>
+              <dd>
+                {stats.droppedFrames} / {stats.totalFrames}
+              </dd>
+              <dt>{t('media.decoder')}</dt>
+              <dd>{stats.decodeMode === 'hardware' ? 'VA-API' : 'CPU'}</dd>
+            </dl>
+            {(stats.suggestedHzOptions.length > 0 || stats.suggestedHz) && (
+              <p className="field-hint" style={{ margin: '4px 0 0' }}>
+                {t('media.hzHint')}
+              </p>
+            )}
+          </>
         ) : (
           <p className="field-hint" style={{ margin: 0 }}>
             {t('media.noVideo')}
           </p>
+        )}
+        {(webState.shieldEnabled || webState.blockedRequestsCount > 0) && (
+          <div className="shield-badge">
+            <span aria-hidden="true">🛡</span>
+            <span>
+              {t('shield.blockedCount', { count: webState.blockedRequestsCount })}
+            </span>
+          </div>
         )}
       </section>
     </aside>

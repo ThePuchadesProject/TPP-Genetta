@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { ProfileSummary, ThemeMode } from '../../shared/types.js';
 import { ThemeToggle } from './ThemeToggle';
+import { ProfileAvatar } from './ProfileAvatar';
 import genettaLogo from '../../../assets/brand/genetta-2048.png';
 
 interface ProfileSelectorProps {
@@ -90,7 +91,6 @@ export function ProfileSelector({
 
       <div className="profile-list">
         {profiles.map((profile) => {
-          const initial = profile.name.slice(0, 1).toUpperCase() || '?';
           return (
             <div key={profile.id} className="profile-item-wrap">
               <button
@@ -100,7 +100,12 @@ export function ProfileSelector({
                   void handleTileClick(profile);
                 }}
               >
-                <div className="profile-avatar">{initial}</div>
+                <ProfileAvatar
+                  name={profile.name}
+                  color={profile.avatarColor}
+                  icon={profile.avatarIcon}
+                  size="lg"
+                />
                 <div className="profile-item-name">{profile.name}</div>
                 {(profile.isKids || profile.hasPin) && (
                   <div className="profile-meta">

@@ -23,6 +23,7 @@ interface MultiViewPanelProps {
     overlayCorner?: MultiViewOverlayCorner;
     overlaySize?: MultiViewOverlaySize;
   }) => void;
+  onSavePreset: (name: string) => Promise<boolean>;
   onClose: () => void;
 }
 
@@ -284,11 +285,15 @@ export function MultiViewPanel({
   onToggleMute,
   onNewTab,
   onStyleChange,
+  onSavePreset,
   onClose,
 }: MultiViewPanelProps) {
   const { multiView, tabs, activeTabId, maxTabs } = webState;
   const needMoreTabs = tabs.length < 2;
   const [customColorOpen, setCustomColorOpen] = useState(false);
+  const [savingSceneOpen, setSavingSceneOpen] = useState(false);
+  const [sceneName, setSceneName] = useState('');
+  const [sceneBusy, setSceneBusy] = useState(false);
   const [hsl, setHsl] = useState(() => hexToHsl(multiView.backgroundColor));
 
   useEffect(() => {
@@ -612,6 +617,70 @@ export function MultiViewPanel({
           </div>
         </div>
       </section>
+
+      {multiView.layout !== 'single' && !webState.isIncognito && (
+        <section className="media-section">
+          {!savingSceneOpen ? (
+            <button
+              type="button"
+              disabled={needMoreTabs}
+              onClick={() => {
+                setSceneName('');
+                setSavingSceneOpen(true);
+              }}
+            >
+              + {t('multiview.saveScene')}
+            </button>
+          ) : (
+            <form
+              style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const trimmed = sceneName.trim();
+                if (!trimmed || sceneBusy) return;
+                setSceneBusy(true);
+                void onSavePreset(trimmed)
+                  .then((ok) => {
+                    if (ok) {
+                      setSceneName('');
+                      setSavingSceneOpen(false);
+                    }
+                  })
+                  .finally(() => setSceneBusy(false));
+              }}
+            >
+              <input
+                type="text"
+                autoFocus
+                maxLength={40}
+                value={sceneName}
+                onChange={(e) => setSceneName(e.target.value)}
+                placeholder={t('multiview.sceneNamePlaceholder')}
+                aria-label={t('multiview.sceneNamePlaceholder')}
+              />
+              <div className="row-inline">
+                <button
+                  type="submit"
+                  className="primary"
+                  style={{ flex: 1 }}
+                  disabled={!sceneName.trim() || sceneBusy}
+                >
+                  {t('common.save')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSceneName('');
+                    setSavingSceneOpen(false);
+                  }}
+                >
+                  {t('common.cancel')}
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
     </aside>
   );
 }

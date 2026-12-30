@@ -5,6 +5,8 @@ import {
   DEFAULT_GAMEPAD_BINDINGS,
   DEFAULT_IMAGE_FILTER,
   DEFAULT_KEYBOARD_SHORTCUTS,
+  PROFILE_AVATAR_COLORS,
+  PROFILE_AVATAR_ICONS,
   type AppSettings,
   type ContinueWatchingItem,
   type CreateProfileInput,
@@ -14,12 +16,16 @@ import {
   type KeyboardShortcuts,
   type LocaleCode,
   type LogicalButton,
+  type MultiViewLayout,
   type MultiViewOverlayCorner,
   type MultiViewOverlaySize,
+  type MultiViewPreset,
+  type ProfileAvatarIcon,
   type ProfileSummary,
   type ServiceShortcut,
   type TextSize,
   type ThemeMode,
+  type UiScaleMode,
   type VideoDecodeMode,
 } from '../shared/types.js';
 import {
@@ -46,10 +52,14 @@ interface StoredProfile {
   locale: LocaleCode;
   pinSalt: string | null;
   pinHash: string | null;
+  avatarColor?: string;
+  avatarIcon?: ProfileAvatarIcon;
   shortcuts: ServiceShortcut[];
   allowedDomains: string[];
   serviceFilters?: Record<string, ImageFilterProfile>;
   continueWatching?: ContinueWatchingItem[];
+  multiViewPresets?: MultiViewPreset[];
+  lastSessionUrls?: string[];
   vpnConfig?: EncryptedVpnRecord;
   vpnEnabled?: boolean;
 }
@@ -194,10 +204,12 @@ const DEFAULT_SETTINGS: AppSettings = {
   onboardingCompleted: false,
   homeTourCompleted: false,
   textSize: 'normal',
+  uiScale: 'auto',
   theme: 'dark',
   animationsEnabled: true,
   preventSleepDuringPlayback: false,
   blockTrackers: false,
+  restoreTabsOnStartup: false,
   videoDecodeMode: 'hardware',
   autoCheckUpdates: true,
   multiViewBgColor: '#000000',
@@ -207,6 +219,94 @@ const DEFAULT_SETTINGS: AppSettings = {
   gamepad: cloneDefaultGamepadSettings(),
   shortcuts: { ...DEFAULT_KEYBOARD_SHORTCUTS },
 };
+
+const VALID_UI_SCALES = new Set<UiScaleMode>(['auto', 'deck', 'tv-1080', 'tv-4k']);
+const VALID_AVATAR_ICONS = new Set<ProfileAvatarIcon>(PROFILE_AVATAR_ICONS);
+const VALID_MULTIVIEW_PRESET_LAYOUTS = new Set<MultiViewLayout>([
+  'split-h',
+  'split-h-16x9',
+  'split-h-70-30',
+  'split-h-30-70',
+  'split-h-16x9-70-30',
+  'split-h-16x9-30-70',
+  'split-v',
+  'split-v-70-30',
+  'triple-cols',
+  'triple-16x9',
+  'focus-side',
+  'focus-bottom',
+  'quad',
+  'pip-overlay',
+  'pip-overlay-2',
+]);
+
+function sanitizeAvatarColor(raw: unknown, fallbackIdx = 0): string {
+  if (typeof raw === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw)) {
+    return raw.toUpperCase();
+  }
+  return PROFILE_AVATAR_COLORS[fallbackIdx % PROFILE_AVATAR_COLORS.length];
+}
+
+function sanitizeAvatarIcon(raw: unknown): ProfileAvatarIcon {
+  return typeof raw === 'string' && VALID_AVATAR_ICONS.has(raw as ProfileAvatarIcon)
+    ? (raw as ProfileAvatarIcon)
+    : 'initials';
+}
+
+function sanitizeMultiViewPresets(raw: unknown): MultiViewPreset[] {
+  if (!Array.isArray(raw)) return [];
+  const result: MultiViewPreset[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const p = item as Partial<MultiViewPreset>;
+    const name = typeof p.name === 'string' ? p.name.trim().slice(0, 40) : '';
+    if (!name) continue;
+    if (
+      typeof p.layout !== 'string' ||
+      !VALID_MULTIVIEW_PRESET_LAYOUTS.has(p.layout as MultiViewLayout)
+    ) {
+      continue;
+    }
+    if (!Array.isArray(p.urls)) continue;
+    const cleanUrls: string[] = [];
+    const cleanTitles: string[] = [];
+    for (let i = 0; i < p.urls.length && cleanUrls.length < 4; i++) {
+      const rawUrl = p.urls[i];
+      if (typeof rawUrl !== 'string') continue;
+      const checked = validateServiceUrl(rawUrl);
+      if (!checked.ok || !checked.url) continue;
+      cleanUrls.push(checked.url);
+      const rawTitle = Array.isArray(p.titles) ? p.titles[i] : undefined;
+      cleanTitles.push(
+        typeof rawTitle === 'string' && rawTitle.trim()
+          ? rawTitle.trim().slice(0, 60)
+          : checked.url,
+      );
+    }
+    if (cleanUrls.length < 2) continue;
+    const preset: MultiViewPreset = {
+      id: typeof p.id === 'string' && p.id.trim() ? p.id.trim() : crypto.randomUUID(),
+      name,
+      layout: p.layout as MultiViewLayout,
+      urls: cleanUrls,
+      titles: cleanTitles,
+      ...(typeof p.backgroundColor === 'string' &&
+      /^#[0-9a-fA-F]{6}$/.test(p.backgroundColor)
+        ? { backgroundColor: p.backgroundColor.toUpperCase() }
+        : {}),
+      ...(p.gap === 0 || p.gap === 6 || p.gap === 12 ? { gap: p.gap } : {}),
+      ...(p.overlayCorner && VALID_OVERLAY_CORNERS.has(p.overlayCorner)
+        ? { overlayCorner: p.overlayCorner }
+        : {}),
+      ...(p.overlaySize && VALID_OVERLAY_SIZES.has(p.overlaySize)
+        ? { overlaySize: p.overlaySize }
+        : {}),
+    };
+    result.push(preset);
+    if (result.length >= 12) break;
+  }
+  return result;
+}
 
 function sanitizeHexColor(raw: unknown, fallback: string): string {
   return typeof raw === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw) ? raw.toUpperCase() : fallback;
@@ -296,12 +396,15 @@ export function toProfileSummary(profile: StoredProfile): ProfileSummary {
     name: profile.name,
     isKids: profile.isKids,
     hasPin: Boolean(profile.pinHash && profile.pinSalt),
+    avatarColor: sanitizeAvatarColor(profile.avatarColor, 0),
+    avatarIcon: sanitizeAvatarIcon(profile.avatarIcon),
     shortcuts: profile.shortcuts,
     allowedDomains: profile.allowedDomains,
     locale: profile.locale,
     continueWatching: Array.isArray(profile.continueWatching)
       ? profile.continueWatching
       : [],
+    multiViewPresets: sanitizeMultiViewPresets(profile.multiViewPresets),
   };
 }
 
@@ -319,11 +422,15 @@ export class GenettaStore {
       const raw = fs.readFileSync(this.filePath, 'utf-8');
       const parsed = JSON.parse(raw) as Partial<StoreFile>;
       const profiles = Array.isArray(parsed.profiles)
-        ? parsed.profiles.map((p) => ({
+        ? parsed.profiles.map((p, idx) => ({
             ...p,
             locale: normalizeLocale(p.locale, DEFAULT_SETTINGS.locale),
+            avatarColor: sanitizeAvatarColor(p.avatarColor, idx),
+            avatarIcon: sanitizeAvatarIcon(p.avatarIcon),
+            multiViewPresets: sanitizeMultiViewPresets(p.multiViewPresets),
           }))
         : [];
+      const rawUiScale = (parsed.settings as { uiScale?: unknown } | undefined)?.uiScale;
       const settings: AppSettings = {
         locale: normalizeLocale(parsed.settings?.locale, DEFAULT_SETTINGS.locale),
         onboardingCompleted:
@@ -337,9 +444,11 @@ export class GenettaStore {
         textSize:
           parsed.settings && VALID_TEXT_SIZES.has(parsed.settings.textSize)
             ? parsed.settings.textSize
-            : migrateLegacyUiScale(
-                (parsed.settings as { uiScale?: unknown } | undefined)?.uiScale,
-              ),
+            : migrateLegacyUiScale(rawUiScale),
+        uiScale:
+          typeof rawUiScale === 'string' && VALID_UI_SCALES.has(rawUiScale as UiScaleMode)
+            ? (rawUiScale as UiScaleMode)
+            : DEFAULT_SETTINGS.uiScale,
         theme:
           parsed.settings && VALID_THEMES.has(parsed.settings.theme)
             ? parsed.settings.theme
@@ -356,6 +465,10 @@ export class GenettaStore {
           typeof parsed.settings?.blockTrackers === 'boolean'
             ? parsed.settings.blockTrackers
             : DEFAULT_SETTINGS.blockTrackers,
+        restoreTabsOnStartup:
+          typeof parsed.settings?.restoreTabsOnStartup === 'boolean'
+            ? parsed.settings.restoreTabsOnStartup
+            : DEFAULT_SETTINGS.restoreTabsOnStartup,
         videoDecodeMode:
           parsed.settings && VALID_DECODE.has(parsed.settings.videoDecodeMode)
             ? parsed.settings.videoDecodeMode
@@ -447,6 +560,9 @@ export class GenettaStore {
     if (patch.textSize && VALID_TEXT_SIZES.has(patch.textSize)) {
       this.data.settings.textSize = patch.textSize;
     }
+    if (patch.uiScale && VALID_UI_SCALES.has(patch.uiScale)) {
+      this.data.settings.uiScale = patch.uiScale;
+    }
     if (patch.theme && VALID_THEMES.has(patch.theme)) {
       this.data.settings.theme = patch.theme;
     }
@@ -458,6 +574,9 @@ export class GenettaStore {
     }
     if (typeof patch.blockTrackers === 'boolean') {
       this.data.settings.blockTrackers = patch.blockTrackers;
+    }
+    if (typeof patch.restoreTabsOnStartup === 'boolean') {
+      this.data.settings.restoreTabsOnStartup = patch.restoreTabsOnStartup;
     }
     if (patch.videoDecodeMode && VALID_DECODE.has(patch.videoDecodeMode)) {
       this.data.settings.videoDecodeMode = patch.videoDecodeMode;
@@ -544,8 +663,11 @@ export class GenettaStore {
       locale,
       pinSalt,
       pinHash,
+      avatarColor: sanitizeAvatarColor(input.avatarColor, this.data.profiles.length),
+      avatarIcon: sanitizeAvatarIcon(input.avatarIcon),
       shortcuts: cleanShortcuts,
       allowedDomains: deriveAllowedDomainsFromUrls(cleanShortcuts.map((s) => s.url)),
+      multiViewPresets: [],
     };
 
     this.data.profiles.push(profile);
@@ -574,6 +696,103 @@ export class GenettaStore {
     profile.locale = normalizeLocale(locale, profile.locale);
     this.save();
     return toProfileSummary(profile);
+  }
+
+  updateProfileAppearance(
+    profileId: string,
+    patch: { avatarColor?: string; avatarIcon?: ProfileAvatarIcon },
+  ): ProfileSummary | null {
+    const profile = this.getRawProfile(profileId);
+    if (!profile) return null;
+    if (patch.avatarColor !== undefined) {
+      profile.avatarColor = sanitizeAvatarColor(
+        patch.avatarColor,
+        this.data.profiles.indexOf(profile),
+      );
+    }
+    if (patch.avatarIcon !== undefined) {
+      profile.avatarIcon = sanitizeAvatarIcon(patch.avatarIcon);
+    }
+    this.save();
+    return toProfileSummary(profile);
+  }
+
+  saveMultiViewPreset(
+    profileId: string,
+    input: Omit<MultiViewPreset, 'id'>,
+  ): ProfileSummary | null {
+    const profile = this.getRawProfile(profileId);
+    if (!profile) return null;
+    const sanitized = sanitizeMultiViewPresets([
+      { ...input, id: crypto.randomUUID() },
+    ]);
+    if (sanitized.length === 0) return null;
+    const nextPreset = sanitized[0];
+    const list = sanitizeMultiViewPresets(profile.multiViewPresets);
+    const existingIdx = list.findIndex(
+      (p) => p.name.toLowerCase() === nextPreset.name.toLowerCase(),
+    );
+    if (existingIdx !== -1) {
+      nextPreset.id = list[existingIdx].id;
+      list[existingIdx] = nextPreset;
+    } else {
+      list.unshift(nextPreset);
+    }
+    profile.multiViewPresets = list.slice(0, 12);
+    this.save();
+    return toProfileSummary(profile);
+  }
+
+  deleteMultiViewPreset(profileId: string, presetId: string): ProfileSummary | null {
+    const profile = this.getRawProfile(profileId);
+    if (!profile) return null;
+    const list = sanitizeMultiViewPresets(profile.multiViewPresets);
+    profile.multiViewPresets = list.filter((p) => p.id !== presetId);
+    this.save();
+    return toProfileSummary(profile);
+  }
+
+  getProfileLastSessionUrls(profileId: string): string[] {
+    const profile = this.getRawProfile(profileId);
+    if (!profile || !Array.isArray(profile.lastSessionUrls)) return [];
+    const clean: string[] = [];
+    for (const raw of profile.lastSessionUrls) {
+      if (typeof raw !== 'string') continue;
+      const checked = validateServiceUrl(raw);
+      if (!checked.ok || !checked.url) continue;
+      clean.push(checked.url);
+      if (clean.length >= 4) break;
+    }
+    return clean;
+  }
+
+  setProfileLastSessionUrls(profileId: string, urls: string[]): void {
+    const profile = this.getRawProfile(profileId);
+    if (!profile) return;
+    const clean: string[] = [];
+    for (const raw of urls) {
+      if (typeof raw !== 'string') continue;
+      const checked = validateServiceUrl(raw);
+      if (!checked.ok || !checked.url) continue;
+      clean.push(checked.url);
+      if (clean.length >= 4) break;
+    }
+    const prev = Array.isArray(profile.lastSessionUrls) ? profile.lastSessionUrls : [];
+    if (
+      prev.length === clean.length &&
+      prev.every((val, i) => val === clean[i])
+    ) {
+      return;
+    }
+    profile.lastSessionUrls = clean;
+    this.save();
+  }
+
+  clearProfileLastSessionUrls(profileId: string): void {
+    const profile = this.getRawProfile(profileId);
+    if (!profile || !profile.lastSessionUrls?.length) return;
+    profile.lastSessionUrls = [];
+    this.save();
   }
 
   updateShortcuts(profileId: string, shortcuts: ServiceShortcut[]): ProfileSummary | null {
@@ -792,8 +1011,11 @@ export class GenettaStore {
         name: p.name,
         isKids: p.isKids,
         locale: p.locale,
+        avatarColor: sanitizeAvatarColor(p.avatarColor, 0),
+        avatarIcon: sanitizeAvatarIcon(p.avatarIcon),
         shortcuts: p.shortcuts,
         serviceFilters: p.serviceFilters ?? {},
+        multiViewPresets: sanitizeMultiViewPresets(p.multiViewPresets),
       })),
     };
   }
@@ -823,8 +1045,11 @@ export class GenettaStore {
           name?: unknown;
           isKids?: unknown;
           locale?: unknown;
+          avatarColor?: unknown;
+          avatarIcon?: unknown;
           shortcuts?: unknown;
           serviceFilters?: unknown;
+          multiViewPresets?: unknown;
         };
         const cleanName = typeof p.name === 'string' ? p.name.trim().slice(0, 40) : '';
         if (!cleanName) continue;
@@ -865,16 +1090,27 @@ export class GenettaStore {
           }
         }
 
+        const cleanPresets = sanitizeMultiViewPresets(p.multiViewPresets);
         const existing = this.data.profiles.find(
           (x) => x.name.toLowerCase() === cleanName.toLowerCase(),
         );
         if (existing) {
           existing.locale = normalizeLocale(p.locale, existing.locale);
+          if (p.avatarColor !== undefined) {
+            existing.avatarColor = sanitizeAvatarColor(
+              p.avatarColor,
+              this.data.profiles.indexOf(existing),
+            );
+          }
+          if (p.avatarIcon !== undefined) {
+            existing.avatarIcon = sanitizeAvatarIcon(p.avatarIcon);
+          }
           existing.shortcuts = cleanShortcuts;
           existing.allowedDomains = deriveAllowedDomainsFromUrls(
             cleanShortcuts.map((s) => s.url),
           );
           existing.serviceFilters = cleanFilters;
+          existing.multiViewPresets = cleanPresets;
         } else {
           this.data.profiles.push({
             id: crypto.randomUUID(),
@@ -883,9 +1119,12 @@ export class GenettaStore {
             locale: normalizeLocale(p.locale, this.data.settings.locale),
             pinSalt: null,
             pinHash: null,
+            avatarColor: sanitizeAvatarColor(p.avatarColor, this.data.profiles.length),
+            avatarIcon: sanitizeAvatarIcon(p.avatarIcon),
             shortcuts: cleanShortcuts,
             allowedDomains: deriveAllowedDomainsFromUrls(cleanShortcuts.map((s) => s.url)),
             serviceFilters: cleanFilters,
+            multiViewPresets: cleanPresets,
           });
         }
         importedProfiles += 1;

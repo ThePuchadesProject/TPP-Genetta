@@ -28,6 +28,7 @@
   --anim-duration: 140ms;
   --base-font: clamp(15px, 1.1vw + 0.45vh, 24px);
   --text-mult: 1;
+  --ui-scale: 1;
 }
 
 [data-theme='light'] {
@@ -63,6 +64,18 @@
 
 [data-text-size='xlarge'] {
   --text-mult: 1.36;
+}
+
+[data-ui-scale='deck'] {
+  --ui-scale: 1;
+}
+
+[data-ui-scale='tv-1080'] {
+  --ui-scale: 1.12;
+}
+
+[data-ui-scale='tv-4k'] {
+  --ui-scale: 1.32;
 }
 
 [data-animations='off'] * {
@@ -111,7 +124,7 @@ body,
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: calc(var(--base-font) * var(--text-mult));
+  font-size: calc(var(--base-font) * var(--text-mult) * var(--ui-scale));
   font-weight: 400;
   overflow: hidden;
   user-select: none;
@@ -2271,13 +2284,22 @@ video.livetv-video::cue {
   max-height: min(75vh, 520px);
 }
 
+.select-picker-search {
+  flex-shrink: 0;
+}
+
 .select-picker-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
   overflow-y: auto;
   max-height: min(56vh, 390px);
-  padding-inline-end: 2px;
+  padding: 6px 8px;
+}
+
+.select-picker-empty {
+  text-align: center;
+  margin: 12px 0;
 }
 
 .select-picker-option {
@@ -2287,20 +2309,41 @@ video.livetv-video::cue {
   gap: var(--space-2);
   width: 100%;
   text-align: start;
-  padding: 10px 14px;
+  padding: 11px 14px;
   border-radius: var(--radius-control);
   background: var(--bg);
-  border: 1px solid var(--hairline);
+  border: 1.5px solid var(--hairline);
+  transition: border-color var(--anim-duration) ease, background var(--anim-duration) ease,
+    box-shadow var(--anim-duration) ease;
+}
+
+.select-picker-option:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .select-picker-option.option-active {
   border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+}
+
+.select-picker-option:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface-hover);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 38%, transparent);
 }
 
 .select-picker-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.select-picker-check {
+  color: var(--accent);
+  font-weight: 700;
+  flex-shrink: 0;
 }
 
 .quit-btn:hover:not(:disabled),
@@ -2456,4 +2499,201 @@ video.livetv-video::cue {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+/* Profile avatars & picker */
+.profile-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-avatar-comp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-weight: 700;
+  flex-shrink: 0;
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.18));
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25);
+}
+
+.profile-avatar-sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  font-size: 0.78rem;
+}
+
+.profile-avatar-md {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  font-size: 1.4rem;
+}
+
+.profile-avatar-lg {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  font-size: 2.2rem;
+}
+
+.profile-avatar-initial {
+  line-height: 1;
+}
+
+.setting-row-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.avatar-picker-block {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.avatar-picker-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.avatar-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.avatar-color-swatch {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid var(--hairline);
+}
+
+.avatar-color-swatch.active {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.avatar-icon-btn {
+  padding: 3px;
+  min-height: 0;
+  border-radius: 9px;
+  border: 2px solid var(--hairline);
+  background: var(--bg);
+}
+
+.avatar-icon-btn.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+/* Multi-View saved scenes on Home */
+.scene-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+
+.scene-card {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-overlay);
+  padding: 6px;
+}
+
+.scene-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: start;
+  padding: 8px 10px;
+  background: transparent;
+  border: none;
+}
+
+.scene-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.scene-card-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scene-card-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  padding: 2px 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.scene-card-layout {
+  font-size: 0.78rem;
+  color: var(--accent-ink);
+}
+
+.scene-card-meta {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scene-card-del {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+/* Refresh rate advisor & Shield badge */
+.hz-advice {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.shield-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.shield-badge.inline {
+  margin-top: 4px;
+  width: fit-content;
 }

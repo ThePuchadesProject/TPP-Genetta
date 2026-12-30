@@ -14,8 +14,28 @@ import type {
   WebStatePayload,
 } from '../../shared/types.js';
 import { ThemeToggle } from './ThemeToggle';
+import { ProfileAvatar } from './ProfileAvatar';
 import type { TourTarget } from './HomeTour';
 import genettaLogo from '../../../assets/brand/genetta-2048.png';
+
+const LAYOUT_LABEL_KEYS: Record<string, string> = {
+  single: 'multiview.layoutSingle',
+  'split-h': 'multiview.layoutSplitH',
+  'split-h-16x9': 'multiview.layoutSplitH169',
+  'split-v': 'multiview.layoutSplitV',
+  'split-h-70-30': 'multiview.layoutSplitH7030',
+  'split-h-30-70': 'multiview.layoutSplitH3070',
+  'split-h-16x9-70-30': 'multiview.layoutSplitH1697030',
+  'split-h-16x9-30-70': 'multiview.layoutSplitH1693070',
+  'split-v-70-30': 'multiview.layoutSplitV7030',
+  'triple-cols': 'multiview.layoutTripleCols',
+  'triple-16x9': 'multiview.layoutTriple169',
+  'focus-side': 'multiview.layoutFocusSide',
+  'focus-bottom': 'multiview.layoutFocusBottom',
+  quad: 'multiview.layoutQuad',
+  'pip-overlay': 'multiview.layoutPipOverlay',
+  'pip-overlay-2': 'multiview.layoutPipOverlay2',
+};
 
 interface HomeScreenProps {
   profile: ProfileSummary;
@@ -31,6 +51,8 @@ interface HomeScreenProps {
   onOpenRawUrl: (url: string) => void;
   onResumeWatching: (item: ContinueWatchingItem) => void;
   onRemoveContinueWatching: (url: string) => void;
+  onLaunchPreset: (presetId: string) => void;
+  onDeletePreset: (presetId: string) => void;
   onSwitchTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onControlTabMedia: (tabId: string, action: 'toggle-play' | 'toggle-mute') => void;
@@ -86,6 +108,8 @@ export function HomeScreen({
   onOpenRawUrl,
   onResumeWatching,
   onRemoveContinueWatching,
+  onLaunchPreset,
+  onDeletePreset,
   onSwitchTab,
   onCloseTab,
   onControlTabMedia,
@@ -626,8 +650,16 @@ export function HomeScreen({
         <div className="brand-row">
           <img src={genettaLogo} alt="TPP Genetta" className="brand-logo" />
           <h1 className="app-title">{t('app.name')}</h1>
-          <span className="profile-label">
-            {isIncognito ? t('incognito.label') : profile.name}
+          <span className="profile-label profile-label-row">
+            {!isIncognito && (
+              <ProfileAvatar
+                name={profile.name}
+                color={profile.avatarColor}
+                icon={profile.avatarIcon}
+                size="sm"
+              />
+            )}
+            <span>{isIncognito ? t('incognito.label') : profile.name}</span>
             {!isIncognito && profile.isKids && (
               <span className="kids-label">{t('profile.kidsBadge')}</span>
             )}
@@ -913,6 +945,52 @@ export function HomeScreen({
           </div>
         </section>
       )}
+
+      {!isIncognito &&
+        !profile.isKids &&
+        profile.multiViewPresets.length > 0 &&
+        !reordering && (
+          <section className="continue-section" aria-label={t('multiview.savedScenes')}>
+            <h2 className="section-title">{t('multiview.savedScenes')}</h2>
+            <div className="scene-grid">
+              {profile.multiViewPresets.map((preset) => {
+                const layoutKey = LAYOUT_LABEL_KEYS[preset.layout] ?? 'multiview.title';
+                const summary =
+                  preset.titles && preset.titles.length > 0
+                    ? preset.titles.join(' · ')
+                    : preset.urls.join(' · ');
+                return (
+                  <div key={preset.id} className="scene-card">
+                    <button
+                      type="button"
+                      className="scene-card-main"
+                      title={summary}
+                      onClick={() => onLaunchPreset(preset.id)}
+                    >
+                      <div className="scene-card-head">
+                        <span className="scene-card-title">{preset.name}</span>
+                        <span className="scene-card-badge">
+                          {t('multiview.screensCount', { count: preset.urls.length })}
+                        </span>
+                      </div>
+                      <span className="scene-card-layout">{t(layoutKey)}</span>
+                      <span className="scene-card-meta">{summary}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn scene-card-del"
+                      title={t('multiview.deleteScene')}
+                      aria-label={t('multiview.deleteScene')}
+                      onClick={() => onDeletePreset(preset.id)}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
       {profile.shortcuts.length === 0 ? (
         <div className="empty-state">

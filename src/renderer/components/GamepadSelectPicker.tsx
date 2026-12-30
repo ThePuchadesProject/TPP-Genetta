@@ -34,16 +34,23 @@ function getSelectTitle(el: HTMLSelectElement, fallback: string): string {
   return fallback;
 }
 
+function normalizeFilterText(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 export function GamepadSelectPicker({ t }: GamepadSelectPickerProps) {
   const [picker, setPicker] = useState<PickerState | null>(null);
+  const [query, setQuery] = useState('');
   const pickerOpenRef = useRef(false);
   const selectedBtnRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
   const closeRef = useRef<() => void>(() => {});
 
   pickerOpenRef.current = Boolean(picker);
 
   const closePicker = () => {
+    setQuery('');
     setPicker((curr) => {
       if (curr?.selectEl && document.contains(curr.selectEl)) {
         window.requestAnimationFrame(() => curr.selectEl.focus());
@@ -66,6 +73,7 @@ export function GamepadSelectPicker({ t }: GamepadSelectPickerProps) {
           fullTitle: opt.title?.trim() || undefined,
         }));
       if (options.length === 0) return;
+      setQuery('');
       setPicker({
         selectEl: el,
         title: getSelectTitle(el, t('controls.selectOptionTitle')),
@@ -129,6 +137,13 @@ export function GamepadSelectPicker({ t }: GamepadSelectPickerProps) {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
+        if (
+          document.activeElement === searchRef.current &&
+          searchRef.current?.value
+        ) {
+          setQuery('');
+          return;
+        }
         closeRef.current();
         return;
       }
@@ -162,6 +177,17 @@ export function GamepadSelectPicker({ t }: GamepadSelectPickerProps) {
   }, [picker]);
 
   if (!picker) return null;
+
+  const showFilter = picker.options.length > 10;
+  const normQuery = normalizeFilterText(query.trim());
+  const visibleOptions =
+    showFilter && normQuery
+      ? picker.options.filter((opt) =>
+          normalizeFilterText(`${opt.label} ${opt.fullTitle ?? ''} ${opt.value}`).includes(
+            normQuery,
+          ),
+        )
+      : picker.options;
 
   const chooseOption = (value: string) => {
     const { selectEl } = picker;
@@ -198,23 +224,59 @@ export function GamepadSelectPicker({ t }: GamepadSelectPickerProps) {
             {t('common.close')}
           </button>
         </div>
-        <div className="select-picker-list">
-          {picker.options.map((opt) => {
-            const isSelected = opt.value === picker.selectedValue;
-            return (
+        {showFilter && (
+          <div className="search-field select-picker-search">
+            <span className="search-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="7" />
+                <line x1="20" y1="20" x2="16.2" y2="16.2" />
+              </svg>
+            </span>
+            <input
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('controls.filterOptions')}
+              aria-label={t('controls.filterOptions')}
+            />
+            {query && (
               <button
-                key={`${opt.value}-${opt.label}`}
-                ref={isSelected ? selectedBtnRef : undefined}
                 type="button"
-                title={opt.fullTitle || opt.label}
-                className={`select-picker-option ${isSelected ? 'option-active' : ''}`}
-                onClick={() => chooseOption(opt.value)}
+                className="search-clear"
+                aria-label={t('common.close')}
+                onClick={() => setQuery('')}
               >
-                <span className="select-picker-label">{opt.label}</span>
-                {isSelected && <span aria-hidden="true">✓</span>}
+                ✕
               </button>
-            );
-          })}
+            )}
+          </div>
+        )}
+        <div className="select-picker-list">
+          {visibleOptions.length === 0 ? (
+            <p className="field-hint select-picker-empty">{t('m3u.noChannels')}</p>
+          ) : (
+            visibleOptions.map((opt) => {
+              const isSelected = opt.value === picker.selectedValue;
+              return (
+                <button
+                  key={`${opt.value}-${opt.label}`}
+                  ref={isSelected ? selectedBtnRef : undefined}
+                  type="button"
+                  title={opt.fullTitle || opt.label}
+                  className={`select-picker-option ${isSelected ? 'option-active' : ''}`}
+                  onClick={() => chooseOption(opt.value)}
+                >
+                  <span className="select-picker-label">{opt.label}</span>
+                  {isSelected && (
+                    <span className="select-picker-check" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              );
+            })
+          )}
         </div>
       </div>
     </div>

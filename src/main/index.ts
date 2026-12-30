@@ -30,6 +30,7 @@ import {
   type MultiViewOverlayCorner,
   type MultiViewOverlaySize,
   type MultiViewSlotRect,
+  type ProfileAvatarIcon,
   type ProfileVpnInfo,
   type ServiceShortcut,
   type TabMediaProgress,
@@ -40,6 +41,7 @@ import {
 } from '../shared/types.js';
 import {
   extractDomain,
+  isBlockedPopupUrl,
   isHostAllowedForKids,
   isTrackerUrl,
   validateServiceUrl,
@@ -164,6 +166,110 @@ const tabCursorPos = new Map<string, { x: number; y: number }>();
 let lastCursorOverlayAt = 0;
 const trackerConfiguredSessions = new WeakSet<Electron.Session>();
 let windowBoundsTimer: NodeJS.Timeout | null = null;
+let blockedRequestsCount = 0;
+let blockedEmitTimer: NodeJS.Timeout | null = null;
+let sessionUrlsTimer: NodeJS.Timeout | null = null;
+
+function recordBlockedRequest(): void {
+  blockedRequestsCount += 1;
+  if (blockedEmitTimer) return;
+  blockedEmitTimer = setTimeout(() => {
+    blockedEmitTimer = null;
+    emitWebState();
+    emitAppState();
+  }, 1200);
+  blockedEmitTimer.unref();
+}
+
+function resetBlockedRequestsCount(): void {
+  blockedRequestsCount = 0;
+  if (blockedEmitTimer) {
+    clearTimeout(blockedEmitTimer);
+    blockedEmitTimer = null;
+  }
+}
+
+function snapshotActiveProfileSessionUrls(profileIdOverride?: string | null): void {
+  if (incognitoActive) return;
+  const pid = profileIdOverride ?? activeProfileId;
+  if (!pid) return;
+  const urls: string[] = [];
+  for (const id of tabOrder) {
+    const tab = tabs.get(id);
+    const wc = getLiveWebContents(tab);
+    if (!wc) continue;
+    const raw = wc.getURL();
+    if (!raw.startsWith('https://') && !raw.startsWith('http://')) continue;
+    urls.push(raw);
+    if (urls.length >= MAX_TABS) break;
+  }
+  store.setProfileLastSessionUrls(pid, urls);
+}
+
+function scheduleSessionUrlsSnapshot(): void {
+  if (incognitoActive || !activeProfileId) return;
+  if (sessionUrlsTimer) clearTimeout(sessionUrlsTimer);
+  sessionUrlsTimer = setTimeout(() => {
+    sessionUrlsTimer = null;
+    snapshotActiveProfileSessionUrls();
+  }, 1500);
+  sessionUrlsTimer.unref();
+}
+
+function findMatchingShortcutId(profileId: string, rawUrl: string): string | undefined {
+  const profile = store.getRawProfile(profileId);
+  if (!profile) return undefined;
+  const domain = extractDomain(rawUrl);
+  if (!domain) return undefined;
+  const stripWww = (h: string) => h.replace(/^www\./, '');
+  const target = stripWww(domain);
+  const found = profile.shortcuts.find((s) => {
+    const sd = extractDomain(s.url);
+    return sd ? stripWww(sd) === target : false;
+  });
+  return found?.id;
+}
+
+function restoreProfileTabsInBackground(profileId: string): void {
+  if (
+    incognitoActive ||
+    !store.getSettings().restoreTabsOnStartup ||
+    tabs.size > 0 ||
+    isHeadlessCaptureMode() ||
+    process.env.GENETTA_SMOKE === '1'
+  ) {
+    return;
+  }
+  const profile = store.getRawProfile(profileId);
+  if (!profile) return;
+  const savedUrls = store.getProfileLastSessionUrls(profileId);
+  if (savedUrls.length === 0) return;
+
+  const createdIds: string[] = [];
+  for (const rawUrl of savedUrls) {
+    if (createdIds.length >= MAX_TABS) break;
+    const checked = validateServiceUrl(rawUrl);
+    if (!checked.ok || !checked.url) continue;
+    if (profile.isKids && !isHostAllowedForKids(checked.url, profile.allowedDomains)) {
+      continue;
+    }
+    const shortcutId = findMatchingShortcutId(profileId, checked.url);
+    const tab = createTabForProfile(
+      profileId,
+      checked.url,
+      Boolean(checked.isHttps),
+      shortcutId,
+    );
+    tab.view.webContents.loadURL(checked.url).catch(() => {});
+    createdIds.push(tab.id);
+  }
+  if (createdIds.length > 0) {
+    activeTabId = createdIds[0];
+    webVisible = false;
+    updateWebViewBounds();
+    emitWebState();
+  }
+}
 
 function isHeadlessCaptureMode(): boolean {
   return Boolean(
@@ -200,6 +306,7 @@ function ensureTrackerFilter(contentSession: Electron.Session): void {
     { urls: ['http://*/*', 'https://*/*'] },
     (details, callback) => {
       if (store?.getSettings().blockTrackers && isTrackerUrl(details.url)) {
+        recordBlockedRequest();
         callback({ cancel: true });
         return;
       }
@@ -708,6 +815,7 @@ function buildAppState(): AppStatePayload {
     isGamingMode: isGamingMode(),
     isAddedToSteam: isSteamOS() ? isAddedToSteam() : false,
     isIncognito: incognitoActive,
+    blockedRequestsCount,
     vpn: buildActiveVpnInfo(),
   };
 }
@@ -1056,6 +1164,8 @@ function getWebState(): WebStatePayload {
       overlaySize: store.getSettings().multiViewOverlaySize,
       slots: lastMultiViewRects,
     },
+    blockedRequestsCount,
+    shieldEnabled: store.getSettings().blockTrackers,
   };
 }
 
@@ -1722,9 +1832,11 @@ async function clearIncognitoSession(partitionName: string | null): Promise<void
 }
 
 function enterIncognito(): void {
+  snapshotActiveProfileSessionUrls();
   destroyAllTabs();
   m3uPlaying = false;
   liveTvActive = false;
+  resetBlockedRequestsCount();
   vpnTransientError = undefined;
   void vpnManager?.stop(activeProfileId ? getProfileSession(activeProfileId) : undefined);
   incognitoFilters.clear();
@@ -1739,6 +1851,7 @@ async function exitIncognito(): Promise<void> {
   destroyAllTabs();
   m3uPlaying = false;
   liveTvActive = false;
+  resetBlockedRequestsCount();
   incognitoFilters.clear();
   incognitoM3uState = { playlists: [], favoriteUrls: [] };
   const part = incognitoPartition;
@@ -1948,6 +2061,10 @@ function createTabForProfile(
 
   wc.setWindowOpenHandler(({ url: targetUrl, disposition }) => {
     if (targetUrl.startsWith('https://') || targetUrl.startsWith('http://')) {
+      if (store?.getSettings().blockTrackers && isBlockedPopupUrl(targetUrl, wc.getURL())) {
+        recordBlockedRequest();
+        return { action: 'deny' };
+      }
       if (!checkAllowed(targetUrl)) {
         emitBlockedKids(targetUrl);
         return { action: 'deny' };
@@ -1979,6 +2096,7 @@ function createTabForProfile(
 
   wc.on('did-navigate', () => {
     applySavedFilterToTab(tab);
+    scheduleSessionUrlsSnapshot();
     emitWebState();
   });
   wc.on('did-navigate-in-page', () => emitWebState());
@@ -2099,6 +2217,9 @@ function registerIpcHandlers(): void {
     applyAppTheme(updated.theme);
     gamepad?.setSettings(updated.gamepad);
     updatePowerSaveBlocker();
+    if (obj.blockTrackers !== undefined) {
+      emitWebState();
+    }
     return updated;
   });
 
@@ -2110,9 +2231,11 @@ function registerIpcHandlers(): void {
     const payload = (input && typeof input === 'object' ? input : {}) as CreateProfileInput;
     const summary = store.createProfile(payload);
     const prevProfileId = activeProfileId;
+    snapshotActiveProfileSessionUrls(prevProfileId);
     destroyAllTabs();
     m3uPlaying = false;
     liveTvActive = false;
+    resetBlockedRequestsCount();
     updatePowerSaveBlocker();
     vpnTransientError = undefined;
     await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
@@ -2135,9 +2258,11 @@ function registerIpcHandlers(): void {
     }
     if (profileId === null) {
       const prevProfileId = activeProfileId;
+      snapshotActiveProfileSessionUrls(prevProfileId);
       destroyAllTabs();
       m3uPlaying = false;
       liveTvActive = false;
+      resetBlockedRequestsCount();
       updatePowerSaveBlocker();
       vpnTransientError = undefined;
       await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
@@ -2157,15 +2282,18 @@ function registerIpcHandlers(): void {
     }
     if (activeProfileId !== profileId) {
       const prevProfileId = activeProfileId;
+      snapshotActiveProfileSessionUrls(prevProfileId);
       destroyAllTabs();
       m3uPlaying = false;
       liveTvActive = false;
+      resetBlockedRequestsCount();
       updatePowerSaveBlocker();
       vpnTransientError = undefined;
       await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
       activeProfileId = profileId;
       activeProfilePin = profile.pinHash && profile.pinSalt ? candidate : null;
       await autoStartVpnIfEnabled(profileId, activeProfilePin);
+      restoreProfileTabsInBackground(profileId);
       emitWebState();
     }
     return { ok: true, state: buildAppState() };
@@ -2317,6 +2445,7 @@ function registerIpcHandlers(): void {
     destroyAllTabs();
     await clearProfilePartition(profileId, false);
     store.clearContinueWatching(profileId);
+    store.clearProfileLastSessionUrls(profileId);
     emitAppState();
     emitWebState();
     return { ok: true };
@@ -2425,6 +2554,25 @@ function registerIpcHandlers(): void {
     }
   });
 
+  ipcMain.handle(
+    'profile:update-appearance',
+    (
+      event,
+      profileId: unknown,
+      patch: unknown,
+    ) => {
+      assertTrustedIpcSender(event);
+      if (typeof profileId !== 'string' || profileId !== activeProfileId) return null;
+      const obj = (patch && typeof patch === 'object' ? patch : {}) as {
+        avatarColor?: string;
+        avatarIcon?: ProfileAvatarIcon;
+      };
+      const updated = store.updateProfileAppearance(profileId, obj);
+      if (updated) emitAppState();
+      return updated;
+    },
+  );
+
   ipcMain.handle('profile:update-shortcuts', (event, profileId: unknown, shortcuts: unknown) => {
     assertTrustedIpcSender(event);
     if (typeof profileId !== 'string' || !Array.isArray(shortcuts)) return null;
@@ -2510,6 +2658,7 @@ function registerIpcHandlers(): void {
       webBarVisible = true;
       updateWebViewBounds();
       tab.view.webContents.loadURL(launchUrl).catch(() => {});
+      scheduleSessionUrlsSnapshot();
       emitWebState();
       return { ok: true, isHttps: checked.isHttps };
     },
@@ -2587,6 +2736,7 @@ function registerIpcHandlers(): void {
     if (!tab) return { ok: false };
     await saveTabProgress(tab);
     destroyTab(tabId);
+    scheduleSessionUrlsSnapshot();
     updateWebViewBounds();
     emitWebState();
     return { ok: true };
@@ -2754,6 +2904,7 @@ function registerIpcHandlers(): void {
     clearSleepTimer();
     stopHomeMediaTimer();
     stopProgressTimer();
+    snapshotActiveProfileSessionUrls();
     m3uPlaying = false;
     liveTvActive = false;
     stopPowerSaveBlocker();
@@ -3041,6 +3192,143 @@ function registerIpcHandlers(): void {
     emitAppState();
     emitWebState();
     return true;
+  });
+
+  ipcMain.handle('multiview:save-preset', (event, rawName: unknown) => {
+    assertTrustedIpcSender(event);
+    if (incognitoActive || !activeProfileId) {
+      return { ok: false, error: 'no-profile' };
+    }
+    if (multiViewLayout === 'single') {
+      return { ok: false, error: 'single-layout' };
+    }
+    const name = typeof rawName === 'string' ? rawName.trim().slice(0, 40) : '';
+    if (!name) return { ok: false, error: 'invalid-name' };
+
+    syncMultiViewSlots();
+    const urls: string[] = [];
+    const titles: string[] = [];
+    for (const id of multiViewSlotTabIds) {
+      const tab = tabs.get(id);
+      const wc = getLiveWebContents(tab);
+      if (!tab || !wc) continue;
+      const u = wc.getURL();
+      const checked = validateServiceUrl(u);
+      if (!checked.ok || !checked.url) continue;
+      urls.push(checked.url);
+      titles.push((wc.getTitle() || tab.fallbackTitle || extractDomain(checked.url) || checked.url).slice(0, 60));
+      if (urls.length >= MAX_TABS) break;
+    }
+    if (urls.length < 2) {
+      return { ok: false, error: 'need-two-tabs' };
+    }
+    const s = store.getSettings();
+    const updated = store.saveMultiViewPreset(activeProfileId, {
+      name,
+      layout: multiViewLayout,
+      urls,
+      titles,
+      backgroundColor: s.multiViewBgColor,
+      gap: s.multiViewGap,
+      overlayCorner: s.multiViewOverlayCorner,
+      overlaySize: s.multiViewOverlaySize,
+    });
+    if (!updated) return { ok: false, error: 'save-failed' };
+    emitAppState();
+    return { ok: true, profile: updated };
+  });
+
+  ipcMain.handle('multiview:delete-preset', (event, presetId: unknown) => {
+    assertTrustedIpcSender(event);
+    if (incognitoActive || !activeProfileId || typeof presetId !== 'string') {
+      return { ok: false };
+    }
+    const updated = store.deleteMultiViewPreset(activeProfileId, presetId);
+    if (!updated) return { ok: false };
+    emitAppState();
+    return { ok: true, profile: updated };
+  });
+
+  ipcMain.handle('multiview:launch-preset', async (event, presetId: unknown) => {
+    assertTrustedIpcSender(event);
+    if (incognitoActive || !activeProfileId || typeof presetId !== 'string') {
+      return { ok: false, error: 'no-profile' };
+    }
+    const profile = store.getRawProfile(activeProfileId);
+    if (!profile) return { ok: false, error: 'no-profile' };
+    if (profile.isKids) return { ok: false, error: 'kids-blocked' };
+    const preset = profile.multiViewPresets?.find((p) => p.id === presetId);
+    if (!preset) return { ok: false, error: 'not-found' };
+
+    const validUrls: string[] = [];
+    for (const rawUrl of preset.urls) {
+      const checked = validateServiceUrl(rawUrl);
+      if (!checked.ok || !checked.url) continue;
+      validUrls.push(checked.url);
+      if (validUrls.length >= MAX_TABS) break;
+    }
+    if (validUrls.length < 2) return { ok: false, error: 'invalid' };
+
+    if (activeTabId) {
+      const activeTab = tabs.get(activeTabId);
+      if (activeTab) {
+        try {
+          await saveTabProgress(activeTab);
+        } catch {
+          // Proceed with launch
+        }
+      }
+    }
+
+    destroyAllTabs();
+
+    const stylePatch: Partial<AppSettings> = {};
+    if (preset.backgroundColor) stylePatch.multiViewBgColor = preset.backgroundColor;
+    if (preset.gap === 0 || preset.gap === 6 || preset.gap === 12) {
+      stylePatch.multiViewGap = preset.gap;
+    }
+    if (preset.overlayCorner) stylePatch.multiViewOverlayCorner = preset.overlayCorner;
+    if (preset.overlaySize) stylePatch.multiViewOverlaySize = preset.overlaySize;
+    if (Object.keys(stylePatch).length > 0) {
+      store.updateSettings(stylePatch);
+    }
+
+    const created: ManagedTab[] = [];
+    for (const url of validUrls) {
+      const shortcutId = findMatchingShortcutId(activeProfileId, url);
+      const tab = createTabForProfile(
+        activeProfileId,
+        url,
+        url.startsWith('https://'),
+        shortcutId,
+      );
+      created.push(tab);
+    }
+
+    let targetLayout: MultiViewLayout = VALID_MULTIVIEW_LAYOUTS.has(preset.layout)
+      ? preset.layout
+      : 'split-h';
+    if (targetLayout === 'pip-overlay-2' && created.length < 3) {
+      targetLayout = 'pip-overlay';
+    } else if (created.length < 2) {
+      targetLayout = 'single';
+    }
+
+    multiViewLayout = targetLayout;
+    multiViewSlotTabIds = created.map((t) => t.id);
+    activeTabId = created[0].id;
+    webVisible = true;
+    webBarVisible = true;
+    mediaPanelOpen = false;
+    multiViewPanelOpen = false;
+    updateWebViewBounds();
+    for (let i = 0; i < created.length; i++) {
+      created[i].view.webContents.loadURL(validUrls[i]).catch(() => {});
+    }
+    scheduleSessionUrlsSnapshot();
+    emitAppState();
+    emitWebState();
+    return { ok: true };
   });
 
   ipcMain.handle('media:set-filter', (event, rawFilter: unknown) => {
@@ -3869,6 +4157,7 @@ app.whenReady().then(async () => {
 
   if (activeProfileId) {
     await autoStartVpnIfEnabled(activeProfileId, null);
+    restoreProfileTabsInBackground(activeProfileId);
   }
 
   if (store.getSettings().autoCheckUpdates) {
@@ -3895,6 +4184,7 @@ app.on('will-quit', () => {
 });
 
 app.on('window-all-closed', () => {
+  snapshotActiveProfileSessionUrls();
   clearSleepTimer();
   stopProgressTimer();
   stopPowerSaveBlocker();

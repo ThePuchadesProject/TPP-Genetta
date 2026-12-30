@@ -262,13 +262,17 @@ export async function controlMedia(
   return false;
 }
 
-function suggestOledHz(fps: number | null): number | null {
-  if (fps === null || fps < 10) return null;
-  if (fps >= 23.5 && fps <= 24.5) return 72;
-  if (fps >= 24.6 && fps <= 25.5) return 75;
-  if (fps >= 29.5 && fps <= 30.5) return 90;
-  if (fps >= 59 && fps <= 61) return 60;
-  return null;
+function suggestRefreshRates(fps: number | null): {
+  suggestedHz: number | null;
+  suggestedHzOptions: number[];
+} {
+  if (fps === null || fps < 10) return { suggestedHz: null, suggestedHzOptions: [] };
+  if (fps >= 23.5 && fps <= 24.5) return { suggestedHz: 72, suggestedHzOptions: [48, 72] };
+  if (fps >= 24.6 && fps <= 25.5) return { suggestedHz: 50, suggestedHzOptions: [50, 75] };
+  if (fps >= 29.5 && fps <= 30.5) return { suggestedHz: 60, suggestedHzOptions: [60, 90] };
+  if (fps >= 49.5 && fps <= 50.5) return { suggestedHz: 50, suggestedHzOptions: [50] };
+  if (fps >= 59 && fps <= 61) return { suggestedHz: 60, suggestedHzOptions: [60] };
+  return { suggestedHz: null, suggestedHzOptions: [] };
 }
 
 export async function readVideoStats(
@@ -286,6 +290,7 @@ export async function readVideoStats(
     height: 0,
     fps: null,
     suggestedHz: null,
+    suggestedHzOptions: [],
     totalFrames: 0,
     droppedFrames: 0,
     decodeMode,
@@ -368,10 +373,15 @@ export async function readVideoStats(
       fpsSamples.set(wc, { time: now, frames: raw.totalFrames });
     }
 
+    const hzAdvice = raw.hasVideo
+      ? suggestRefreshRates(fps)
+      : { suggestedHz: null, suggestedHzOptions: [] };
+
     return {
       ...raw,
       fps,
-      suggestedHz: raw.hasVideo ? suggestOledHz(fps) : null,
+      suggestedHz: hzAdvice.suggestedHz,
+      suggestedHzOptions: hzAdvice.suggestedHzOptions,
       decodeMode,
     };
   } catch {

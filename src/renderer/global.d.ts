@@ -15,6 +15,7 @@ import type {
   MultiViewLayout,
   MultiViewOverlayCorner,
   MultiViewOverlaySize,
+  ProfileAvatarIcon,
   ProfileSummary,
   ProfileStorageInfo,
   ServiceShortcut,
@@ -76,6 +77,10 @@ export interface GenettaApi {
     profileId: string,
     locale: LocaleCode,
   ) => Promise<ProfileSummary | null>;
+  updateProfileAppearance: (
+    profileId: string,
+    patch: { avatarColor?: string; avatarIcon?: ProfileAvatarIcon },
+  ) => Promise<ProfileSummary | null>;
   updateShortcuts: (
     profileId: string,
     shortcuts: ServiceShortcut[],
@@ -115,6 +120,15 @@ export interface GenettaApi {
     overlayCorner?: MultiViewOverlayCorner;
     overlaySize?: MultiViewOverlaySize;
   }) => Promise<boolean>;
+  saveMultiViewPreset: (
+    name: string,
+  ) => Promise<{ ok: boolean; error?: string; profile?: ProfileSummary }>;
+  deleteMultiViewPreset: (
+    presetId: string,
+  ) => Promise<{ ok: boolean; profile?: ProfileSummary }>;
+  launchMultiViewPreset: (
+    presetId: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
   setMediaFilter: (filter: Partial<ImageFilterProfile>) => Promise<ImageFilterProfile>;
   applyFilterToAllVisible: (
     filter: Partial<ImageFilterProfile>,

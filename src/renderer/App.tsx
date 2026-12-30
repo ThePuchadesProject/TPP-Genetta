@@ -7,6 +7,7 @@ import {
   type ContinueWatchingItem,
   type CreateProfileInput,
   type LocaleCode,
+  type ProfileAvatarIcon,
   type ProfileSummary,
   type ServiceShortcut,
   type TextSize,
@@ -59,6 +60,8 @@ const EMPTY_WEB_STATE: WebStatePayload = {
     overlaySize: 'medium',
     slots: [],
   },
+  blockedRequestsCount: 0,
+  shieldEnabled: false,
 };
 
 export function App() {
@@ -448,6 +451,28 @@ export function App() {
   }, [appState]);
 
   useEffect(() => {
+    if (!appState) return;
+    const applyScale = () => {
+      const mode = appState.settings.uiScale;
+      let effective: 'deck' | 'tv-1080' | 'tv-4k';
+      if (mode === 'auto') {
+        if (window.innerWidth >= 2200) effective = 'tv-4k';
+        else if (window.innerWidth >= 1700) effective = 'tv-1080';
+        else effective = 'deck';
+      } else {
+        effective = mode;
+      }
+      document.documentElement.dataset.uiScale = effective;
+    };
+    applyScale();
+    if (appState.settings.uiScale === 'auto') {
+      window.addEventListener('resize', applyScale);
+      return () => window.removeEventListener('resize', applyScale);
+    }
+    return undefined;
+  }, [appState?.settings.uiScale]);
+
+  useEffect(() => {
     document.documentElement.lang = activeLocale;
     document.documentElement.dir = isRtlLocale(activeLocale) ? 'rtl' : 'ltr';
   }, [activeLocale]);
@@ -458,9 +483,12 @@ export function App() {
       name: t('incognito.label'),
       isKids: false,
       hasPin: false,
+      avatarColor: '#3F4552',
+      avatarIcon: 'initials',
       locale: activeLocale,
       allowedDomains: [],
       continueWatching: [],
+      multiViewPresets: [],
       shortcuts: SERVICE_CATALOG.filter(
         (e) => e.regions.includes('global') && !e.needsUserUrl,
       ).map((e) => ({
@@ -548,6 +576,66 @@ export function App() {
         profiles: prev.profiles.map((p) => (p.id === updated.id ? updated : p)),
       };
     });
+  };
+
+  const handleUpdateProfileAppearance = async (
+    profileId: string,
+    patch: { avatarColor?: string; avatarIcon?: ProfileAvatarIcon },
+  ) => {
+    const updated = await window.genetta.updateProfileAppearance(profileId, patch);
+    if (!updated) return;
+    setAppState((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        profiles: prev.profiles.map((p) => (p.id === updated.id ? updated : p)),
+      };
+    });
+  };
+
+  const handleSaveMultiViewPreset = async (name: string): Promise<boolean> => {
+    const res = await window.genetta.saveMultiViewPreset(name);
+    if (res.ok) {
+      if (res.profile) {
+        const updated = res.profile;
+        setAppState((prev) =>
+          prev
+            ? {
+                ...prev,
+                profiles: prev.profiles.map((p) => (p.id === updated.id ? updated : p)),
+              }
+            : prev,
+        );
+      }
+      showToast(t('multiview.sceneSaved'));
+      return true;
+    }
+    return false;
+  };
+
+  const handleDeleteMultiViewPreset = async (presetId: string) => {
+    const res = await window.genetta.deleteMultiViewPreset(presetId);
+    if (res.ok) {
+      if (res.profile) {
+        const updated = res.profile;
+        setAppState((prev) =>
+          prev
+            ? {
+                ...prev,
+                profiles: prev.profiles.map((p) => (p.id === updated.id ? updated : p)),
+              }
+            : prev,
+        );
+      }
+      showToast(t('multiview.sceneDeleted'));
+    }
+  };
+
+  const handleLaunchMultiViewPreset = async (presetId: string) => {
+    const res = await window.genetta.launchMultiViewPreset(presetId);
+    if (!res.ok) {
+      showToast(t('common.errorInvalidUrl'));
+    }
   };
 
   const handleCreateProfile = async (input: CreateProfileInput) => {
@@ -905,6 +993,7 @@ export function App() {
             onStyleChange={(patch) => {
               void window.genetta.setMultiViewStyle(patch);
             }}
+            onSavePreset={handleSaveMultiViewPreset}
             onClose={() => {
               void window.genetta.setMultiViewPanelOpen(false);
             }}
@@ -1090,6 +1179,12 @@ export function App() {
           onRemoveContinueWatching={(url) => {
             void handleRemoveContinueWatching(url);
           }}
+          onLaunchPreset={(presetId) => {
+            void handleLaunchMultiViewPreset(presetId);
+          }}
+          onDeletePreset={(presetId) => {
+            void handleDeleteMultiViewPreset(presetId);
+          }}
           onSwitchTab={(tabId) => {
             void window.genetta.switchTab(tabId);
           }}
@@ -1146,6 +1241,7 @@ export function App() {
           t={t}
           onUpdateSettings={handleUpdateSettings}
           onUpdateProfileLocale={handleUpdateProfileLocale}
+          onUpdateProfileAppearance={handleUpdateProfileAppearance}
           onClearProfileCache={handleClearProfileCache}
           onClearProfileData={handleClearProfileData}
           onImportVpn={handleImportVpn}

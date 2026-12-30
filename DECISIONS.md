@@ -234,3 +234,14 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
   - Centrar vertical y horizontalmente `ProfileSelector` mediante `.profile-selector-inner` (`margin: auto 0`) y `justify-content: safe center` en `.centered-screen`.
 - **Motivo:** Garantizar que todos los desplegables funcionen exactamente igual con ratón, táctil, teclado y mando tanto en Modo Escritorio como en Gamescope, y mejorar la presentación de la pantalla de selección de perfil.
 - **Estado:** Aprobada (2026-12-30).
+
+### v0.4.0: selector `<select>` pulido, escenas Multipantalla, modo TV/Hz, avatares, restaurar pestañas y escudo local mejorado
+- **Decisión:**
+  - **Pulido de `GamepadSelectPicker`:** añadir relleno interior (`padding: 6px 8px`) en `.select-picker-list` y anillo de foco contenido (`box-shadow` en lugar de `outline-offset` sobresaliente) para eliminar el recorte de bordes laterales, más buscador automático con filtrado sin acentos cuando hay `> 10` opciones (manteniendo el foco inicial en la opción seleccionada para no abrir el teclado virtual con mando).
+  - **Escenas Multipantalla (1 clic):** guardar/eliminar escenas por perfil (`multiViewPresets`, hasta 12, incluidas en el backup JSON) desde `MultiViewPanel` y lanzarlas desde `HomeScreen` (ocultas en perfiles infantiles).
+  - **Modo TV / monitor externo + asesor de Hz:** incorporar `uiScale` (`auto` | `deck` | `tv-1080` | `tv-4k`) en `AppSettings` con detección automática por resolución y multiplicador CSS `--ui-scale`, y ampliar las sugerencias de refresco en `MediaPanel` (`24 fps → 48 / 72 Hz`, `25 fps → 50 / 75 Hz`, `30 fps → 60 / 90 Hz`, `50/60 fps`).
+  - **Personalización de perfil y restauración de pestañas:** añadir `avatarColor` (8 colores) y `avatarIcon` (8 iconos SVG) editables en `OnboardingWizard` y `SettingsModal` (`profile:update-appearance`), mostrados en `ProfileSelector` y `HomeScreen`; añadir `restoreTabsOnStartup` con `lastSessionUrls` por perfil (nunca guardado en Incógnito) restauradas en segundo plano.
+  - **Escudo local de anuncios, rastreadores y popups (100 % offline y seguro para DRM):** sustituir la lista lineal por búsqueda `O(1)` por sufijos (`Set`) con más de 160 dominios, lista blanca estricta para Widevine/streaming/LAN, bloqueo de popups publicitarios cross-origin en `setWindowOpenHandler` y contador en vivo mostrado en `MediaPanel` y `SettingsModal`.
+  - **Nota de alcance:** quedan explícitamente excluidos la regeneración de capturas/vídeo del README, el paquete `.deb` y cualquier límite `--disk-cache-size`.
+- **Motivo:** Resolver los detalles visuales pendientes del desplegable y elevar la experiencia de consola/TV y privacidad sin comprometer Widevine, Modo Juego ni la filosofía sin telemetría.
+- **Estado:** Aprobada (2026-12-30).

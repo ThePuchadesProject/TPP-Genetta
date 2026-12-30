@@ -5,16 +5,20 @@ import {
   SERVICE_CATALOG,
   localeToDefaultRegion,
 } from '../../shared/catalog.js';
-import type {
-  CatalogEntry,
-  CreateProfileInput,
-  LocaleCode,
-  RegionCode,
-  ServiceShortcut,
-  ThemeMode,
+import {
+  PROFILE_AVATAR_COLORS,
+  PROFILE_AVATAR_ICONS,
+  type CatalogEntry,
+  type CreateProfileInput,
+  type LocaleCode,
+  type ProfileAvatarIcon,
+  type RegionCode,
+  type ServiceShortcut,
+  type ThemeMode,
 } from '../../shared/types.js';
 import { createTranslator } from '../i18n';
 import { ThemeToggle } from './ThemeToggle';
+import { ProfileAvatar } from './ProfileAvatar';
 
 interface OnboardingWizardProps {
   initialLocale: LocaleCode;
@@ -55,6 +59,8 @@ export function OnboardingWizard({
   const [locale, setLocale] = useState<LocaleCode>(initialLocale);
   const [pin, setPin] = useState('');
   const [isKids, setIsKids] = useState(false);
+  const [avatarColor, setAvatarColor] = useState<string>(PROFILE_AVATAR_COLORS[0]);
+  const [avatarIcon, setAvatarIcon] = useState<ProfileAvatarIcon>('initials');
   const [error, setError] = useState('');
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set(['youtube', 'netflix']));
@@ -196,6 +202,8 @@ export function OnboardingWizard({
       locale,
       isKids,
       pin: pin.trim() || undefined,
+      avatarColor,
+      avatarIcon,
       shortcuts,
     });
   };
@@ -257,6 +265,50 @@ export function OnboardingWizard({
               onChange={(e) => setName(e.target.value)}
               placeholder={t('onboarding.namePlaceholder')}
             />
+          </div>
+
+          <div className="field">
+            <label>{t('onboarding.avatarLabel')}</label>
+            <div className="avatar-picker-block">
+              <ProfileAvatar
+                name={name || 'G'}
+                color={avatarColor}
+                icon={avatarIcon}
+                size="md"
+              />
+              <div className="avatar-picker-controls">
+                <div className="avatar-picker-row">
+                  {PROFILE_AVATAR_COLORS.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      className={`avatar-color-swatch ${avatarColor === hex ? 'active' : ''}`}
+                      style={{ backgroundColor: hex }}
+                      aria-label={hex}
+                      onClick={() => setAvatarColor(hex)}
+                    />
+                  ))}
+                </div>
+                <div className="avatar-picker-row">
+                  {PROFILE_AVATAR_ICONS.map((ic) => (
+                    <button
+                      key={ic}
+                      type="button"
+                      className={`avatar-icon-btn ${avatarIcon === ic ? 'active' : ''}`}
+                      aria-label={ic}
+                      onClick={() => setAvatarIcon(ic)}
+                    >
+                      <ProfileAvatar
+                        name={name || 'A'}
+                        color={avatarColor}
+                        icon={ic}
+                        size="sm"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="field">

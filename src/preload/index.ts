@@ -13,6 +13,7 @@ import type {
   MultiViewLayout,
   MultiViewOverlayCorner,
   MultiViewOverlaySize,
+  ProfileAvatarIcon,
   ServiceShortcut,
   UpdateStatePayload,
   WebStatePayload,
@@ -49,6 +50,10 @@ contextBridge.exposeInMainWorld('genetta', {
     ipcRenderer.invoke('profile:remove-continue-watching', profileId, url),
   updateProfileLocale: (profileId: string, locale: LocaleCode) =>
     ipcRenderer.invoke('profile:update-locale', profileId, locale),
+  updateProfileAppearance: (
+    profileId: string,
+    patch: { avatarColor?: string; avatarIcon?: ProfileAvatarIcon },
+  ) => ipcRenderer.invoke('profile:update-appearance', profileId, patch),
   updateShortcuts: (profileId: string, shortcuts: ServiceShortcut[]) =>
     ipcRenderer.invoke('profile:update-shortcuts', profileId, shortcuts),
   openWeb: (url: string, shortcutId?: string, resumeAtSec?: number, forceNewTab?: boolean) =>
@@ -87,6 +92,12 @@ contextBridge.exposeInMainWorld('genetta', {
     overlayCorner?: MultiViewOverlayCorner;
     overlaySize?: MultiViewOverlaySize;
   }) => ipcRenderer.invoke('multiview:set-style', patch),
+  saveMultiViewPreset: (name: string) =>
+    ipcRenderer.invoke('multiview:save-preset', name),
+  deleteMultiViewPreset: (presetId: string) =>
+    ipcRenderer.invoke('multiview:delete-preset', presetId),
+  launchMultiViewPreset: (presetId: string) =>
+    ipcRenderer.invoke('multiview:launch-preset', presetId),
   setMediaFilter: (filter: Partial<ImageFilterProfile>) =>
     ipcRenderer.invoke('media:set-filter', filter),
   applyFilterToAllVisible: (filter: Partial<ImageFilterProfile>) =>

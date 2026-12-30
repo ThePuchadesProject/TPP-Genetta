@@ -1,19 +1,24 @@
 import { useEffect, useState } from 'react';
 import { LOCALE_OPTIONS } from '../../shared/catalog.js';
-import type {
-  AppSettings,
-  AppStatePayload,
-  LocaleCode,
-  ProfileStorageInfo,
-  ProfileSummary,
-  TextSize,
-  ThemeMode,
-  UpdateStatePayload,
-  VideoDecodeMode,
+import {
+  PROFILE_AVATAR_COLORS,
+  PROFILE_AVATAR_ICONS,
+  type AppSettings,
+  type AppStatePayload,
+  type LocaleCode,
+  type ProfileAvatarIcon,
+  type ProfileStorageInfo,
+  type ProfileSummary,
+  type TextSize,
+  type ThemeMode,
+  type UiScaleMode,
+  type UpdateStatePayload,
+  type VideoDecodeMode,
 } from '../../shared/types.js';
 import genettaLogo from '../../../assets/brand/genetta-2048.png';
 import logotpp from '../../../assets/brand/logotpp.png';
 import { ControllerSettings } from './ControllerSettings';
+import { ProfileAvatar } from './ProfileAvatar';
 
 interface SettingsModalProps {
   appState: AppStatePayload;
@@ -22,6 +27,10 @@ interface SettingsModalProps {
   t: (key: string, params?: Record<string, string | number>) => string;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onUpdateProfileLocale: (profileId: string, locale: LocaleCode) => Promise<void>;
+  onUpdateProfileAppearance: (
+    profileId: string,
+    patch: { avatarColor?: string; avatarIcon?: ProfileAvatarIcon },
+  ) => Promise<void>;
   onClearProfileCache: (profileId: string) => Promise<void>;
   onClearProfileData: (profileId: string) => Promise<void>;
   onImportVpn: () => Promise<void>;
@@ -44,6 +53,7 @@ export function SettingsModal({
   t,
   onUpdateSettings,
   onUpdateProfileLocale,
+  onUpdateProfileAppearance,
   onClearProfileCache,
   onClearProfileData,
   onImportVpn,
@@ -271,9 +281,84 @@ export function SettingsModal({
                   ))}
                 </select>
               </div>
+
+              {activeProfile && !appState.isIncognito && (
+                <div className="setting-row setting-row-stack">
+                  <div className="setting-row-label">
+                    <span>{t('settings.profileAppearance')}</span>
+                  </div>
+                  <div className="avatar-picker-block">
+                    <ProfileAvatar
+                      name={activeProfile.name}
+                      color={activeProfile.avatarColor}
+                      icon={activeProfile.avatarIcon}
+                      size="md"
+                    />
+                    <div className="avatar-picker-controls">
+                      <div className="avatar-picker-row">
+                        {PROFILE_AVATAR_COLORS.map((hex) => (
+                          <button
+                            key={hex}
+                            type="button"
+                            className={`avatar-color-swatch ${activeProfile.avatarColor.toUpperCase() === hex ? 'active' : ''}`}
+                            style={{ backgroundColor: hex }}
+                            aria-label={hex}
+                            onClick={() => {
+                              void onUpdateProfileAppearance(activeProfile.id, {
+                                avatarColor: hex,
+                              });
+                            }}
+                          />
+                        ))}
+                      </div>
+                      <div className="avatar-picker-row">
+                        {PROFILE_AVATAR_ICONS.map((ic) => (
+                          <button
+                            key={ic}
+                            type="button"
+                            className={`avatar-icon-btn ${activeProfile.avatarIcon === ic ? 'active' : ''}`}
+                            aria-label={ic}
+                            onClick={() => {
+                              void onUpdateProfileAppearance(activeProfile.id, {
+                                avatarIcon: ic,
+                              });
+                            }}
+                          >
+                            <ProfileAvatar
+                              name={activeProfile.name}
+                              color={activeProfile.avatarColor}
+                              icon={ic}
+                              size="sm"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </section>
 
             <section className="setting-section">
+              <div className="setting-row">
+                <div className="setting-row-label">
+                  <label htmlFor="set-ui-scale">{t('settings.uiScale')}</label>
+                  <span className="field-hint">{t('settings.uiScaleHint')}</span>
+                </div>
+                <select
+                  id="set-ui-scale"
+                  value={settings.uiScale}
+                  onChange={(e) => {
+                    void onUpdateSettings({ uiScale: e.target.value as UiScaleMode });
+                  }}
+                >
+                  <option value="auto">{t('settings.scaleAuto')}</option>
+                  <option value="deck">{t('settings.scaleDeck')}</option>
+                  <option value="tv-1080">{t('settings.scaleTv1080')}</option>
+                  <option value="tv-4k">{t('settings.scaleTv4k')}</option>
+                </select>
+              </div>
+
               <div className="setting-row">
                 <label htmlFor="set-text-size">{t('settings.textSize')}</label>
                 <select
@@ -332,8 +417,36 @@ export function SettingsModal({
 
               <div className="setting-row">
                 <div className="setting-row-label">
+                  <label htmlFor="set-restore-tabs">{t('settings.restoreTabs')}</label>
+                  <span className="field-hint">{t('settings.restoreTabsHint')}</span>
+                </div>
+                <input
+                  id="set-restore-tabs"
+                  type="checkbox"
+                  checked={settings.restoreTabsOnStartup}
+                  onChange={(e) => {
+                    void onUpdateSettings({
+                      restoreTabsOnStartup: e.target.checked,
+                    });
+                  }}
+                />
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-row-label">
                   <label htmlFor="set-block-trackers">{t('settings.blockTrackers')}</label>
                   <span className="field-hint">{t('settings.blockTrackersHint')}</span>
+                  {settings.blockTrackers && (
+                    <span className="shield-badge inline">
+                      <span aria-hidden="true">🛡</span>
+                      <span>
+                        {t('shield.active')} ·{' '}
+                        {t('shield.blockedCount', {
+                          count: appState.blockedRequestsCount,
+                        })}
+                      </span>
+                    </span>
+                  )}
                 </div>
                 <input
                   id="set-block-trackers"
