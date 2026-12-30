@@ -411,6 +411,7 @@ export function ControllerSettings({
           <span className="field-hint">{t('controls.previewHint')}</span>
         </div>
         <select
+          aria-label={t('controls.styleAuto')}
           value={styleOverride}
           onChange={(e) => setStyleOverride(e.target.value as ControllerStyle | 'auto')}
         >

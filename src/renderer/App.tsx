@@ -1015,6 +1015,7 @@ export function App() {
           onComplete={handleCompleteWelcome}
         />
         {updateBannerNode}
+        <GamepadSelectPicker t={t} />
         {toast && <div className="toast">{toast}</div>}
       </>
     );

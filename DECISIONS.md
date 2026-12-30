@@ -226,3 +226,11 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
   - En Modo Juego, ocultar el botón de **PiP de escritorio** en `WebBar` y `LiveTvView` y bloquear `setPipMode(true)`, `Alt+I` y el atajo del mando para evitar la ventana flotante sobreescalada; en **Modo Escritorio** el PiP funciona sin ningún cambio, y los modos **Superpuesto 1+1 / 1+2** de Multipantalla siguen funcionando dentro de la propia ventana en Modo Juego.
 - **Motivo:** Evitar dejar bloqueado al usuario en Gamescope con un PiP pensado para escritorio y ofrecer una salida limpia e inmediata desde la propia interfaz.
 - **Estado:** Aprobada (2026-12-30).
+
+### v0.3.9: selector `<select>` unificado universal y centrado vertical de perfiles
+- **Decisión:**
+  - Unificar los **18 `<select>`** de toda la app (Bienvenida, Crear perfil, Añadir/Editar acceso, TV en directo, Multipantalla, Ajustes y Controles) en `GamepadSelectPicker` interceptando `mousedown`, `keydown` (`Enter`/`Space`/`↑`/`↓`) y botón `A` del mando en fase de captura, y montando el componente en **todas** las ramas de `App.tsx` (incluida `WelcomeFlow`). Cuando se abre desde `.media-panel` (Multipantalla), se acopla en la franja derecha de `310 px` para no quedar oculto bajo `WebContentsView`.
+  - Retirar el bloque `@supports (appearance: base-select)` (que causaba popovers nativos de ancho desajustado en Chromium) y dejar un chevron SVG propio compatible con RTL.
+  - Centrar vertical y horizontalmente `ProfileSelector` mediante `.profile-selector-inner` (`margin: auto 0`) y `justify-content: safe center` en `.centered-screen`.
+- **Motivo:** Garantizar que todos los desplegables funcionen exactamente igual con ratón, táctil, teclado y mando tanto en Modo Escritorio como en Gamescope, y mejorar la presentación de la pantalla de selección de perfil.
+- **Estado:** Aprobada (2026-12-30).

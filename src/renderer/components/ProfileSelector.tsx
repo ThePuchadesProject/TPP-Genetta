@@ -79,13 +79,14 @@ export function ProfileSelector({
 
   return (
     <div className="centered-screen">
-      <div className="brand-row" style={{ marginBottom: '8px' }}>
-        <img src={genettaLogo} alt="TPP Genetta" className="brand-logo" />
-        <h1 className="app-title">{t('app.name')}</h1>
-      </div>
-      <h2 className="hero-title" style={{ marginBottom: '24px' }}>
-        {t('profile.selectTitle')}
-      </h2>
+      <div className="profile-selector-inner">
+        <div className="brand-row" style={{ marginBottom: '8px' }}>
+          <img src={genettaLogo} alt="TPP Genetta" className="brand-logo" />
+          <h1 className="app-title">{t('app.name')}</h1>
+        </div>
+        <h2 className="hero-title" style={{ marginBottom: '24px' }}>
+          {t('profile.selectTitle')}
+        </h2>
 
       <div className="profile-list">
         {profiles.map((profile) => {
@@ -165,6 +166,7 @@ export function ProfileSelector({
           </svg>
           <span>{t('app.quit')}</span>
         </button>
+      </div>
       </div>
 
       {pinProfile && (

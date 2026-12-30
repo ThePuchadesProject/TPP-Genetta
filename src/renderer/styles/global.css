@@ -214,13 +214,17 @@ input[type='search'] {
 
 select {
   appearance: none;
-  background: var(--surface);
+  background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239aa0a6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
   color: var(--text);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
   min-height: 40px;
   min-width: 0;
   padding: var(--space-2) var(--space-3);
+  padding-inline-end: 34px;
   width: 100%;
   cursor: pointer;
   display: inline-flex;
@@ -237,8 +241,12 @@ select {
   white-space: nowrap;
 }
 
+[dir='rtl'] select {
+  background-position: left 12px center;
+}
+
 select:hover:not(:disabled) {
-  background: var(--surface-hover);
+  background-color: var(--surface-hover);
   border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline));
 }
 
@@ -250,72 +258,6 @@ select:disabled {
 select option {
   background: var(--surface);
   color: var(--text);
-}
-
-@supports (appearance: base-select) {
-  select,
-  ::picker(select) {
-    appearance: base-select;
-  }
-
-  select::picker-icon {
-    color: var(--text-muted);
-    transition:
-      transform var(--anim-duration) ease,
-      color var(--anim-duration) ease;
-  }
-
-  select:open::picker-icon {
-    transform: rotate(180deg);
-    color: var(--accent-ink);
-  }
-
-  ::picker(select) {
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--hairline);
-    border-radius: var(--radius-control);
-    box-shadow: var(--shadow-overlay);
-    padding: 4px;
-    margin-block-start: 4px;
-    max-height: 300px;
-    max-width: min(320px, 85vw);
-    overflow-y: auto;
-    overflow-x: hidden;
-  }
-
-  select option {
-    padding: 8px 10px;
-    border-radius: calc(var(--radius-control) - 2px);
-    color: var(--text);
-    background: transparent;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  select option:hover,
-  select option:focus-visible {
-    background: var(--surface-hover);
-    outline: none;
-  }
-
-  select option:checked {
-    background: color-mix(in srgb, var(--accent) 20%, transparent);
-    color: var(--accent-ink);
-    font-weight: 600;
-  }
-
-  select option::checkmark {
-    color: var(--accent-ink);
-    margin-inline-start: auto;
-    order: 2;
-  }
 }
 
 input::placeholder {
@@ -396,9 +338,17 @@ input[type='checkbox'] {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: safe center;
   padding: var(--space-6) var(--space-8);
   overflow-y: auto;
+}
+
+.profile-selector-inner {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: auto 0;
 }
 
 .page-column {
@@ -2308,6 +2258,13 @@ video.livetv-video::cue {
 
 .select-picker-backdrop {
   z-index: 70;
+}
+
+.select-picker-backdrop.docked-right {
+  left: auto;
+  width: 310px;
+  padding: 12px;
+  background: rgba(8, 10, 14, 0.78);
 }
 
 .select-picker-panel {
