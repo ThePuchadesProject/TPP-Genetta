@@ -167,6 +167,10 @@ Created by **José Luis Puchades Nova** · [ThePuchadesProject](https://thepucha
 
 Found a bug or want to suggest a feature? Open an issue in [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose) (you can paste the anonymised summary from **Settings → About → Copy system info**).
 
+### Development transparency
+
+TPP Genetta is a solo open-source hobby project built by a web and backend developer. AI coding assistants were used extensively alongside hands-on architecture, security, UX/UI direction, artwork, and real-hardware testing on a Steam Deck OLED. 100% of the source code is open under `GPL-3.0-or-later` for anyone to inspect, audit, or build from source.
+
 ## Licence
 
 Licensed under **`GPL-3.0-or-later`** with the Widevine CDM exception (§7). See [LICENSE](./LICENSE).

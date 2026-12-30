@@ -116,6 +116,10 @@ npm run package:appimage
 
 **José Luis Puchades Nova** · [ThePuchadesProject](https://thepuchadesproject.com) · [GitHub](https://github.com/ThePuchadesProject) · [LinkedIn](https://www.linkedin.com/in/joselupuchades/) · [GitHub Issues](https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose)
 
+### Development transparency
+
+TPP Genetta is a solo open-source hobby project built by a web and backend developer. AI coding assistants were used extensively alongside hands-on architecture, security, UX/UI direction, artwork, and real-hardware testing on a Steam Deck OLED. 100% of the source code is open under `GPL-3.0-or-later` for anyone to inspect, audit, or build from source.
+
 ## License
 
 `GPL-3.0-or-later` + Widevine CDM exception (§7) — [LICENSE](../../LICENSE).
