@@ -118,7 +118,7 @@ npm run package:appimage
 
 ### Geliştirme şeffaflığı
 
-TPP Genetta, bir web ve backend geliştiricisi tarafından tek başına geliştirilen açık kaynaklı bir hobi projesidir. Mimari, güvenlik, UX/UI yönlendirmesi, görsel tasarım ve gerçek Steam Deck OLED donanımında yapılan testlerin yanı sıra yapay zekâ kodlama asistanları yoğun biçimde kullanılmıştır. Kaynak kodunun tamamı `GPL-3.0-or-later` lisansı altında açıktır; herkes inceleyebilir, denetleyebilir veya kaynaktan derleyebilir.
+TPP Genetta, bir web ve backend geliştiricisinin açık kaynaklı kişisel projesidir. Masaüstü/Electron kodunun ve görsel materyallerin büyük bölümünde yapay zekâ araçları yoğun biçimde kullanılmış; ürün ve UX yönlendirmesi, gizlilik/güvenlik gereksinimleri ve gerçek Steam Deck OLED donanımındaki testler ise doğrudan yürütülmüştür. Kaynak kodunun tamamı `GPL-3.0-or-later` lisansı altında açıktır; herkes inceleyebilir, denetleyebilir veya kaynaktan derleyebilir.
 
 ## Lisans
 

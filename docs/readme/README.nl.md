@@ -118,7 +118,7 @@ npm run package:appimage
 
 ### Transparantie over de ontwikkeling
 
-TPP Genetta is een persoonlijk open-source soloproject van een web- en backendontwikkelaar. AI-codeerassistenten zijn intensief gebruikt naast eigen werk aan architectuur, beveiliging, UX/UI-richting, vormgeving en tests op echte hardware (Steam Deck OLED). 100% van de broncode is open onder `GPL-3.0-or-later` en kan door iedereen worden ingekeken, gecontroleerd of zelf gebouwd.
+TPP Genetta is een persoonlijk open-source soloproject van een web- en backendontwikkelaar. AI-tools zijn intensief gebruikt voor een groot deel van de desktop-/Electron-code en visuele middelen, naast eigen product- en UX-richting, privacy- en beveiligingseisen en tests op echte hardware (Steam Deck OLED). 100% van de broncode is open onder `GPL-3.0-or-later` en kan door iedereen worden ingekeken, gecontroleerd of zelf gebouwd.
 
 ## Licentie
 

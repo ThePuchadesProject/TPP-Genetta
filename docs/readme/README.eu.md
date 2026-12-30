@@ -118,7 +118,7 @@ npm run package:appimage
 
 ### Garapenaren gardentasuna
 
-TPP Genetta kode irekiko proiektu pertsonala da, web eta backend garatzaile batek bakarka sortua. IA bidezko programazio-laguntzaileak modu trinkoan erabili dira, arkitektura-, segurtasun-, UX/UI-zuzendaritza-, diseinu- eta Steam Deck OLED hardware errealeko probekin batera. Iturburu-kodearen % 100 irekita dago `GPL-3.0-or-later` lizentziapean, edonork berrikusi, auditatu edo eraiki dezan.
+TPP Genetta web eta backend garatzaile baten kode irekiko proiektu pertsonala da. IA tresnak modu trinkoan erabili dira mahaigaineko/Electron kodearen eta baliabide bisualen zati handi baterako, produktuaren eta UX-aren zuzendaritzarekin, pribatutasun- eta segurtasun-eskakizunekin eta Steam Deck OLED hardware errealeko probekin batera. Iturburu-kodearen % 100 irekita dago `GPL-3.0-or-later` lizentziapean, edonork berrikusi, auditatu edo eraiki dezan.
 
 ## Lizentzia
 

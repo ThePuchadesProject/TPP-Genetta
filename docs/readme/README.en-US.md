@@ -118,7 +118,7 @@ npm run package:appimage
 
 ### Development transparency
 
-TPP Genetta is a solo open-source hobby project built by a web and backend developer. AI coding assistants were used extensively alongside hands-on architecture, security, UX/UI direction, artwork, and real-hardware testing on a Steam Deck OLED. 100% of the source code is open under `GPL-3.0-or-later` for anyone to inspect, audit, or build from source.
+TPP Genetta is a solo open-source hobby project by a web and backend developer. AI tools were used extensively for much of the desktop/Electron code and visual assets, alongside hands-on product and UX direction, privacy/security requirements, and real-hardware testing on a Steam Deck OLED. 100% of the source code is open under `GPL-3.0-or-later` for anyone to inspect, audit, or build from source.
 
 ## License
 

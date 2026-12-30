@@ -118,7 +118,7 @@ npm run package:appimage
 
 ### Transparenz bei der Entwicklung
 
-TPP Genetta ist ein privates Open-Source-Soloprojekt eines Web- und Backend-Entwicklers. KI-Programmierassistenten wurden intensiv eingesetzt – zusammen mit eigener Arbeit an Architektur, Sicherheit, UX/UI-Gestaltung, Grafik sowie Tests auf echter Hardware (Steam Deck OLED). 100 % des Quellcodes sind unter `GPL-3.0-or-later` offen einsehbar, prüfbar und selbst kompilierbar.
+TPP Genetta ist ein privates Open-Source-Soloprojekt eines Web- und Backend-Entwicklers. KI-Tools wurden intensiv für einen Großteil des Desktop-/Electron-Codes und der visuellen Assets eingesetzt – zusammen mit eigener Produkt- und UX-Steuerung, Datenschutz- und Sicherheitsanforderungen sowie Tests auf echter Hardware (Steam Deck OLED). 100 % des Quellcodes sind unter `GPL-3.0-or-later` offen einsehbar, prüfbar und selbst kompilierbar.
 
 ## Lizenz
 

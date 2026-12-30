@@ -118,7 +118,7 @@ npm run package:appimage
 
 ### Przejrzystość procesu tworzenia
 
-TPP Genetta to hobbystyczny projekt open source tworzony samodzielnie przez programistę webowego i backendowego. Asystenci programistyczni AI byli intensywnie wykorzystywani równolegle z własną pracą nad architekturą, bezpieczeństwem, kierunkiem UX/UI, grafiką oraz testami na rzeczywistym sprzęcie Steam Deck OLED. 100% kodu źródłowego jest otwarte na licencji `GPL-3.0-or-later` — każdy może go przejrzeć, zweryfikować lub samodzielnie zbudować.
+TPP Genetta to hobbystyczny projekt open source programisty webowego i backendowego. Narzędzia AI były intensywnie wykorzystywane przy tworzeniu dużej części kodu desktopowego/Electron oraz zasobów wizualnych, równolegle z kierowaniem produktem i UX, wymaganiami dotyczącymi prywatności i bezpieczeństwa oraz testami na rzeczywistym sprzęcie Steam Deck OLED. 100% kodu źródłowego jest otwarte na licencji `GPL-3.0-or-later` — każdy może go przejrzeć, zweryfikować lub samodzielnie zbudować.
 
 ## Licencja
 

@@ -118,7 +118,7 @@ npm run package:appimage
 
 ### Transparência sobre o desenvolvimento
 
-O TPP Genetta é um projeto pessoal de código aberto desenvolvido a solo por um programador web e backend. Foram utilizados assistentes de programação com IA de forma intensiva, em conjunto com decisões diretas de arquitetura, segurança, direção de UX/UI, design visual e testes em hardware real numa Steam Deck OLED. 100% do código-fonte está aberto sob `GPL-3.0-or-later` para que qualquer pessoa possa inspecioná-lo, auditá-lo ou compilá-lo.
+O TPP Genetta é um projeto pessoal de código aberto de um programador web e backend. Foram utilizadas ferramentas de IA de forma intensiva para grande parte do código desktop/Electron e dos recursos visuais, em conjunto com direção de produto e UX, requisitos de privacidade e segurança e testes em hardware real numa Steam Deck OLED. 100% do código-fonte está aberto sob `GPL-3.0-or-later` para que qualquer pessoa possa inspecioná-lo, auditá-lo ou compilá-lo.
 
 ## Licença
 
