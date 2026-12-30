@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   REGION_CODES,
   SERVICE_CATALOG,
@@ -93,8 +93,12 @@ export function HomeScreen({
   onOpenSettings,
 }: HomeScreenProps) {
   const [reordering, setReordering] = useState(false);
+  const [draftShortcuts, setDraftShortcuts] = useState<ServiceShortcut[]>([]);
+  const [savingReorder, setSavingReorder] = useState(false);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const doneBtnRef = useRef<HTMLButtonElement | null>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [addName, setAddName] = useState('');
   const [addUrl, setAddUrl] = useState('');
@@ -169,10 +173,12 @@ export function HomeScreen({
     return map;
   }, [webState.tabs]);
 
+  const activeShortcuts = reordering ? draftShortcuts : profile.shortcuts;
+
   const { videoShortcuts, audioShortcuts } = useMemo(() => {
     const video: Array<{ shortcut: ServiceShortcut; index: number }> = [];
     const audio: Array<{ shortcut: ServiceShortcut; index: number }> = [];
-    profile.shortcuts.forEach((shortcut, index) => {
+    activeShortcuts.forEach((shortcut, index) => {
       if (shortcut.category === 'music') {
         audio.push({ shortcut, index });
       } else {
@@ -180,40 +186,148 @@ export function HomeScreen({
       }
     });
     return { videoShortcuts: video, audioShortcuts: audio };
-  }, [profile.shortcuts]);
+  }, [activeShortcuts]);
 
   const showGroupedSections = videoShortcuts.length > 0 && audioShortcuts.length > 0;
 
-  const swapShortcutIndices = async (idxA: number, idxB: number) => {
+  const startReordering = () => {
+    setDraftShortcuts([...profile.shortcuts]);
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+    setReordering(true);
+    window.requestAnimationFrame(() => {
+      const firstCtrl = document.querySelector<HTMLButtonElement>(
+        '.reorder-controls button:not(:disabled)',
+      );
+      if (firstCtrl) {
+        firstCtrl.focus();
+      } else {
+        doneBtnRef.current?.focus();
+      }
+    });
+  };
+
+  const handleCancelReorder = () => {
+    setReordering(false);
+    setDraftShortcuts([]);
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
+
+  const handleConfirmReorder = async () => {
+    if (savingReorder) return;
+    setSavingReorder(true);
+    try {
+      await onUpdateShortcuts(draftShortcuts);
+      setReordering(false);
+      setDraftShortcuts([]);
+      setDraggedIndex(null);
+      setDragOverIndex(null);
+    } finally {
+      setSavingReorder(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!reordering) return;
+    const onHomeGamepad = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail === 'back') {
+        handleCancelReorder();
+        return;
+      }
+      if (detail === 'prev-tab') {
+        if (document.activeElement === cancelBtnRef.current) {
+          doneBtnRef.current?.focus();
+        } else {
+          cancelBtnRef.current?.focus();
+        }
+        return;
+      }
+      if (detail === 'next-tab') {
+        if (document.activeElement === doneBtnRef.current) {
+          cancelBtnRef.current?.focus();
+        } else {
+          doneBtnRef.current?.focus();
+        }
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !addModalOpen) {
+        e.preventDefault();
+        handleCancelReorder();
+      }
+    };
+    window.addEventListener('genetta:home-gamepad', onHomeGamepad);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('genetta:home-gamepad', onHomeGamepad);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [reordering, addModalOpen]);
+
+  const swapShortcutIndices = (
+    idxA: number,
+    idxB: number,
+    focusShortcutId?: string,
+    preferredDir?: 'up' | 'down',
+  ) => {
+    const list = reordering ? draftShortcuts : profile.shortcuts;
     if (
       idxA < 0 ||
       idxB < 0 ||
-      idxA >= profile.shortcuts.length ||
-      idxB >= profile.shortcuts.length
+      idxA >= list.length ||
+      idxB >= list.length
     ) {
       return;
     }
-    const next = [...profile.shortcuts];
+    const next = [...list];
     const tmp = next[idxA];
     next[idxA] = next[idxB];
     next[idxB] = tmp;
-    await onUpdateShortcuts(next);
+    if (reordering) {
+      setDraftShortcuts(next);
+      if (focusShortcutId && preferredDir) {
+        const altDir = preferredDir === 'up' ? 'down' : 'up';
+        window.requestAnimationFrame(() => {
+          const safeId = focusShortcutId.replace(/"/g, '\\"');
+          const primary = document.querySelector<HTMLButtonElement>(
+            `[data-reorder-id="${safeId}"][data-reorder-dir="${preferredDir}"]:not(:disabled)`,
+          );
+          if (primary) {
+            primary.focus();
+            return;
+          }
+          const fallback = document.querySelector<HTMLButtonElement>(
+            `[data-reorder-id="${safeId}"][data-reorder-dir="${altDir}"]:not(:disabled)`,
+          );
+          fallback?.focus();
+        });
+      }
+      return;
+    }
+    void onUpdateShortcuts(next);
   };
 
-  const moveShortcutToIndex = async (fromIdx: number, toIdx: number) => {
+  const moveShortcutToIndex = (fromIdx: number, toIdx: number) => {
+    const list = reordering ? draftShortcuts : profile.shortcuts;
     if (
       fromIdx === toIdx ||
       fromIdx < 0 ||
       toIdx < 0 ||
-      fromIdx >= profile.shortcuts.length ||
-      toIdx >= profile.shortcuts.length
+      fromIdx >= list.length ||
+      toIdx >= list.length
     ) {
       return;
     }
-    const next = [...profile.shortcuts];
+    const next = [...list];
     const [moved] = next.splice(fromIdx, 1);
     next.splice(toIdx, 0, moved);
-    await onUpdateShortcuts(next);
+    if (reordering) {
+      setDraftShortcuts(next);
+      return;
+    }
+    void onUpdateShortcuts(next);
   };
 
   const renderShortcutList = (
@@ -263,6 +377,7 @@ export function HomeScreen({
           <button
             type="button"
             className="service-row-btn"
+            tabIndex={reordering ? -1 : undefined}
             onClick={() => {
               if (!reordering) onOpenService(shortcut);
             }}
@@ -294,13 +409,15 @@ export function HomeScreen({
               <button
                 type="button"
                 className="icon-btn"
+                data-reorder-id={shortcut.id}
+                data-reorder-dir="up"
                 disabled={pos === 0}
                 title={t('home.moveLeft')}
                 aria-label={t('home.moveLeft')}
                 onClick={() => {
                   const prevItem = items[pos - 1];
                   if (prevItem) {
-                    void swapShortcutIndices(index, prevItem.index);
+                    swapShortcutIndices(index, prevItem.index, shortcut.id, 'up');
                   }
                 }}
               >
@@ -309,13 +426,15 @@ export function HomeScreen({
               <button
                 type="button"
                 className="icon-btn"
+                data-reorder-id={shortcut.id}
+                data-reorder-dir="down"
                 disabled={pos === items.length - 1}
                 title={t('home.moveRight')}
                 aria-label={t('home.moveRight')}
                 onClick={() => {
                   const nextItem = items[pos + 1];
                   if (nextItem) {
-                    void swapShortcutIndices(index, nextItem.index);
+                    swapShortcutIndices(index, nextItem.index, shortcut.id, 'down');
                   }
                 }}
               >
@@ -339,9 +458,13 @@ export function HomeScreen({
     </div>
   );
 
-  const removeShortcut = async (index: number) => {
+  const removeShortcut = (index: number) => {
+    if (reordering) {
+      setDraftShortcuts((prev) => prev.filter((_, i) => i !== index));
+      return;
+    }
     const next = profile.shortcuts.filter((_, i) => i !== index);
-    await onUpdateShortcuts(next);
+    void onUpdateShortcuts(next);
   };
 
   const handleAddCustom = async (e: React.FormEvent) => {
@@ -389,7 +512,7 @@ export function HomeScreen({
   };
 
   return (
-    <div className="screen">
+    <div className={`screen ${reordering ? 'reordering-active' : ''}`}>
       <header className="topbar">
         <div className="brand-row">
           <img src={genettaLogo} alt="TPP Genetta" className="brand-logo" />
@@ -412,6 +535,7 @@ export function HomeScreen({
                 <button
                   type="button"
                   className="primary"
+                  disabled={reordering}
                   onClick={() => {
                     setAddError('');
                     setAddModalOpen(true);
@@ -419,25 +543,32 @@ export function HomeScreen({
                 >
                   + {t('home.addUrl')}
                 </button>
-                <button type="button" onClick={() => setReordering((v) => !v)}>
-                  {reordering ? t('common.done') : t('home.reorder')}
-                </button>
+                {!profile.isKids && (
+                  <button
+                    type="button"
+                    disabled={reordering}
+                    onClick={onOpenLiveTv}
+                  >
+                    {t('m3u.navButton')}
+                  </button>
+                )}
+                {!reordering && (
+                  <button type="button" onClick={startReordering}>
+                    {t('home.reorder')}
+                  </button>
+                )}
               </span>
-              {!profile.isKids && (
-                <button type="button" onClick={onOpenLiveTv}>
-                  {t('m3u.navButton')}
-                </button>
-              )}
               <span
                 className={`row-inline ${tourHighlight === 'profiles' ? 'tour-highlight' : ''}`}
                 data-tour="profiles"
               >
-                <button type="button" onClick={onSwitchProfile}>
+                <button type="button" disabled={reordering} onClick={onSwitchProfile}>
                   {hasMultipleProfiles ? t('profile.switch') : t('profile.new')}
                 </button>
                 <button
                   type="button"
                   className={isIncognito ? 'primary' : ''}
+                  disabled={reordering}
                   onClick={() => onToggleIncognito(!isIncognito)}
                 >
                   {isIncognito ? t('incognito.exit') : t('incognito.enter')}
@@ -463,6 +594,7 @@ export function HomeScreen({
             type="button"
             className={tourHighlight === 'settings' ? 'tour-highlight' : ''}
             data-tour="settings"
+            disabled={reordering}
             onClick={onOpenSettings}
           >
             {t('home.settings')}
@@ -851,6 +983,42 @@ export function HomeScreen({
               </>
             )}
           </div>
+        </div>
+      )}
+
+      {reordering && (
+        <div
+          className="reorder-dock"
+          role="toolbar"
+          aria-label={t('home.reorder')}
+        >
+          <button
+            ref={cancelBtnRef}
+            type="button"
+            className="reorder-dock-btn"
+            disabled={savingReorder}
+            onClick={handleCancelReorder}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+            <span>{t('common.cancel')}</span>
+          </button>
+          <button
+            ref={doneBtnRef}
+            type="button"
+            className="primary reorder-dock-btn"
+            disabled={savingReorder}
+            onClick={() => {
+              void handleConfirmReorder();
+            }}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+            <span>{t('common.done')}</span>
+          </button>
         </div>
       )}
     </div>

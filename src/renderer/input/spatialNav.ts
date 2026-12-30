@@ -33,6 +33,7 @@ export function getFocusableElements(): HTMLElement[] {
     'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]',
   );
   return Array.from(candidates).filter((el) => {
+    if (el.tabIndex < 0) return false;
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return false;
     const rect = el.getBoundingClientRect();

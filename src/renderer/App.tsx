@@ -226,7 +226,11 @@ export function App() {
           window.dispatchEvent(
             new CustomEvent('genetta:livetv-gamepad', { detail: 'back' }),
           );
+          return;
         }
+        window.dispatchEvent(
+          new CustomEvent('genetta:home-gamepad', { detail: 'back' }),
+        );
         return;
       }
       if (action === 'menu') {
@@ -253,6 +257,16 @@ export function App() {
         ) {
           window.dispatchEvent(
             new CustomEvent('genetta:livetv-gamepad', { detail: action }),
+          );
+          return;
+        }
+        if (
+          !liveTvOpenRef.current &&
+          !homeTourOpenRef.current &&
+          document.querySelectorAll('.modal-backdrop').length === 0
+        ) {
+          window.dispatchEvent(
+            new CustomEvent('genetta:home-gamepad', { detail: action }),
           );
         }
       }

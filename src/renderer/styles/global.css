@@ -634,6 +634,37 @@ input[type='checkbox'] {
   flex-shrink: 0;
 }
 
+.screen.reordering-active {
+  padding-bottom: 108px;
+}
+
+.reorder-dock {
+  position: fixed;
+  bottom: var(--space-6);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  box-shadow: var(--shadow-overlay);
+}
+
+.reorder-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 0 18px;
+  min-height: 42px;
+  white-space: nowrap;
+}
+
 /* Profile selector */
 .profile-list {
   display: flex;
