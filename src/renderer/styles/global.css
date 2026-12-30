@@ -1098,6 +1098,78 @@ button.catalog-item.selected:hover:not(:disabled) {
   max-width: 400px;
 }
 
+.modal-panel.settings-modal {
+  max-width: min(720px, calc(100vw - 48px));
+}
+
+.settings-modal .setting-row-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-modal .setting-row > .row-inline {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.settings-modal .setting-row > .row-inline button {
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .settings-modal .setting-row > .row-inline {
+    flex-wrap: wrap;
+  }
+}
+
+@media (min-width: 1440px) {
+  .modal-panel.settings-modal {
+    max-width: 840px;
+    padding: 28px;
+    gap: 20px;
+  }
+
+  .settings-modal .setting-section {
+    gap: 16px;
+  }
+
+  .settings-modal .setting-section + .setting-section {
+    margin-top: 28px;
+  }
+
+  .settings-modal .setting-row {
+    gap: 24px;
+  }
+
+  .settings-modal .setting-row select {
+    min-width: 220px;
+  }
+}
+
+@media (min-width: 1800px) {
+  .modal-panel.settings-modal {
+    max-width: 940px;
+    padding: 32px;
+    gap: 24px;
+  }
+
+  .settings-modal .setting-section {
+    gap: 18px;
+  }
+
+  .settings-modal .setting-section + .setting-section {
+    margin-top: 32px;
+  }
+
+  .settings-modal .setting-row {
+    gap: 28px;
+  }
+
+  .settings-modal .setting-row select {
+    min-width: 240px;
+  }
+}
+
 .modal-header {
   display: flex;
   justify-content: space-between;
@@ -1188,7 +1260,7 @@ button.catalog-item.selected:hover:not(:disabled) {
   position: fixed;
   bottom: var(--space-6);
   inset-inline-end: var(--space-6);
-  max-width: min(520px, calc(100% - 48px));
+  max-width: min(740px, calc(100% - 48px));
   background: var(--surface);
   color: var(--text);
   border-radius: var(--radius-overlay);
@@ -1211,6 +1283,28 @@ button.catalog-item.selected:hover:not(:disabled) {
   flex-direction: column;
   gap: 2px;
   font-size: 0.92rem;
+  min-width: 0;
+}
+
+.update-banner .row-inline {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.update-banner button {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .update-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  .update-banner .row-inline {
+    justify-content: flex-end;
+  }
 }
 
 /* Quick media panel (docked right, boxless) */

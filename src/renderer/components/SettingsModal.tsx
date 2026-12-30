@@ -186,7 +186,7 @@ export function SettingsModal({
 
   return (
     <div className="modal-backdrop">
-      <div className="modal-panel">
+      <div className="modal-panel settings-modal">
         <div className="modal-header">
           <h2>{t('settings.title')}</h2>
           <button type="button" onClick={onClose}>
