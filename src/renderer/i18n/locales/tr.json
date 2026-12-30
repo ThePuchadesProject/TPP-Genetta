@@ -402,5 +402,13 @@
   "region.tr": "Türkiye",
   "about.creatorTitle": "Geliştirici hakkında",
   "about.creatorRole": "Full-Stack Geliştirici ve Çözüm Mimarı",
-  "about.creatorBio": "Valensiya, İspanya merkezli. Akıcı React arayüzlerinden güçlü backend mimarisine, REST API'lere, ilişkisel veritabanlarına, konteynerleştirme ve Linux sunucu dağıtımlarına kadar tüm yazılım yaşam döngüsüne odaklanıyor."
+  "about.creatorBio": "Valensiya, İspanya merkezli. Akıcı React arayüzlerinden güçlü backend mimarisine, REST API'lere, ilişkisel veritabanlarına, konteynerleştirme ve Linux sunucu dağıtımlarına kadar tüm yazılım yaşam döngüsüne odaklanıyor.",
+  "about.viewReleases": "Sürüm notları",
+  "home.editShortcut": "Kısayolu düzenle",
+  "home.shortcutCategory": "Kategori",
+  "home.discardReorderConfirm": "Kaydedilmemiş değişiklikler silinsin mi?",
+  "home.keepEditing": "Düzenlemeye devam et",
+  "home.discardChanges": "Vazgeç",
+  "controls.l1r1SwitchHint": "Paneller ve üst çubuk arasında geçiş yapmak için L1 / R1 kullanın",
+  "controls.selectOptionTitle": "Bir seçenek belirleyin"
 }

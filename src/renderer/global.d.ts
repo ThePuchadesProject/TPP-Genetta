@@ -133,13 +133,14 @@ export interface GenettaApi {
     alreadyAdded?: boolean;
   }>;
   openIssuesPage: () => Promise<boolean>;
-  openExternalLink: (target: 'github' | 'linkedin' | 'website') => Promise<boolean>;
+  openExternalLink: (target: 'github' | 'linkedin' | 'website' | 'releases') => Promise<boolean>;
   copyDiagnostics: () => Promise<boolean>;
   getUpdateState: () => Promise<UpdateStatePayload | null>;
   checkForUpdates: () => Promise<UpdateStatePayload | null>;
   installUpdate: () => Promise<UpdateStatePayload | null>;
   onUpdateStateChanged: (cb: (state: UpdateStatePayload) => void) => () => void;
   onGamepadAction: (cb: (action: GamepadUiAction) => void) => () => void;
+  onGamepadWebBarEnter: (cb: (dir: 'prev' | 'next') => void) => () => void;
   getGamepadInfo: () => Promise<DetectedGamepadInfo>;
   setGamepadCapture: (enabled: boolean) => Promise<void>;
   onGamepadLogicalButton: (

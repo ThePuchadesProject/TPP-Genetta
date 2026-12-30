@@ -386,8 +386,9 @@ export class LinuxGamepad {
     if (btn === ui.confirm) this.callbacks.onUiAction('confirm');
     else if (btn === ui.back) this.callbacks.onUiAction('back');
     else if (btn === ui.menu) this.callbacks.onUiAction('menu');
-    else if (btn === 'lb') this.callbacks.onUiAction('prev-tab');
-    else if (btn === 'rb') this.callbacks.onUiAction('next-tab');
+    else if (btn === web.togglePanel) this.callbacks.onUiAction('toggle-panel');
+    else if (btn === 'lb' || btn === web.prevTab) this.callbacks.onUiAction('prev-tab');
+    else if (btn === 'rb' || btn === web.nextTab) this.callbacks.onUiAction('next-tab');
   }
 
   private onTick(): void {

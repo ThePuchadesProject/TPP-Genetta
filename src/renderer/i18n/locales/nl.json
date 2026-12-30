@@ -402,5 +402,13 @@
   "region.tr": "Turkije",
   "about.creatorTitle": "Over de maker",
   "about.creatorRole": "Full-Stack Developer & Solutions Architect",
-  "about.creatorBio": "Uit Valencia, Spanje. Gericht op de volledige softwarelevenscyclus: van vloeiende React-interfaces tot backend-architectuur, REST-API’s, relationele databases, containers en Linux-productiedeployments."
+  "about.creatorBio": "Uit Valencia, Spanje. Gericht op de volledige softwarelevenscyclus: van vloeiende React-interfaces tot backend-architectuur, REST-API’s, relationele databases, containers en Linux-productiedeployments.",
+  "about.viewReleases": "Release-opmerkingen",
+  "home.editShortcut": "Snelkoppeling bewerken",
+  "home.shortcutCategory": "Categorie",
+  "home.discardReorderConfirm": "Niet-opgeslagen wijzigingen verwerpen?",
+  "home.keepEditing": "Verder bewerken",
+  "home.discardChanges": "Verwerpen",
+  "controls.l1r1SwitchHint": "Gebruik L1 / R1 om tussen panelen en de bovenste balk te wisselen",
+  "controls.selectOptionTitle": "Kies een optie"
 }

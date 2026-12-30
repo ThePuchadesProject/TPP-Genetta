@@ -11,6 +11,7 @@ import type {
   UpdateStatePayload,
   VideoDecodeMode,
 } from '../../shared/types.js';
+import genettaLogo from '../../../assets/brand/genetta-2048.png';
 import logotpp from '../../../assets/brand/logotpp.png';
 import { ControllerSettings } from './ControllerSettings';
 
@@ -663,7 +664,7 @@ export function SettingsModal({
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div className="brand-row">
-              <img src={logotpp} alt="ThePuchadesProject" className="about-logo" />
+              <img src={genettaLogo} alt="TPP Genetta" className="about-logo" />
               <div>
                 <h3 style={{ margin: 0 }}>{t('app.name')}</h3>
                 <p className="muted-text" style={{ marginTop: '4px' }}>
@@ -694,11 +695,18 @@ export function SettingsModal({
             </div>
 
             <div className="about-creator-card">
-              <div className="about-creator-head">
-                <h4 style={{ margin: 0 }}>{t('about.creatorTitle')}</h4>
-                <span className="field-hint">
-                  José Luis Puchades Nova · {t('about.creatorRole')}
-                </span>
+              <div className="brand-row">
+                <img
+                  src={logotpp}
+                  alt="ThePuchadesProject"
+                  className="about-creator-logo"
+                />
+                <div className="about-creator-head">
+                  <h4 style={{ margin: 0 }}>{t('about.creatorTitle')}</h4>
+                  <span className="field-hint">
+                    José Luis Puchades Nova · {t('about.creatorRole')}
+                  </span>
+                </div>
               </div>
               <p className="muted-text" style={{ margin: 0 }}>
                 {t('about.creatorBio')}
@@ -773,6 +781,14 @@ export function SettingsModal({
                 </button>
                 <button type="button" onClick={onReplayIntro}>
                   {t('about.replayIntro')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void window.genetta.openExternalLink('releases');
+                  }}
+                >
+                  {t('about.viewReleases')}
                 </button>
               </div>
             </div>

@@ -11,6 +11,7 @@ import { GenettaHlsLoader } from '../media/genettaHlsLoader';
 
 interface LiveTvViewProps {
   t: (key: string, params?: Record<string, string | number>) => string;
+  gamepadConnected: boolean;
   isFullscreen: boolean;
   isPip: boolean;
   isIncognito: boolean;
@@ -81,6 +82,7 @@ function sanitizeCueText(raw: string): string[] {
 
 export function LiveTvView({
   t,
+  gamepadConnected,
   isFullscreen,
   isPip,
   isIncognito,
@@ -618,6 +620,35 @@ export function LiveTvView({
   }, [selectedChannel, reloadNonce, t]);
 
   useEffect(() => {
+    const stepBarButtons = (delta: -1 | 1) => {
+      const selector = isPip
+        ? '.pip-bar button:not(:disabled)'
+        : isFullscreen
+          ? '.livetv-osd button:not(:disabled)'
+          : '.livetv-topbar button:not(:disabled)';
+      const btns = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(
+        (el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        },
+      );
+      if (btns.length === 0) return;
+      const active = document.activeElement as HTMLElement | null;
+      const idx = active ? btns.indexOf(active) : -1;
+      const next =
+        idx === -1
+          ? delta === 1
+            ? 0
+            : btns.length - 1
+          : (idx + delta + btns.length) % btns.length;
+      btns[next].focus();
+      btns[next].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+
+    const onActivity = () => {
+      bumpControlsVisibility();
+    };
+
     const onGamepad = (e: Event) => {
       const action = (e as CustomEvent<string>).detail;
       bumpControlsVisibility();
@@ -631,19 +662,41 @@ export function LiveTvView({
         } else {
           onClose();
         }
-      } else if (action === 'menu') {
+      } else if (action === 'menu' || action === 'toggle-panel') {
         if (!isPip) {
           setOpenMenu((prev) => (prev === 'panel' ? 'none' : 'panel'));
         }
-      } else if (action === 'prev-tab') {
-        stepChannel(-1);
-      } else if (action === 'next-tab') {
-        stepChannel(1);
+      } else if (action === 'prev-tab' || action === 'next-tab') {
+        if (isPip) {
+          stepBarButtons(action === 'next-tab' ? 1 : -1);
+          return;
+        }
+        if (openMenu === 'channels') {
+          if (action === 'next-tab') {
+            setOpenMenu('panel');
+          } else {
+            setOpenMenu('none');
+            window.setTimeout(() => stepBarButtons(-1), 30);
+          }
+        } else if (openMenu === 'panel') {
+          if (action === 'prev-tab') {
+            setOpenMenu('channels');
+          } else {
+            setOpenMenu('none');
+            window.setTimeout(() => stepBarButtons(1), 30);
+          }
+        } else {
+          stepBarButtons(action === 'next-tab' ? 1 : -1);
+        }
       }
     };
+    window.addEventListener('genetta:livetv-activity', onActivity);
     window.addEventListener('genetta:livetv-gamepad', onGamepad);
-    return () => window.removeEventListener('genetta:livetv-gamepad', onGamepad);
-  }, [openMenu, isFullscreen, isPip, onSetPip, onToggleFullscreen, onClose, stepChannel, bumpControlsVisibility]);
+    return () => {
+      window.removeEventListener('genetta:livetv-activity', onActivity);
+      window.removeEventListener('genetta:livetv-gamepad', onGamepad);
+    };
+  }, [openMenu, isFullscreen, isPip, onSetPip, onToggleFullscreen, onClose, bumpControlsVisibility]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1174,6 +1227,14 @@ export function LiveTvView({
               <div className="livetv-menu-header">
                 <strong>{t('m3u.toggleSidebar')}</strong>
                 <div className="row-inline">
+                  {gamepadConnected && (
+                    <span
+                      className="gamepad-hint-pill"
+                      title={t('controls.l1r1SwitchHint')}
+                    >
+                      L1 / R1
+                    </span>
+                  )}
                   <button
                     type="button"
                     className={`web-nav-btn ${managePlaylistsOpen ? 'option-active' : ''}`}
@@ -1473,14 +1534,14 @@ export function LiveTvView({
               <div className="media-panel-header">
                 <strong>{t('media.panelTitle')}</strong>
                 <div className="row-inline">
-                  <button
-                    type="button"
-                    className="web-nav-btn"
-                    disabled={!selectedChannel}
-                    onClick={() => onSetPip(true)}
-                  >
-                    {t('web.pip')}
-                  </button>
+                  {gamepadConnected && (
+                    <span
+                      className="gamepad-hint-pill"
+                      title={t('controls.l1r1SwitchHint')}
+                    >
+                      L1 / R1
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="icon-btn"

@@ -14,7 +14,14 @@ import {
   type WebStatePayload,
 } from '../shared/types.js';
 import { createTranslator } from './i18n';
-import { activateFocused, focusFirstInScope, moveSpatialFocus } from './input/spatialNav';
+import {
+  activateFocused,
+  focusFirstInScope,
+  focusWebBarInitial,
+  moveSpatialFocus,
+  stepScopeLinear,
+} from './input/spatialNav';
+import { GamepadSelectPicker } from './components/GamepadSelectPicker';
 import { WelcomeFlow } from './components/WelcomeFlow';
 import { ProfileSelector } from './components/ProfileSelector';
 import { OnboardingWizard } from './components/OnboardingWizard';
@@ -62,6 +69,7 @@ export function App() {
   const [tourHighlight, setTourHighlight] = useState<TourTarget | null>(null);
   const [liveTvOpen, setLiveTvOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [gamepadConnected, setGamepadConnected] = useState(false);
   const [focusRingIdle, setFocusRingIdle] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateStatePayload | null>(null);
   const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null);
@@ -112,6 +120,15 @@ export function App() {
     window.genetta.getUpdateState().then((uState) => {
       if (mounted && uState) setUpdateState(uState);
     });
+    window.genetta.getGamepadInfo().then((info) => {
+      if (mounted && info) setGamepadConnected(Boolean(info.connected));
+    });
+    const offGamepadInfo = window.genetta.onGamepadLogicalButton(({ info }) => {
+      if (mounted && info) setGamepadConnected(Boolean(info.connected));
+    });
+    const offWebBarEnter = window.genetta.onGamepadWebBarEnter((dir) => {
+      window.setTimeout(() => focusWebBarInitial(dir), 35);
+    });
 
     const offApp = window.genetta.onAppStateChanged((next) => {
       setAppState(next);
@@ -138,6 +155,23 @@ export function App() {
       wakeFocusRing();
     });
     const offGamepad = window.genetta.onGamepadAction((action) => {
+      setGamepadConnected(true);
+      if (document.querySelector('.select-picker-backdrop')) {
+        if (
+          action === 'up' ||
+          action === 'down' ||
+          action === 'left' ||
+          action === 'right'
+        ) {
+          moveSpatialFocus(action);
+        } else if (action === 'confirm') {
+          activateFocused();
+        } else if (action === 'back') {
+          window.dispatchEvent(new CustomEvent('genetta:close-select-picker'));
+        }
+        return;
+      }
+
       const ws = webStateRef.current;
       const inWebUiOverlay =
         ws.visible && (ws.panelOpen || ws.multiView.panelOpen || ws.webBarFocused);
@@ -146,6 +180,28 @@ export function App() {
 
       if (inWebUiOverlay) {
         wakeFocusRing();
+        if (action === 'toggle-panel') {
+          if (ws.panelOpen) {
+            void window.genetta.setMediaPanelOpen(false);
+          } else if (!ws.isPip) {
+            void window.genetta.setMediaPanelOpen(true);
+          }
+          return;
+        }
+        if (ws.webBarFocused) {
+          if (action === 'prev-tab' || action === 'left') {
+            stepScopeLinear(-1);
+          } else if (action === 'next-tab' || action === 'right') {
+            stepScopeLinear(1);
+          } else if (action === 'down' || action === 'back') {
+            void window.genetta.setWebBarFocus(false);
+          } else if (action === 'confirm') {
+            activateFocused();
+          } else if (action === 'menu') {
+            void window.genetta.closeWeb();
+          }
+          return;
+        }
         if (
           action === 'up' ||
           action === 'down' ||
@@ -162,7 +218,6 @@ export function App() {
         if (action === 'back') {
           if (ws.panelOpen) void window.genetta.setMediaPanelOpen(false);
           if (ws.multiView.panelOpen) void window.genetta.setMultiViewPanelOpen(false);
-          if (ws.webBarFocused) void window.genetta.setWebBarFocus(false);
           return;
         }
         if (action === 'menu') {
@@ -170,10 +225,9 @@ export function App() {
           return;
         }
         if (action === 'prev-tab' || action === 'next-tab') {
-          const zones: Array<'panel' | 'multiview' | 'bar'> =
-            ws.barVisible && !ws.isFullscreen
-              ? ['panel', 'multiview', 'bar']
-              : ['panel', 'multiview'];
+          const zones: Array<'panel' | 'multiview' | 'bar'> = ws.isPip
+            ? ['bar']
+            : ['panel', 'multiview', 'bar'];
           const current: 'panel' | 'multiview' | 'bar' = ws.panelOpen
             ? 'panel'
             : ws.multiView.panelOpen
@@ -184,15 +238,25 @@ export function App() {
           const next = zones[(idx + delta + zones.length) % zones.length];
           if (next === 'panel') {
             void window.genetta.setMediaPanelOpen(true);
+            window.setTimeout(() => focusFirstInScope(), 50);
           } else if (next === 'multiview') {
             void window.genetta.setMultiViewPanelOpen(true);
+            window.setTimeout(() => focusFirstInScope(), 50);
           } else {
             void window.genetta.setWebBarFocus(true);
+            window.setTimeout(() => focusWebBarInitial(delta === 1 ? 'next' : 'prev'), 50);
           }
-          window.setTimeout(() => focusFirstInScope(), 50);
           return;
         }
         return;
+      }
+
+      if (
+        liveTvOpenRef.current &&
+        !settingsOpenRef.current &&
+        document.querySelectorAll('.modal-backdrop').length === 0
+      ) {
+        window.dispatchEvent(new CustomEvent('genetta:livetv-activity'));
       }
 
       if (
@@ -233,15 +297,17 @@ export function App() {
         );
         return;
       }
-      if (action === 'menu') {
+      if (action === 'menu' || action === 'toggle-panel') {
         if (homeTourOpenRef.current) return;
         if (liveTvOpenRef.current) {
           window.dispatchEvent(
-            new CustomEvent('genetta:livetv-gamepad', { detail: 'menu' }),
+            new CustomEvent('genetta:livetv-gamepad', { detail: action }),
           );
           return;
         }
-        setSettingsOpen((prev) => !prev);
+        if (action === 'menu') {
+          setSettingsOpen((prev) => !prev);
+        }
         return;
       }
       if (action === 'prev-tab' || action === 'next-tab') {
@@ -305,6 +371,8 @@ export function App() {
       offKids();
       offWebActivity();
       offGamepad();
+      offGamepadInfo();
+      offWebBarEnter();
       if (focusIdleTimerRef.current !== null) {
         window.clearTimeout(focusIdleTimerRef.current);
         focusIdleTimerRef.current = null;
@@ -812,6 +880,7 @@ export function App() {
         {webState.multiView.panelOpen && !webState.isPip && (
           <MultiViewPanel
             webState={webState}
+            gamepadConnected={gamepadConnected}
             t={t}
             onSetLayout={(layout) => {
               void window.genetta.setMultiViewLayout(layout);
@@ -843,6 +912,7 @@ export function App() {
         {webState.panelOpen && !webState.isPip && (
           <MediaPanel
             webState={webState}
+            gamepadConnected={gamepadConnected}
             t={t}
             onControl={async (action, value) => {
               await window.genetta.controlMedia(action, value);
@@ -871,14 +941,12 @@ export function App() {
             onSetSleepTimer={(mins) => {
               void window.genetta.setSleepTimer(mins);
             }}
-            onEnterPip={() => {
-              void window.genetta.setPipMode(true);
-            }}
             onClose={() => {
               void window.genetta.setMediaPanelOpen(false);
             }}
           />
         )}
+        <GamepadSelectPicker t={t} />
         {toast && <div className="toast">{toast}</div>}
       </>
     );
@@ -966,6 +1034,7 @@ export function App() {
       ) : liveTvOpen && (appState.isIncognito || (activeProfile && !activeProfile.isKids)) ? (
         <LiveTvView
           t={t}
+          gamepadConnected={gamepadConnected}
           isFullscreen={webState.isFullscreen}
           isPip={webState.isPip}
           isIncognito={appState.isIncognito}
@@ -1090,6 +1159,8 @@ export function App() {
       )}
 
       {updateBannerNode}
+
+      <GamepadSelectPicker t={t} />
 
       {toast && <div className="toast">{toast}</div>}
     </>

@@ -14,7 +14,9 @@ function getScope(): ParentNode {
   if (liveTvMenu) return liveTvMenu;
   const sidePanel = document.querySelector('.media-panel');
   if (sidePanel) return sidePanel;
-  const webBarFocused = document.querySelector('.web-bar.gamepad-focused');
+  const webBarFocused = document.querySelector(
+    '.web-bar.gamepad-focused, .pip-bar.gamepad-focused',
+  );
   if (webBarFocused) return webBarFocused;
   return document.body;
 }
@@ -24,6 +26,61 @@ export function focusFirstInScope(): boolean {
   if (items.length === 0) return false;
   items[0].focus();
   items[0].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  return true;
+}
+
+export function stepScopeLinear(delta: -1 | 1): boolean {
+  const items = getFocusableElements();
+  if (items.length === 0) return false;
+  const active = document.activeElement as HTMLElement | null;
+  const idx = active ? items.indexOf(active) : -1;
+  const nextIdx =
+    idx === -1
+      ? delta === 1
+        ? 0
+        : items.length - 1
+      : (idx + delta + items.length) % items.length;
+  items[nextIdx].focus();
+  items[nextIdx].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  return true;
+}
+
+export function focusWebBarInitial(dir: 'prev' | 'next'): boolean {
+  const bar = document.querySelector(
+    '.web-bar.gamepad-focused, .pip-bar.gamepad-focused',
+  );
+  if (!bar) return false;
+  const items = Array.from(
+    bar.querySelectorAll<HTMLElement>('button:not(:disabled)'),
+  ).filter((el) => {
+    if (el.tabIndex < 0) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  });
+  if (items.length === 0) return false;
+  const activeTabBtn = bar.querySelector<HTMLElement>('.tab-item.active .tab-item-main');
+  const idx = activeTabBtn ? items.indexOf(activeTabBtn) : -1;
+  let target: HTMLElement;
+  if (idx !== -1) {
+    if (dir === 'next') {
+      const nextTab = bar.querySelector<HTMLElement>(
+        '.tab-item.active ~ .tab-item .tab-item-main',
+      );
+      if (nextTab && items.includes(nextTab)) {
+        target = nextTab;
+      } else {
+        target = items[(idx + 1) % items.length];
+      }
+    } else {
+      target = items[(idx - 1 + items.length) % items.length];
+    }
+  } else {
+    target = dir === 'next' ? items[0] : items[items.length - 1];
+  }
+  target.focus();
+  target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   return true;
 }
 
@@ -148,13 +205,9 @@ export function activateFocused(): void {
 
   if (active instanceof HTMLSelectElement) {
     active.focus();
-    if (typeof active.showPicker === 'function') {
-      try {
-        active.showPicker();
-      } catch {
-        active.click();
-      }
-    }
+    window.dispatchEvent(
+      new CustomEvent('genetta:open-select-picker', { detail: active }),
+    );
     return;
   }
 

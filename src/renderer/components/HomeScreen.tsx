@@ -8,6 +8,7 @@ import type {
   ContinueWatchingItem,
   ProfileSummary,
   RegionCode,
+  ServiceCategory,
   ServiceShortcut,
   ThemeMode,
   WebStatePayload,
@@ -95,10 +96,17 @@ export function HomeScreen({
   const [reordering, setReordering] = useState(false);
   const [draftShortcuts, setDraftShortcuts] = useState<ServiceShortcut[]>([]);
   const [savingReorder, setSavingReorder] = useState(false);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const [editingShortcutIdx, setEditingShortcutIdx] = useState<number | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editUrl, setEditUrl] = useState('');
+  const [editCategory, setEditCategory] = useState<ServiceCategory>('custom');
+  const [editError, setEditError] = useState('');
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const doneBtnRef = useRef<HTMLButtonElement | null>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const keepEditingBtnRef = useRef<HTMLButtonElement | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [addName, setAddName] = useState('');
   const [addUrl, setAddUrl] = useState('');
@@ -190,8 +198,25 @@ export function HomeScreen({
 
   const showGroupedSections = videoShortcuts.length > 0 && audioShortcuts.length > 0;
 
+  const hasReorderChanges = useMemo(() => {
+    if (!reordering) return false;
+    if (draftShortcuts.length !== profile.shortcuts.length) return true;
+    return draftShortcuts.some((item, i) => {
+      const orig = profile.shortcuts[i];
+      return (
+        !orig ||
+        item.id !== orig.id ||
+        item.name !== orig.name ||
+        item.url !== orig.url ||
+        item.category !== orig.category
+      );
+    });
+  }, [reordering, draftShortcuts, profile.shortcuts]);
+
   const startReordering = () => {
     setDraftShortcuts([...profile.shortcuts]);
+    setConfirmingDiscard(false);
+    setEditingShortcutIdx(null);
     setDraggedIndex(null);
     setDragOverIndex(null);
     setReordering(true);
@@ -207,45 +232,109 @@ export function HomeScreen({
     });
   };
 
-  const handleCancelReorder = () => {
+  const exitReorderClean = () => {
     setReordering(false);
     setDraftShortcuts([]);
+    setConfirmingDiscard(false);
+    setEditingShortcutIdx(null);
     setDraggedIndex(null);
     setDragOverIndex(null);
   };
 
+  const handleCancelReorder = () => {
+    if (hasReorderChanges && !confirmingDiscard) {
+      setConfirmingDiscard(true);
+      window.requestAnimationFrame(() => keepEditingBtnRef.current?.focus());
+      return;
+    }
+    exitReorderClean();
+  };
+
   const handleConfirmReorder = async () => {
-    if (savingReorder) return;
+    if (savingReorder || !hasReorderChanges) return;
     setSavingReorder(true);
     try {
       await onUpdateShortcuts(draftShortcuts);
-      setReordering(false);
-      setDraftShortcuts([]);
-      setDraggedIndex(null);
-      setDragOverIndex(null);
+      exitReorderClean();
     } finally {
       setSavingReorder(false);
     }
+  };
+
+  const openEditShortcut = (index: number) => {
+    const item = draftShortcuts[index];
+    if (!item) return;
+    setEditName(item.name);
+    setEditUrl(item.url);
+    setEditCategory(item.category);
+    setEditError('');
+    setEditingShortcutIdx(index);
+  };
+
+  const handleSaveShortcutEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingShortcutIdx === null) return;
+    const orig = draftShortcuts[editingShortcutIdx];
+    if (!orig) return;
+    const trimmedName = editName.trim();
+    if (!trimmedName) {
+      setEditError(t('onboarding.nameRequired'));
+      return;
+    }
+    let nextUrl = orig.url;
+    if (orig.isCustom) {
+      const cUrl = editUrl.trim();
+      const candidate = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(cUrl) ? cUrl : `https://${cUrl}`;
+      try {
+        const parsed = new URL(candidate);
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+          setEditError(t('common.errorProtocol'));
+          return;
+        }
+        nextUrl = parsed.toString();
+      } catch {
+        setEditError(t('common.errorInvalidUrl'));
+        return;
+      }
+    }
+    setDraftShortcuts((prev) =>
+      prev.map((item, idx) =>
+        idx === editingShortcutIdx
+          ? { ...item, name: trimmedName, url: nextUrl, category: editCategory }
+          : item,
+      ),
+    );
+    setEditingShortcutIdx(null);
+    setEditError('');
   };
 
   useEffect(() => {
     if (!reordering) return;
     const onHomeGamepad = (e: Event) => {
       const detail = (e as CustomEvent<string>).detail;
+      if (editingShortcutIdx !== null) return;
       if (detail === 'back') {
-        handleCancelReorder();
+        if (confirmingDiscard) {
+          setConfirmingDiscard(false);
+        } else {
+          handleCancelReorder();
+        }
         return;
       }
       if (detail === 'prev-tab') {
-        if (document.activeElement === cancelBtnRef.current) {
-          doneBtnRef.current?.focus();
+        if (confirmingDiscard) {
+          keepEditingBtnRef.current?.focus();
+        } else if (document.activeElement === cancelBtnRef.current) {
+          if (hasReorderChanges) doneBtnRef.current?.focus();
         } else {
           cancelBtnRef.current?.focus();
         }
         return;
       }
       if (detail === 'next-tab') {
-        if (document.activeElement === doneBtnRef.current) {
+        if (confirmingDiscard) {
+          keepEditingBtnRef.current?.focus();
+        } else if (document.activeElement === doneBtnRef.current || !hasReorderChanges) {
           cancelBtnRef.current?.focus();
         } else {
           doneBtnRef.current?.focus();
@@ -254,8 +343,17 @@ export function HomeScreen({
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !addModalOpen) {
+        if (editingShortcutIdx !== null) {
+          e.preventDefault();
+          setEditingShortcutIdx(null);
+          return;
+        }
         e.preventDefault();
-        handleCancelReorder();
+        if (confirmingDiscard) {
+          setConfirmingDiscard(false);
+        } else {
+          handleCancelReorder();
+        }
       }
     };
     window.addEventListener('genetta:home-gamepad', onHomeGamepad);
@@ -264,7 +362,7 @@ export function HomeScreen({
       window.removeEventListener('genetta:home-gamepad', onHomeGamepad);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [reordering, addModalOpen]);
+  }, [reordering, addModalOpen, editingShortcutIdx, confirmingDiscard, hasReorderChanges]);
 
   const swapShortcutIndices = (
     idxA: number,
@@ -439,6 +537,15 @@ export function HomeScreen({
                 }}
               >
                 ↓
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                title={t('home.editShortcut')}
+                aria-label={t('home.editShortcut')}
+                onClick={() => openEditShortcut(index)}
+              >
+                ✎
               </button>
               <button
                 type="button"
@@ -986,39 +1093,134 @@ export function HomeScreen({
         </div>
       )}
 
+      {editingShortcutIdx !== null && draftShortcuts[editingShortcutIdx] && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('home.editShortcut')}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingShortcutIdx(null);
+          }}
+        >
+          <form
+            className="modal-panel narrow"
+            onSubmit={handleSaveShortcutEdit}
+          >
+            <div className="modal-header">
+              <h2>{t('home.editShortcut')}</h2>
+              <button type="button" onClick={() => setEditingShortcutIdx(null)}>
+                {t('common.cancel')}
+              </button>
+            </div>
+            <div className="field">
+              <label htmlFor="edit-shortcut-name">{t('onboarding.nameLabel')}</label>
+              <input
+                id="edit-shortcut-name"
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+              />
+            </div>
+            {draftShortcuts[editingShortcutIdx].isCustom && (
+              <div className="field">
+                <label htmlFor="edit-shortcut-url">URL</label>
+                <input
+                  id="edit-shortcut-url"
+                  type="url"
+                  value={editUrl}
+                  onChange={(e) => setEditUrl(e.target.value)}
+                />
+              </div>
+            )}
+            <div className="field">
+              <label htmlFor="edit-shortcut-cat">{t('home.shortcutCategory')}</label>
+              <select
+                id="edit-shortcut-cat"
+                aria-label={t('home.shortcutCategory')}
+                value={editCategory}
+                onChange={(e) => setEditCategory(e.target.value as ServiceCategory)}
+              >
+                <option value="movies">{t('category.movies')}</option>
+                <option value="live">{t('category.live')}</option>
+                <option value="sports">{t('category.sports')}</option>
+                <option value="anime">{t('category.anime')}</option>
+                <option value="music">{t('category.music')}</option>
+                <option value="selfhosted">{t('category.selfhosted')}</option>
+                <option value="custom">{t('category.custom')}</option>
+              </select>
+            </div>
+            {editError && <p className="field-error">{editError}</p>}
+            <div className="modal-footer">
+              <button type="button" onClick={() => setEditingShortcutIdx(null)}>
+                {t('common.cancel')}
+              </button>
+              <button type="submit" className="primary">
+                {t('common.save')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {reordering && (
         <div
           className="reorder-dock"
           role="toolbar"
           aria-label={t('home.reorder')}
         >
-          <button
-            ref={cancelBtnRef}
-            type="button"
-            className="reorder-dock-btn"
-            disabled={savingReorder}
-            onClick={handleCancelReorder}
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-            <span>{t('common.cancel')}</span>
-          </button>
-          <button
-            ref={doneBtnRef}
-            type="button"
-            className="primary reorder-dock-btn"
-            disabled={savingReorder}
-            onClick={() => {
-              void handleConfirmReorder();
-            }}
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-            <span>{t('common.done')}</span>
-          </button>
+          {confirmingDiscard ? (
+            <>
+              <span className="reorder-dock-msg">
+                {t('home.discardReorderConfirm')}
+              </span>
+              <button
+                ref={keepEditingBtnRef}
+                type="button"
+                className="reorder-dock-btn"
+                onClick={() => setConfirmingDiscard(false)}
+              >
+                {t('home.keepEditing')}
+              </button>
+              <button
+                type="button"
+                className="danger reorder-dock-btn"
+                onClick={exitReorderClean}
+              >
+                {t('home.discardChanges')}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                ref={cancelBtnRef}
+                type="button"
+                className="reorder-dock-btn"
+                disabled={savingReorder}
+                onClick={handleCancelReorder}
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+                <span>{t('common.cancel')}</span>
+              </button>
+              <button
+                ref={doneBtnRef}
+                type="button"
+                className="primary reorder-dock-btn"
+                disabled={savingReorder || !hasReorderChanges}
+                onClick={() => {
+                  void handleConfirmReorder();
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span>{t('common.done')}</span>
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

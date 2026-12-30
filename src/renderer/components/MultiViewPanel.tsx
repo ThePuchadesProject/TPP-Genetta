@@ -8,6 +8,7 @@ import type {
 
 interface MultiViewPanelProps {
   webState: WebStatePayload;
+  gamepadConnected: boolean;
   t: (key: string, params?: Record<string, string | number>) => string;
   onSetLayout: (layout: MultiViewLayout) => void;
   onAssignSlot: (slotIndex: number, tabId: string) => void;
@@ -273,6 +274,7 @@ function LayoutIcon({ layout }: { layout: MultiViewLayout }) {
 
 export function MultiViewPanel({
   webState,
+  gamepadConnected,
   t,
   onSetLayout,
   onAssignSlot,
@@ -311,15 +313,25 @@ export function MultiViewPanel({
     >
       <div className="media-panel-header">
         <strong>{t('multiview.title')}</strong>
-        <button
-          type="button"
-          className="icon-btn"
-          title={t('common.close')}
-          aria-label={t('common.close')}
-          onClick={onClose}
-        >
-          ✕
-        </button>
+        <div className="row-inline">
+          {gamepadConnected && (
+            <span
+              className="gamepad-hint-pill"
+              title={t('controls.l1r1SwitchHint')}
+            >
+              L1 / R1
+            </span>
+          )}
+          <button
+            type="button"
+            className="icon-btn"
+            title={t('common.close')}
+            aria-label={t('common.close')}
+            onClick={onClose}
+          >
+            ✕
+          </button>
+        </div>
       </div>
 
       {/* Layouts */}

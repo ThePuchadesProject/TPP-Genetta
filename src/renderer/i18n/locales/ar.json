@@ -402,5 +402,13 @@
   "region.tr": "تركيا",
   "about.creatorTitle": "عن المطوّر",
   "about.creatorRole": "مطوّر Full-Stack ومهندس حلول",
-  "about.creatorBio": "من فالنسيا، إسبانيا. يركز على دورة حياة البرمجيات الكاملة: من واجهات React السلسة إلى معمارية الخلفية وواجهات REST API وقواعد البيانات العلائقية والحاويات ونشر خوادم Linux."
+  "about.creatorBio": "من فالنسيا، إسبانيا. يركز على دورة حياة البرمجيات الكاملة: من واجهات React السلسة إلى معمارية الخلفية وواجهات REST API وقواعد البيانات العلائقية والحاويات ونشر خوادم Linux.",
+  "about.viewReleases": "ملاحظات الإصدار",
+  "home.editShortcut": "تعديل الاختصار",
+  "home.shortcutCategory": "الفئة",
+  "home.discardReorderConfirm": "تجاهل التغييرات غير المحفوظة؟",
+  "home.keepEditing": "متابعة التعديل",
+  "home.discardChanges": "تجاهل",
+  "controls.l1r1SwitchHint": "استخدم L1 / R1 للتبديل بين اللوحات والشريط العلوي",
+  "controls.selectOptionTitle": "اختر خياراً"
 }

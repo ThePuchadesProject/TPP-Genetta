@@ -402,5 +402,13 @@
   "region.tr": "土耳其",
   "about.creatorTitle": "关于作者",
   "about.creatorRole": "全栈开发者与解决方案架构师",
-  "about.creatorBio": "位于西班牙瓦伦西亚。专注于软件完整生命周期：从流畅的 React 界面到后端架构、REST API、关系型数据库、容器化以及 Linux 生产环境部署。"
+  "about.creatorBio": "位于西班牙瓦伦西亚。专注于软件完整生命周期：从流畅的 React 界面到后端架构、REST API、关系型数据库、容器化以及 Linux 生产环境部署。",
+  "about.viewReleases": "更新日志",
+  "home.editShortcut": "编辑快捷方式",
+  "home.shortcutCategory": "分类",
+  "home.discardReorderConfirm": "是否放弃未保存的更改？",
+  "home.keepEditing": "继续编辑",
+  "home.discardChanges": "放弃",
+  "controls.l1r1SwitchHint": "使用 L1 / R1 在面板和顶部栏之间切换",
+  "controls.selectOptionTitle": "选择一项"
 }

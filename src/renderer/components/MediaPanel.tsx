@@ -9,6 +9,7 @@ import {
 
 interface MediaPanelProps {
   webState: WebStatePayload;
+  gamepadConnected: boolean;
   t: (key: string, params?: Record<string, string | number>) => string;
   onControl: (action: MediaControlAction, value?: number) => Promise<void>;
   onFilterChange: (filter: ImageFilterProfile) => void;
@@ -19,7 +20,6 @@ interface MediaPanelProps {
   onSoloAudio: () => void;
   onUnmuteAll: () => void;
   onSetSleepTimer: (minutes: number | null) => void;
-  onEnterPip: () => void;
   onClose: () => void;
 }
 
@@ -35,6 +35,7 @@ function formatRemaining(endsAt: number, now: number): string {
 
 export function MediaPanel({
   webState,
+  gamepadConnected,
   t,
   onControl,
   onFilterChange,
@@ -45,7 +46,6 @@ export function MediaPanel({
   onSoloAudio,
   onUnmuteAll,
   onSetSleepTimer,
-  onEnterPip,
   onClose,
 }: MediaPanelProps) {
   const [stats, setStats] = useState<VideoStatsPayload | null>(null);
@@ -102,15 +102,14 @@ export function MediaPanel({
       <div className="media-panel-header">
         <strong>{t('media.panelTitle')}</strong>
         <div className="row-inline">
-          <button
-            type="button"
-            className="web-nav-btn"
-            disabled={isMultiView}
-            title={isMultiView ? t('multiview.pipDisabled') : undefined}
-            onClick={onEnterPip}
-          >
-            {t('web.pip')}
-          </button>
+          {gamepadConnected && (
+            <span
+              className="gamepad-hint-pill"
+              title={t('controls.l1r1SwitchHint')}
+            >
+              L1 / R1
+            </span>
+          )}
           <button
             type="button"
             className="icon-btn"

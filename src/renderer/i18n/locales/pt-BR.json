@@ -402,5 +402,13 @@
   "region.tr": "Turquia",
   "about.creatorTitle": "Sobre o criador",
   "about.creatorRole": "Desenvolvedor Full-Stack e Arquiteto de Soluções",
-  "about.creatorBio": "De Valência, Espanha. Focado no ciclo de vida completo do software: de interfaces fluidas em React a arquitetura backend, APIs REST, bancos de dados relacionais, contêineres e deploys em servidores Linux."
+  "about.creatorBio": "De Valência, Espanha. Focado no ciclo de vida completo do software: de interfaces fluidas em React a arquitetura backend, APIs REST, bancos de dados relacionais, contêineres e deploys em servidores Linux.",
+  "about.viewReleases": "Notas da versão",
+  "home.editShortcut": "Editar atalho",
+  "home.shortcutCategory": "Categoria",
+  "home.discardReorderConfirm": "Descartar alterações não salvas?",
+  "home.keepEditing": "Continuar editando",
+  "home.discardChanges": "Descartar",
+  "controls.l1r1SwitchHint": "Use L1 / R1 para alternar entre painéis e a barra superior",
+  "controls.selectOptionTitle": "Escolher opção"
 }

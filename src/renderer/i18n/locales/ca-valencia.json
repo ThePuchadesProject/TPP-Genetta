@@ -402,5 +402,13 @@
   "region.tr": "Turquia",
   "about.creatorTitle": "Sobre el creador",
   "about.creatorRole": "Desenvolupador Full-Stack i Arquitecte de Solucions",
-  "about.creatorBio": "Des de València, Espanya. Enfocat en el cicle de vida complet del programari: des d’interfícies fluides en React fins a backend, API REST, bases de dades relacionals, contenidors i desplegaments en servidors Linux."
+  "about.creatorBio": "Des de València, Espanya. Enfocat en el cicle de vida complet del programari: des d’interfícies fluides en React fins a backend, API REST, bases de dades relacionals, contenidors i desplegaments en servidors Linux.",
+  "about.viewReleases": "Novetats",
+  "home.editShortcut": "Editar accés",
+  "home.shortcutCategory": "Categoria",
+  "home.discardReorderConfirm": "Descartar els canvis?",
+  "home.keepEditing": "Seguir editant",
+  "home.discardChanges": "Descartar",
+  "controls.l1r1SwitchHint": "Usa L1 / R1 per a canviar entre panells i la barra superior",
+  "controls.selectOptionTitle": "Triar opció"
 }

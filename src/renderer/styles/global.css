@@ -1245,6 +1245,13 @@ button.catalog-item.selected:hover:not(:disabled) {
   object-fit: contain;
 }
 
+.about-creator-logo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 .about-creator-card {
   display: flex;
   flex-direction: column;
@@ -2273,8 +2280,70 @@ video.livetv-video::cue {
   opacity: 0;
 }
 
-.web-bar.gamepad-focused {
+.web-bar.gamepad-focused,
+.pip-bar.gamepad-focused {
   box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.gamepad-hint-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.reorder-dock-msg {
+  font-size: 0.9rem;
+  color: var(--text);
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.select-picker-backdrop {
+  z-index: 70;
+}
+
+.select-picker-panel {
+  max-height: min(75vh, 520px);
+}
+
+.select-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  max-height: min(56vh, 390px);
+  padding-inline-end: 2px;
+}
+
+.select-picker-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: start;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+}
+
+.select-picker-option.option-active {
+  border-color: var(--accent);
+}
+
+.select-picker-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .multiview-empty-slot {

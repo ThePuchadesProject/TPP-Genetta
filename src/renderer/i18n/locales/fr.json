@@ -402,5 +402,13 @@
   "region.tr": "Turquie",
   "about.creatorTitle": "À propos du créateur",
   "about.creatorRole": "Développeur Full-Stack et Architecte Solutions",
-  "about.creatorBio": "Basé à Valence, Espagne. Axé sur le cycle de vie complet du logiciel : des interfaces React fluides à l’architecture backend, API REST, bases de données relationnelles, conteneurs et déploiements Linux."
+  "about.creatorBio": "Basé à Valence, Espagne. Axé sur le cycle de vie complet du logiciel : des interfaces React fluides à l’architecture backend, API REST, bases de données relationnelles, conteneurs et déploiements Linux.",
+  "about.viewReleases": "Notes de version",
+  "home.editShortcut": "Modifier le raccourci",
+  "home.shortcutCategory": "Catégorie",
+  "home.discardReorderConfirm": "Annuler les modifications ?",
+  "home.keepEditing": "Continuer",
+  "home.discardChanges": "Annuler",
+  "controls.l1r1SwitchHint": "Utilisez L1 / R1 pour basculer entre les panneaux et la barre supérieure",
+  "controls.selectOptionTitle": "Choisir une option"
 }

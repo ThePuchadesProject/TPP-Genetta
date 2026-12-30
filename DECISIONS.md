@@ -209,3 +209,12 @@ Registro cronológico de decisiones técnicas y de producto de **TPP Genetta**.
   - Ampliar de 18 a **20 idiomas** incorporando **Русский (`ru`)** y **Türkçe (`tr`)** con traducciones completas (404 claves), cabeceras `Accept-Language` por perfil, catálogos regionales (`Kinopoisk`, `Okko`, `Ivi`, `VK Video`, `Yandex Music` / `BluTV`, `Exxen`, `GAİN`, `TOD`, `tabii`) y `README.ru.md` / `README.tr.md` enlazados desde todos los README.
 - **Motivo:** Dar visibilidad al autor del proyecto en la propia app y cubrir dos de las comunidades más grandes de Steam/Steam Deck y Linux aún pendientes.
 - **Estado:** Aprobada (2026-12-30).
+
+### v0.3.7: logos separados en Acerca de, editor de accesos y revisión exhaustiva de mando
+- **Decisión:**
+  - Usar el icono de la app (`genetta-2048.png`) en la cabecera de *Acerca de* y `logotpp.png` dentro de la tarjeta *Sobre el creador*, añadiendo también acceso directo a las **Releases** en GitHub (`system:open-external` `'releases'`).
+  - En modo **Ordenar**, añadir botón **`✎` Editar** (renombrar, cambiar categoría Vídeo/Audio y URL en accesos personalizados), desactivar **Hecho** si no hay cambios reales y pedir confirmación en la barra flotante al cancelar con cambios sin guardar.
+  - Quitar el botón redundante de **PiP** en la cabecera de `Panel` (se mantiene en `WebBar`, barra de `LiveTvView`, `Alt+I` y `R3`) y mostrar una etiqueta discreta **`L1 / R1`** en las cabeceras cuando hay mando conectado.
+  - Rehacer la navegación por mando: **`GamepadSelectPicker`** global para los 17 `<select>` de la app (incluido *Todos los grupos* en TV en directo), **`L1/R1`** para recorrer `WebBar` / barra de `LiveTvView` / OSD (revelando la barra temporalmente en pantalla completa) y alternar entre paneles, y acción `'toggle-panel'` (`Y`) para abrir y cerrar `Panel` en cualquier vista.
+- **Motivo:** Corregir los bloqueos reales detectados al usar mando (grupos M3U, `L1/R1` en web/TV, `Y` en paneles), eliminar redundancias y redondear el flujo de edición de accesos.
+- **Estado:** Aprobada (2026-12-30).

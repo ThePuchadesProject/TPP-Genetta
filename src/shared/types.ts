@@ -189,6 +189,7 @@ export type GamepadUiAction =
   | 'back'
   | 'prev-tab'
   | 'next-tab'
+  | 'toggle-panel'
   | 'menu';
 
 export type UpdateStatus =

@@ -135,6 +135,7 @@ let webVisible = false;
 let webBarVisible = true;
 let mediaPanelOpen = false;
 let webBarGamepadFocused = false;
+let webBarRevealedForGamepad = false;
 let lastWebActivitySentAt = 0;
 let overlayFocusIdle = false;
 let overlayFocusIdleTimer: NodeJS.Timeout | null = null;
@@ -491,12 +492,21 @@ function handleGamepadWebButton(btn: GamepadWebButton): void {
     }
     return;
   }
-  if (btn === 'prev-tab') {
-    cycleTab(-1);
-    return;
-  }
-  if (btn === 'next-tab') {
-    cycleTab(1);
+  if (btn === 'prev-tab' || btn === 'next-tab') {
+    const dir: 'prev' | 'next' = btn === 'next-tab' ? 'next' : 'prev';
+    if (!pipMode && !webBarVisible) {
+      webBarVisible = true;
+      webBarRevealedForGamepad = true;
+    }
+    mediaPanelOpen = false;
+    multiViewPanelOpen = false;
+    webBarGamepadFocused = true;
+    updateWebViewBounds();
+    emitWebState();
+    mainWindow?.webContents.focus();
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('gamepad:webbar-enter', dir);
+    }
     return;
   }
   if (btn === 'home') {
@@ -1352,6 +1362,7 @@ function destroyAllTabs(): void {
   webBarVisible = true;
   mediaPanelOpen = false;
   webBarGamepadFocused = false;
+  webBarRevealedForGamepad = false;
   multiViewLayout = 'single';
   multiViewPanelOpen = false;
   multiViewSlotTabIds = [];
@@ -1455,6 +1466,7 @@ function returnToHome(): void {
   mediaPanelOpen = false;
   multiViewPanelOpen = false;
   webBarGamepadFocused = false;
+  webBarRevealedForGamepad = false;
   webVisible = false;
   webBarVisible = true;
   updateWebViewBounds();
@@ -1476,6 +1488,7 @@ function setFullscreenMode(next: boolean): void {
   mainWindow.setFullScreenable(true);
   mainWindow.setFullScreen(next);
   webBarVisible = !next;
+  webBarRevealedForGamepad = false;
   updateWebViewBounds();
   emitWebState();
   const timer = setTimeout(() => {
@@ -2003,6 +2016,11 @@ function createTabForProfile(
   wc.on('focus', () => {
     if (webBarGamepadFocused) {
       webBarGamepadFocused = false;
+      if (webBarRevealedForGamepad && mainWindow?.isFullScreen()) {
+        webBarVisible = false;
+        webBarRevealedForGamepad = false;
+        updateWebViewBounds();
+      }
       emitWebState();
     }
     if (
@@ -2692,15 +2710,24 @@ function registerIpcHandlers(): void {
     return true;
   });
 
-  const ALLOWED_EXTERNAL_LINKS: Record<'github' | 'linkedin' | 'website', string> = {
-    github: 'https://github.com/ThePuchadesProject/TPP-Genetta'.replace(/\/TPP-Genetta$/, ''),
+  const ALLOWED_EXTERNAL_LINKS: Record<
+    'github' | 'linkedin' | 'website' | 'releases',
+    string
+  > = {
+    github: 'https://github.com/ThePuchadesProject',
     linkedin: 'https://www.linkedin.com/in/joselupuchades/',
     website: 'https://thepuchadesproject.com',
+    releases: 'https://github.com/ThePuchadesProject/TPP-Genetta/releases',
   };
 
   ipcMain.handle('system:open-external', async (event, target: unknown) => {
     assertTrustedIpcSender(event);
-    if (target !== 'github' && target !== 'linkedin' && target !== 'website') {
+    if (
+      target !== 'github' &&
+      target !== 'linkedin' &&
+      target !== 'website' &&
+      target !== 'releases'
+    ) {
       return false;
     }
     await shell.openExternal(ALLOWED_EXTERNAL_LINKS[target]);
@@ -2745,22 +2772,28 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('web:set-bar-focus', (event, focused: unknown) => {
     assertTrustedIpcSender(event);
-    const next =
-      Boolean(focused) &&
-      webVisible &&
-      !pipMode &&
-      webBarVisible &&
-      !mainWindow?.isFullScreen();
+    const next = Boolean(focused) && webVisible;
     webBarGamepadFocused = next;
     if (next) {
+      if (!pipMode && !webBarVisible) {
+        webBarVisible = true;
+        webBarRevealedForGamepad = true;
+      }
       mediaPanelOpen = false;
       multiViewPanelOpen = false;
       updateWebViewBounds();
       mainWindow?.webContents.focus();
-    } else if (webVisible && !mediaPanelOpen && !multiViewPanelOpen && activeTabId) {
-      const tab = tabs.get(activeTabId);
-      if (tab && !tab.view.webContents.isDestroyed()) {
-        tab.view.webContents.focus();
+    } else {
+      if (webBarRevealedForGamepad && mainWindow?.isFullScreen()) {
+        webBarVisible = false;
+        webBarRevealedForGamepad = false;
+        updateWebViewBounds();
+      }
+      if (webVisible && !mediaPanelOpen && !multiViewPanelOpen && activeTabId) {
+        const tab = tabs.get(activeTabId);
+        if (tab && !tab.view.webContents.isDestroyed()) {
+          tab.view.webContents.focus();
+        }
       }
     }
     emitWebState();

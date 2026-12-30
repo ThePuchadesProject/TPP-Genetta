@@ -106,7 +106,7 @@ contextBridge.exposeInMainWorld('genetta', {
   },
   addToSteam: () => ipcRenderer.invoke('system:add-to-steam'),
   openIssuesPage: () => ipcRenderer.invoke('system:open-issues'),
-  openExternalLink: (target: 'github' | 'linkedin' | 'website') =>
+  openExternalLink: (target: 'github' | 'linkedin' | 'website' | 'releases') =>
     ipcRenderer.invoke('system:open-external', target),
   copyDiagnostics: () => ipcRenderer.invoke('system:copy-diagnostics'),
   getUpdateState: () => ipcRenderer.invoke('updater:get-state'),
@@ -121,6 +121,11 @@ contextBridge.exposeInMainWorld('genetta', {
     const listener = (_event: Electron.IpcRendererEvent, action: GamepadUiAction) => cb(action);
     ipcRenderer.on('gamepad:action', listener);
     return () => ipcRenderer.removeListener('gamepad:action', listener);
+  },
+  onGamepadWebBarEnter: (cb: (dir: 'prev' | 'next') => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, dir: 'prev' | 'next') => cb(dir);
+    ipcRenderer.on('gamepad:webbar-enter', listener);
+    return () => ipcRenderer.removeListener('gamepad:webbar-enter', listener);
   },
   getGamepadInfo: () => ipcRenderer.invoke('gamepad:get-info'),
   setGamepadCapture: (enabled: boolean) => ipcRenderer.invoke('gamepad:set-capture', enabled),

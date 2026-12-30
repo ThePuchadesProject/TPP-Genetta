@@ -402,5 +402,13 @@
   "region.tr": "튀르키예",
   "about.creatorTitle": "제작자 소개",
   "about.creatorRole": "풀스택 개발자 & 솔루션 아키텍트",
-  "about.creatorBio": "스페인 발렌시아 기반. 매끄러운 React 인터페이스부터 백엔드 아키텍처, REST API, 관계형 데이터베이스, 컨테이너화, Linux 운영 배포까지 소프트웨어 전체 수명 주기에 집중합니다."
+  "about.creatorBio": "스페인 발렌시아 기반. 매끄러운 React 인터페이스부터 백엔드 아키텍처, REST API, 관계형 데이터베이스, 컨테이너화, Linux 운영 배포까지 소프트웨어 전체 수명 주기에 집중합니다.",
+  "about.viewReleases": "릴리스 노트",
+  "home.editShortcut": "바로가기 편집",
+  "home.shortcutCategory": "카테고리",
+  "home.discardReorderConfirm": "저장하지 않은 변경 사항을 버릴까요?",
+  "home.keepEditing": "계속 편집",
+  "home.discardChanges": "버리기",
+  "controls.l1r1SwitchHint": "L1 / R1로 패널과 상단 바 사이를 전환합니다",
+  "controls.selectOptionTitle": "옵션 선택"
 }

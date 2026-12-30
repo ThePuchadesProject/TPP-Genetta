@@ -41,7 +41,7 @@ export function WebBar({
 
   if (webState.isPip) {
     return (
-      <header className="pip-bar">
+      <header className={`pip-bar ${webState.webBarFocused ? 'gamepad-focused' : ''}`}>
         <span className="pip-title" title={activeTab?.url}>
           {activeTab?.title ?? 'TPP Genetta'}
         </span>
