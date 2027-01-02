@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_IMAGE_FILTER,
-  IMAGE_FILTER_PRESETS,
   type ImageFilterProfile,
   type LocalEmbeddedAudioTrack,
   type LocalEmbeddedSubtitleTrack,
@@ -9,22 +8,19 @@ import {
   type LocalMediaProbeResult,
   type LocaleCode,
   type OnlineSubtitleResult,
-  type VideoFitMode,
 } from '../../shared/types.js';
+import {
+  formatBytes,
+  formatTime,
+  getAudioContextCtor,
+  getVideoAudioTracks,
+  parseWebVttCues,
+  type ParsedCue,
+} from '../media/playerUtils';
+import LocalPlayerPanel from './LocalPlayerPanel';
+import LocalPlayerQueueDrawer from './LocalPlayerQueueDrawer';
 
-interface ChromiumAudioTrack {
-  id: string;
-  label: string;
-  language: string;
-  enabled: boolean;
-}
-
-interface ChromiumAudioTrackList {
-  length: number;
-  [index: number]: ChromiumAudioTrack;
-}
-
-interface LocalPlayerViewProps {
+type LocalPlayerViewProps = {
   t: (key: string, params?: Record<string, string | number>) => string;
   profileLocale: LocaleCode;
   hasOpenSubtitlesApiKey: boolean;
@@ -37,28 +33,6 @@ interface LocalPlayerViewProps {
   onClose: () => void;
   onToggleFullscreen: () => void;
 }
-
-const SUBTITLE_LANG_OPTIONS: ReadonlyArray<{ code: string; label: string }> = [
-  { code: 'es', label: 'Español (ES)' },
-  { code: 'en', label: 'English (EN)' },
-  { code: 'ca', label: 'Català / Valencià (CA)' },
-  { code: 'eu', label: 'Euskara (EU)' },
-  { code: 'gl', label: 'Galego (GL)' },
-  { code: 'fr', label: 'Français (FR)' },
-  { code: 'de', label: 'Deutsch (DE)' },
-  { code: 'it', label: 'Italiano (IT)' },
-  { code: 'pt-pt', label: 'Português (PT)' },
-  { code: 'pt-br', label: 'Português (BR)' },
-  { code: 'nl', label: 'Nederlands (NL)' },
-  { code: 'ja', label: '日本語 (JA)' },
-  { code: 'ko', label: '한국어 (KO)' },
-  { code: 'zh-cn', label: '中文 (ZH)' },
-  { code: 'pl', label: 'Polski (PL)' },
-  { code: 'ar', label: 'العربية (AR)' },
-  { code: 'ru', label: 'Русский (RU)' },
-  { code: 'tr', label: 'Türkçe (TR)' },
-  { code: 'all', label: '*' },
-];
 
 function localeToSubLang(locale: LocaleCode): string {
   switch (locale) {
@@ -84,6 +58,15 @@ function localeToSubLang(locale: LocaleCode): string {
     case 'tr': return 'tr';
     default: return 'en';
   }
+}
+
+function buildTranscodedAudioUrl(
+  token: string,
+  streamIndex: number,
+  startSeconds: number,
+): string {
+  const safeStart = Number.isFinite(startSeconds) && startSeconds > 0 ? startSeconds : 0;
+  return `genetta-media://audio/${encodeURIComponent(token)}/${streamIndex}?t=${safeStart.toFixed(2)}`;
 }
 
 function formatEmbeddedAudioLabel(
@@ -114,87 +97,7 @@ function formatEmbeddedSubLabel(
   return flags.length > 0 ? `${parts.join(' · ')} (${flags.join(' ')})` : parts.join(' · ');
 }
 
-interface ParsedCue {
-  start: number;
-  end: number;
-  lines: string[];
-}
-
-const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
-const TIMER_OPTIONS: Array<number | null> = [null, 15, 30, 60];
-
-function formatTime(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const r = s % 60;
-  if (h > 0) {
-    return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-  }
-  return `${m}:${String(r).padStart(2, '0')}`;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-}
-
-function formatRemaining(endsAt: number, now: number): string {
-  const sec = Math.max(0, Math.ceil((endsAt - now) / 1000));
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-function parseTimestamp(ts: string): number {
-  const clean = ts.trim().replace(',', '.');
-  const parts = clean.split(':').map(Number);
-  if (parts.some((n) => !Number.isFinite(n))) return 0;
-  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  if (parts.length === 2) return parts[0] * 60 + parts[1];
-  return 0;
-}
-
-function sanitizeCueLines(lines: string[]): string[] {
-  return lines
-    .map((raw) =>
-      raw
-        .replace(/<[^>]+>/g, '')
-        .replace(/&nbsp;/gi, ' ')
-        .replace(/&amp;/gi, '&')
-        .replace(/&lt;/gi, '<')
-        .replace(/&gt;/gi, '>')
-        .replace(/&quot;/gi, '"')
-        .replace(/&#39;/gi, "'")
-        .trim(),
-    )
-    .filter(Boolean);
-}
-
-function parseWebVttCues(vttText: string): ParsedCue[] {
-  const blocks = vttText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split(/\n\s*\n/);
-  const cues: ParsedCue[] = [];
-  for (const block of blocks) {
-    const lines = block.split('\n').map((l) => l.trimEnd());
-    const timingIdx = lines.findIndex((l) => l.includes('-->'));
-    if (timingIdx === -1) continue;
-    const timingLine = lines[timingIdx];
-    const [startRaw, endRest] = timingLine.split('-->');
-    if (!startRaw || !endRest) continue;
-    const endRaw = endRest.trim().split(/\s+/)[0];
-    const start = parseTimestamp(startRaw);
-    const end = parseTimestamp(endRaw);
-    const textLines = sanitizeCueLines(lines.slice(timingIdx + 1));
-    if (end > start && textLines.length > 0) {
-      cues.push({ start, end, lines: textLines });
-    }
-  }
-  return cues;
-}
-
-export function LocalPlayerView({
+export default function LocalPlayerView({
   t,
   profileLocale,
   hasOpenSubtitlesApiKey,
@@ -210,6 +113,7 @@ export function LocalPlayerView({
   const [queue, setQueue] = useState<LocalMediaItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [openMenu, setOpenMenu] = useState<'none' | 'queue' | 'panel'>('none');
+  const [barHint, setBarHint] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
   const [paused, setPaused] = useState(true);
@@ -233,6 +137,7 @@ export function LocalPlayerView({
     Array<{ index: number; label: string; language: string; enabled: boolean }>
   >([]);
   const [activeNativeAudioIdx, setActiveNativeAudioIdx] = useState(0);
+  const [transcodedStreamIndex, setTranscodedStreamIndex] = useState<number | null>(null);
   const [nativeTextTracks, setNativeTextTracks] = useState<
     Array<{ index: number; label: string; language: string }>
   >([]);
@@ -256,15 +161,21 @@ export function LocalPlayerView({
   });
   const [audioBoost, setAudioBoost] = useState(1);
   const [audioNightMode, setAudioNightMode] = useState(false);
+  const [audioVoiceBoost, setAudioVoiceBoost] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
+  const transcodedAudioRef = useRef<HTMLAudioElement | null>(null);
   const osdHoveredRef = useRef(false);
   const hideTimerRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const pendingResumeSecRef = useRef<number | null>(null);
+  const manualSubtitleLoadedRef = useRef(false);
+  const lastProgressSaveAtRef = useRef(0);
   const audioGainRef = useRef<GainNode | null>(null);
   const audioCompRef = useRef<DynamicsCompressorNode | null>(null);
+  const audioVoiceRef = useRef<BiquadFilterNode | null>(null);
   const audioElConnectedRef = useRef<HTMLMediaElement | null>(null);
   const audioSrcNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
 
@@ -287,11 +198,14 @@ export function LocalPlayerView({
     });
     const offSleep = window.genetta.onSleepTimerFired(() => {
       mediaRef.current?.pause();
+      transcodedAudioRef.current?.pause();
       void window.genetta.setLocalMediaPlaying(false);
     });
     return () => {
       mounted = false;
       offSleep();
+      transcodedAudioRef.current?.pause();
+      transcodedAudioRef.current?.removeAttribute('src');
       void window.genetta.setLocalMediaPlaying(false);
       void window.genetta.setLocalMediaActive(false);
       if (audioCtxRef.current) {
@@ -299,6 +213,7 @@ export function LocalPlayerView({
         audioCtxRef.current = null;
         audioGainRef.current = null;
         audioCompRef.current = null;
+        audioVoiceRef.current = null;
         audioElConnectedRef.current = null;
         audioSrcNodeRef.current = null;
       }
@@ -318,6 +233,11 @@ export function LocalPlayerView({
 
   // Reset per-item playback state and load sibling subtitle automatically.
   useEffect(() => {
+    const itemId = activeItem?.id ?? null;
+    manualSubtitleLoadedRef.current = false;
+    pendingResumeSecRef.current = null;
+    lastProgressSaveAtRef.current = 0;
+
     setPlayError(null);
     setCurrentTime(0);
     setDuration(0);
@@ -335,7 +255,13 @@ export function LocalPlayerView({
     setProbeResult(null);
     setNativeAudioTracks([]);
     setActiveNativeAudioIdx(0);
+    setTranscodedStreamIndex(null);
     setNativeTextTracks([]);
+    if (transcodedAudioRef.current) {
+      transcodedAudioRef.current.pause();
+      transcodedAudioRef.current.removeAttribute('src');
+      transcodedAudioRef.current.load();
+    }
     setExtractingSubIdx(null);
     setSubExtractError(null);
     setSubSearchOpen(false);
@@ -348,21 +274,48 @@ export function LocalPlayerView({
     setSubSearchQuery('');
 
     let cancelled = false;
-    if (activeItem && activeItem.kind === 'video') {
-      void window.genetta.probeLocalMedia(activeItem.id).then((res) => {
+    if (activeItem) {
+      void window.genetta.probeLocalMedia(activeItem.id, profileLocale).then((res) => {
         if (cancelled) return;
-        setProbeResult({
-          ffprobeAvailable: res.ffprobeAvailable,
-          audioTracks: res.audioTracks,
-          subtitleTracks: res.subtitleTracks,
-        });
-        const pq = res.parsedQuery;
-        if (pq.isEpisode && pq.season && pq.episode) {
-          setSubSearchQuery(
-            `${pq.query} S${String(pq.season).padStart(2, '0')}E${String(pq.episode).padStart(2, '0')}`,
-          );
-        } else {
-          setSubSearchQuery(pq.query || activeItem.name);
+        if (activeItem.kind === 'video') {
+          setProbeResult({
+            ffprobeAvailable: res.ffprobeAvailable,
+            audioTracks: res.audioTracks,
+            subtitleTracks: res.subtitleTracks,
+          });
+          const defaultTrack =
+            res.audioTracks.find((track) => track.isDefault) ?? res.audioTracks[0] ?? null;
+          if (defaultTrack && !defaultTrack.chromiumSupported) {
+            // Chromium cannot decode AC-3/E-AC-3/DTS natively, so route audio via FFmpeg.
+            setTranscodedStreamIndex(defaultTrack.streamIndex);
+          }
+          if (res.sidecarSubtitle && !manualSubtitleLoadedRef.current) {
+            setSubtitleName(res.sidecarSubtitle.name);
+            setSubtitleCues(parseWebVttCues(res.sidecarSubtitle.vttText));
+            setActiveSubKey('auto');
+          }
+          const pq = res.parsedQuery;
+          if (pq.isEpisode && pq.season && pq.episode) {
+            setSubSearchQuery(
+              `${pq.query} S${String(pq.season).padStart(2, '0')}E${String(pq.episode).padStart(2, '0')}`,
+            );
+          } else {
+            setSubSearchQuery(pq.query || activeItem.name);
+          }
+        }
+        if (typeof res.resumePositionSec === 'number' && res.resumePositionSec >= 10) {
+          const mediaEl = mediaRef.current;
+          if (mediaEl && mediaEl.readyState >= 1) {
+            const safeMax =
+              Number.isFinite(mediaEl.duration) && mediaEl.duration > 0
+                ? mediaEl.duration * 0.95
+                : res.resumePositionSec;
+            if (res.resumePositionSec < safeMax || !Number.isFinite(mediaEl.duration)) {
+              mediaEl.currentTime = res.resumePositionSec;
+            }
+          } else {
+            pendingResumeSecRef.current = res.resumePositionSec;
+          }
         }
       });
     }
@@ -375,14 +328,54 @@ export function LocalPlayerView({
     }
     return () => {
       cancelled = true;
+      if (itemId && mediaRef.current) {
+        const cur = mediaRef.current.currentTime || 0;
+        const dur = Number.isFinite(mediaRef.current.duration)
+          ? mediaRef.current.duration
+          : 0;
+        if (cur >= 10) {
+          void window.genetta.saveLocalMediaProgress(itemId, cur, dur);
+        }
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeItem?.id]);
 
-  // Lazy Web Audio graph for Boost (100%–200%) and Night Audio compression.
+  // Sync the hidden FFmpeg audio element whenever transcoded playback is active.
   useEffect(() => {
-    const el = mediaRef.current;
-    const needsFx = audioBoost > 1.01 || audioNightMode;
+    const videoEl = mediaRef.current;
+    const audioEl = transcodedAudioRef.current;
+    if (!videoEl || !audioEl || activeItem?.kind !== 'video') return;
+
+    if (transcodedStreamIndex === null) {
+      audioEl.pause();
+      audioEl.removeAttribute('src');
+      audioEl.load();
+      videoEl.volume = volume;
+      videoEl.muted = muted;
+      return;
+    }
+
+    videoEl.muted = true;
+    audioEl.volume = volume;
+    audioEl.muted = muted;
+    audioEl.playbackRate = playbackRate;
+    audioEl.src = buildTranscodedAudioUrl(
+      activeItem.id,
+      transcodedStreamIndex,
+      videoEl.currentTime || 0,
+    );
+    if (!videoEl.paused) {
+      audioEl.play().catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeItem?.id, activeItem?.kind, transcodedStreamIndex]);
+
+  // Lazy Web Audio graph for Boost (100%–200%), Voice Clarity, and Night Audio compression.
+  useEffect(() => {
+    const useTranscoded = activeItem?.kind === 'video' && transcodedStreamIndex !== null;
+    const el = useTranscoded ? transcodedAudioRef.current : mediaRef.current;
+    const needsFx = audioBoost > 1.01 || audioNightMode || audioVoiceBoost;
     if (!el || !activeItem) return;
 
     if (audioElConnectedRef.current !== el) {
@@ -391,20 +384,24 @@ export function LocalPlayerView({
         if (audioCtxRef.current) {
           void audioCtxRef.current.close().catch(() => {});
         }
-        const AudioCtx =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext })
-            .webkitAudioContext;
+        const AudioCtx = getAudioContextCtor();
         if (!AudioCtx) return;
         const ctx = new AudioCtx();
         const src = ctx.createMediaElementSource(el);
+        const voice = ctx.createBiquadFilter();
+        voice.type = 'peaking';
+        voice.frequency.value = 2500;
+        voice.Q.value = 1.2;
+        voice.gain.value = 0;
         const comp = ctx.createDynamicsCompressor();
         const gain = ctx.createGain();
-        src.connect(comp);
+        src.connect(voice);
+        voice.connect(comp);
         comp.connect(gain);
         gain.connect(ctx.destination);
         audioCtxRef.current = ctx;
         audioSrcNodeRef.current = src;
+        audioVoiceRef.current = voice;
         audioCompRef.current = comp;
         audioGainRef.current = gain;
         audioElConnectedRef.current = el;
@@ -414,11 +411,15 @@ export function LocalPlayerView({
     }
 
     const ctx = audioCtxRef.current;
+    const voice = audioVoiceRef.current;
     const comp = audioCompRef.current;
     const gain = audioGainRef.current;
     if (!ctx || !comp || !gain) return;
     if (ctx.state === 'suspended') {
       void ctx.resume().catch(() => {});
+    }
+    if (voice) {
+      voice.gain.setTargetAtTime(audioVoiceBoost ? 5.5 : 0, ctx.currentTime, 0.04);
     }
     gain.gain.setTargetAtTime(audioBoost, ctx.currentTime, 0.04);
     if (audioNightMode) {
@@ -431,7 +432,7 @@ export function LocalPlayerView({
       comp.threshold.setTargetAtTime(0, ctx.currentTime, 0.04);
       comp.ratio.setTargetAtTime(1, ctx.currentTime, 0.04);
     }
-  }, [audioBoost, audioNightMode, activeItem?.id, activeItem?.kind]);
+  }, [audioBoost, audioNightMode, audioVoiceBoost, activeItem?.id, activeItem?.kind, transcodedStreamIndex]);
 
   const bumpControls = useCallback(() => {
     setControlsVisible(true);
@@ -512,6 +513,7 @@ export function LocalPlayerView({
   const handleLoadSubtitle = async () => {
     const res = await window.genetta.pickLocalSubtitle();
     if (res.ok && res.vttText) {
+      manualSubtitleLoadedRef.current = true;
       setSubtitleName(res.name ?? 'Subtitle');
       setSubtitleCues(parseWebVttCues(res.vttText));
       setSubtitleOffsetSec(0);
@@ -535,7 +537,7 @@ export function LocalPlayerView({
   const handleSelectNativeAudioTrack = (targetIdx: number) => {
     const el = mediaRef.current;
     if (!el || !(el instanceof HTMLVideoElement)) return;
-    const list = (el as unknown as { audioTracks?: ChromiumAudioTrackList }).audioTracks;
+    const list = getVideoAudioTracks(el);
     if (!list || targetIdx < 0 || targetIdx >= list.length) return;
     for (let i = 0; i < list.length; i++) {
       list[i].enabled = i === targetIdx;
@@ -689,23 +691,67 @@ export function LocalPlayerView({
     el.currentTime = Math.max(0, Math.min(el.duration, el.currentTime + delta));
   };
 
+  const handleSelectEmbeddedAudioTrack = (
+    track: LocalEmbeddedAudioTrack,
+    trackIndex: number,
+  ) => {
+    const hasNative = trackIndex < nativeAudioTracks.length;
+    if (track.chromiumSupported && hasNative) {
+      setTranscodedStreamIndex(null);
+      handleSelectNativeAudioTrack(trackIndex);
+      return;
+    }
+    setTranscodedStreamIndex(track.streamIndex);
+  };
+
+  const handleVideoSeeked = () => {
+    const videoEl = mediaRef.current;
+    const audioEl = transcodedAudioRef.current;
+    if (!videoEl || !audioEl || !activeItem || transcodedStreamIndex === null) return;
+    audioEl.src = buildTranscodedAudioUrl(
+      activeItem.id,
+      transcodedStreamIndex,
+      videoEl.currentTime || 0,
+    );
+    audioEl.playbackRate = playbackRate;
+    audioEl.volume = volume;
+    audioEl.muted = muted;
+    if (!videoEl.paused) {
+      audioEl.play().catch(() => {});
+    }
+  };
+
   const toggleMute = () => {
-    const el = mediaRef.current;
-    if (!el) return;
-    el.muted = !el.muted;
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    if (transcodedStreamIndex !== null && transcodedAudioRef.current) {
+      transcodedAudioRef.current.muted = nextMuted;
+      if (mediaRef.current) mediaRef.current.muted = true;
+      return;
+    }
+    if (mediaRef.current) mediaRef.current.muted = nextMuted;
   };
 
   const handleVolumeChange = (next: number) => {
-    const el = mediaRef.current;
-    if (!el) return;
-    el.volume = next;
-    el.muted = next === 0;
+    const nextMuted = next === 0;
     setVolume(next);
+    setMuted(nextMuted);
+    if (transcodedStreamIndex !== null && transcodedAudioRef.current) {
+      transcodedAudioRef.current.volume = next;
+      transcodedAudioRef.current.muted = nextMuted;
+      if (mediaRef.current) mediaRef.current.muted = true;
+      return;
+    }
+    if (mediaRef.current) {
+      mediaRef.current.volume = next;
+      mediaRef.current.muted = nextMuted;
+    }
   };
 
   const handleRateChange = (rate: number) => {
     setPlaybackRate(rate);
     if (mediaRef.current) mediaRef.current.playbackRate = rate;
+    if (transcodedAudioRef.current) transcodedAudioRef.current.playbackRate = rate;
   };
 
   const updateFilter = (next: ImageFilterProfile) => {
@@ -824,8 +870,11 @@ export function LocalPlayerView({
   const useSharp = imageFilter.sharpness > 0.005;
   const useGamma = Math.abs(imageFilter.gamma - 1) >= 0.005;
   const useWarmth = Math.abs(imageFilter.warmth) >= 0.005;
-  const useSvg = useSharp || useGamma || useWarmth;
-  const svgFilterId = `__genetta_local_fx_${Math.round(imageFilter.gamma * 100)}_${Math.round((imageFilter.warmth + 1) * 100)}_${Math.round(imageFilter.sharpness * 100)}`;
+  const useBlackLift = imageFilter.blackLift > 0.005;
+  const useSvg = useSharp || useGamma || useWarmth || useBlackLift;
+  const liftVal = Number(Math.max(0, Math.min(0.35, imageFilter.blackLift)).toFixed(4));
+  const liftSlope = Number((1 - liftVal).toFixed(4));
+  const svgFilterId = `__genetta_local_fx_${Math.round(imageFilter.gamma * 100)}_${Math.round((imageFilter.warmth + 1) * 100)}_${Math.round(imageFilter.sharpness * 100)}_${Math.round(liftVal * 100)}`;
   const gammaExp = Number((1 / Math.max(0.6, Math.min(1.4, imageFilter.gamma))).toFixed(4));
   const wVal = Math.max(-1, Math.min(1, imageFilter.warmth));
   const wR = Number((wVal >= 0 ? 1 + wVal * 0.2 : 1 + wVal * 0.24).toFixed(4));
@@ -859,8 +908,18 @@ export function LocalPlayerView({
       <div className="centered-screen">
         <div className="livetv-empty">
           <div className="row-inline">
-            <button type="button" className="livetv-back-btn" onClick={onClose}>
-              ← {t('m3u.backHome')}
+            <button
+              type="button"
+              className="web-bar-icon-btn"
+              data-bar-label={t('m3u.backHome')}
+              title={t('m3u.backHome')}
+              aria-label={t('m3u.backHome')}
+              onClick={onClose}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 10.5L12 3l9 7.5" />
+                <path d="M5 9.5V20h14V9.5" />
+              </svg>
             </button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -931,6 +990,13 @@ export function LocalPlayerView({
                   <feFuncB type="gamma" exponent={gammaExp} />
                 </feComponentTransfer>
               )}
+              {useBlackLift && (
+                <feComponentTransfer>
+                  <feFuncR type="linear" slope={liftSlope} intercept={liftVal} />
+                  <feFuncG type="linear" slope={liftSlope} intercept={liftVal} />
+                  <feFuncB type="linear" slope={liftSlope} intercept={liftVal} />
+                </feComponentTransfer>
+              )}
               {useWarmth && <feColorMatrix type="matrix" values={warmMatrix} />}
               {useSharp && (
                 <feConvolveMatrix
@@ -997,10 +1063,36 @@ export function LocalPlayerView({
       )}
 
       {!isFullscreen && !isPip && (
-        <header className="web-bar livetv-topbar">
+        <header
+          className="web-bar livetv-topbar"
+          onMouseOver={(e) => {
+            const btn = (e.target as Element).closest?.('button[data-bar-label]');
+            setBarHint(btn ? btn.getAttribute('data-bar-label') : null);
+          }}
+          onMouseLeave={() => setBarHint(null)}
+          onFocusCapture={(e) => {
+            const btn = (e.target as Element).closest?.('button[data-bar-label]');
+            if (btn) setBarHint(btn.getAttribute('data-bar-label'));
+          }}
+          onBlurCapture={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              setBarHint(null);
+            }
+          }}
+        >
           <div className="livetv-topbar-left">
-            <button type="button" className="livetv-back-btn" onClick={onClose}>
-              ← {t('m3u.backHome')}
+            <button
+              type="button"
+              className="web-bar-icon-btn"
+              data-bar-label={t('m3u.backHome')}
+              title={t('m3u.backHome')}
+              aria-label={t('m3u.backHome')}
+              onClick={onClose}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 10.5L12 3l9 7.5" />
+                <path d="M5 9.5V20h14V9.5" />
+              </svg>
             </button>
             <div className="livetv-topbar-title-wrap">
               <span className="livetv-topbar-title">
@@ -1016,31 +1108,79 @@ export function LocalPlayerView({
           </div>
 
           <div className="livetv-topbar-right">
+            <span
+              className={`web-bar-active-hint ${barHint ? 'visible' : ''}`}
+              aria-hidden="true"
+            >
+              {barHint ?? ''}
+            </span>
             <button
               type="button"
-              className={`web-nav-btn ${openMenu === 'queue' ? 'option-active' : ''}`}
+              className={`web-bar-icon-btn ${openMenu === 'queue' ? 'option-active' : ''}`}
+              data-bar-label={`${t('local.queue')} (${queue.length})`}
+              aria-label={`${t('local.queue')} (${queue.length})`}
               onClick={() => setOpenMenu((prev) => (prev === 'queue' ? 'none' : 'queue'))}
             >
-              {t('local.queue')} ({queue.length})
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6" />
+                <line x1="8" y1="12" x2="21" y2="12" />
+                <line x1="8" y1="18" x2="21" y2="18" />
+                <line x1="3" y1="6" x2="3.01" y2="6" />
+                <line x1="3" y1="12" x2="3.01" y2="12" />
+                <line x1="3" y1="18" x2="3.01" y2="18" />
+              </svg>
+              {queue.length > 0 && (
+                <span className="web-bar-icon-badge" aria-hidden="true">
+                  {queue.length > 99 ? '99+' : queue.length}
+                </span>
+              )}
             </button>
             <button
               type="button"
-              className={`web-nav-btn ${openMenu === 'panel' ? 'option-active' : ''}`}
+              className={`web-bar-icon-btn ${openMenu === 'panel' ? 'option-active' : ''}`}
+              data-bar-label={t('media.panelTitle')}
+              aria-label={t('media.panelTitle')}
               onClick={() => setOpenMenu((prev) => (prev === 'panel' ? 'none' : 'panel'))}
             >
-              {t('media.panelTitle')}
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="4" y1="21" x2="4" y2="14" />
+                <line x1="4" y1="10" x2="4" y2="3" />
+                <line x1="12" y1="21" x2="12" y2="12" />
+                <line x1="12" y1="8" x2="12" y2="3" />
+                <line x1="20" y1="21" x2="20" y2="16" />
+                <line x1="20" y1="12" x2="20" y2="3" />
+                <line x1="1" y1="14" x2="7" y2="14" />
+                <line x1="9" y1="8" x2="15" y2="8" />
+                <line x1="17" y1="16" x2="23" y2="16" />
+              </svg>
             </button>
             {!isGamingMode && activeItem?.kind === 'video' && (
               <button
                 type="button"
-                className="web-nav-btn"
+                className="web-bar-icon-btn"
+                data-bar-label={t('web.pip')}
+                aria-label={t('web.pip')}
                 onClick={() => onSetPip(true)}
               >
-                {t('web.pip')}
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="2" y="5" width="20" height="14" rx="2" />
+                  <rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none" />
+                </svg>
               </button>
             )}
-            <button type="button" className="web-nav-btn" onClick={onToggleFullscreen}>
-              {t('web.fullscreen')}
+            <button
+              type="button"
+              className="web-bar-icon-btn"
+              data-bar-label={t('web.fullscreen')}
+              aria-label={t('web.fullscreen')}
+              onClick={onToggleFullscreen}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polyline points="4 9 4 4 9 4" />
+                <polyline points="20 9 20 4 15 4" />
+                <polyline points="4 15 4 20 9 20" />
+                <polyline points="20 15 20 20 15 20" />
+              </svg>
             </button>
           </div>
         </header>
@@ -1048,115 +1188,38 @@ export function LocalPlayerView({
 
       <div className="livetv-body">
         {openMenu === 'queue' && !isPip && (
-          <aside className="livetv-drawer" aria-label={t('local.queue')}>
-            <div className="livetv-menu-header">
-              <strong>{t('local.queue')}</strong>
-              <div className="row-inline">
-                {gamepadConnected && (
-                  <span className="gamepad-hint-pill" title={t('controls.l1r1SwitchHint')}>
-                    L1 / R1
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className="icon-btn"
-                  title={t('common.close')}
-                  aria-label={t('common.close')}
-                  onClick={() => setOpenMenu('none')}
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            <div className="livetv-filters">
-              <div className="row-inline">
-                <button
-                  type="button"
-                  className="primary"
-                  style={{ flex: 1 }}
-                  onClick={() => void handleOpenFiles()}
-                >
-                  + {t('local.openFiles')}
-                </button>
-                <button type="button" onClick={() => void handleOpenFolder()}>
-                  + {t('local.openFolder')}
-                </button>
-              </div>
-              <input
-                type="search"
-                className="livetv-search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('m3u.searchPlaceholder')}
-                aria-label={t('m3u.searchPlaceholder')}
-              />
-              <span className="field-hint">
-                {t('local.itemsCount', { count: filteredQueue.length })}
-              </span>
-            </div>
-
-            <div className="livetv-channel-list">
-              {filteredQueue.length === 0 ? (
-                <p className="field-hint" style={{ padding: '12px' }}>
-                  {t('local.noFiles')}
-                </p>
-              ) : (
-                filteredQueue.map((item) => {
-                  const isActive = item.id === activeId;
-                  return (
-                    <div
-                      key={item.id}
-                      className={`livetv-channel-row ${isActive ? 'active' : ''}`}
-                    >
-                      <button
-                        type="button"
-                        className="livetv-channel-btn"
-                        title={item.name}
-                        onClick={() => setActiveId(item.id)}
-                      >
-                        <span className="livetv-monogram" aria-hidden="true">
-                          {item.kind === 'audio' ? '♪' : item.ext.slice(0, 3)}
-                        </span>
-                        <span className="livetv-channel-text">
-                          <span className="livetv-channel-name">{item.name}</span>
-                          <span className="livetv-channel-group">
-                            {item.ext} · {formatBytes(item.sizeBytes)}
-                          </span>
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        title={t('common.delete')}
-                        aria-label={t('common.delete')}
-                        onClick={() => {
-                          setQueue((prev) => {
-                            const next = prev.filter((x) => x.id !== item.id);
-                            if (activeId === item.id) {
-                              setActiveId(next[0]?.id ?? null);
-                            }
-                            return next;
-                          });
-                        }}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </aside>
+          <LocalPlayerQueueDrawer
+            t={t}
+            gamepadConnected={gamepadConnected}
+            searchQuery={searchQuery}
+            filteredQueue={filteredQueue}
+            activeId={activeId}
+            onClose={() => setOpenMenu('none')}
+            onOpenFiles={() => void handleOpenFiles()}
+            onOpenFolder={() => void handleOpenFolder()}
+            onChangeSearchQuery={setSearchQuery}
+            onSelectItem={setActiveId}
+            onRemoveItem={(itemId) => {
+              setQueue((prev) => {
+                const next = prev.filter((x) => x.id !== itemId);
+                if (activeId === itemId) {
+                  setActiveId(next[0]?.id ?? null);
+                }
+                return next;
+              });
+            }}
+          />
         )}
 
         <main className={`livetv-stage ${hideCursor ? 'cursor-hidden' : ''}`}>
           {activeItem?.kind === 'video' ? (
-            <video
-              key={activeItem.id}
-              ref={(el) => {
-                mediaRef.current = el;
-              }}
+            <>
+              <video
+                key={activeItem.id}
+                crossOrigin="anonymous"
+                ref={(el) => {
+                  mediaRef.current = el;
+                }}
               src={activeItem.mediaUrl}
               className="livetv-video"
               style={{
@@ -1174,26 +1237,65 @@ export function LocalPlayerView({
               onDoubleClick={onToggleFullscreen}
               onPlay={() => {
                 setPaused(false);
+                if (transcodedStreamIndex !== null && transcodedAudioRef.current) {
+                  transcodedAudioRef.current.play().catch(() => {});
+                }
                 void window.genetta.setLocalMediaPlaying(true);
               }}
-              onPause={() => {
+              onPause={(e) => {
                 setPaused(true);
+                if (transcodedAudioRef.current) {
+                  transcodedAudioRef.current.pause();
+                }
                 void window.genetta.setLocalMediaPlaying(false);
+                if (activeItem) {
+                  const cur = e.currentTarget.currentTime || 0;
+                  const dur = Number.isFinite(e.currentTarget.duration)
+                    ? e.currentTarget.duration
+                    : 0;
+                  void window.genetta.saveLocalMediaProgress(activeItem.id, cur, dur);
+                }
               }}
-              onEnded={() => {
+              onSeeked={handleVideoSeeked}
+              onEnded={(e) => {
                 setPaused(true);
+                if (transcodedAudioRef.current) {
+                  transcodedAudioRef.current.pause();
+                }
                 void window.genetta.setLocalMediaPlaying(false);
+                if (activeItem) {
+                  const dur = Number.isFinite(e.currentTarget.duration)
+                    ? e.currentTarget.duration
+                    : 0;
+                  void window.genetta.saveLocalMediaProgress(
+                    activeItem.id,
+                    dur || e.currentTarget.currentTime || 0,
+                    dur,
+                  );
+                }
                 if (queue.length > 1) stepItem(1);
               }}
               onError={() => setPlayError(t('local.errorPlay'))}
               onVolumeChange={(e) => {
+                if (transcodedStreamIndex !== null) return;
                 setMuted(e.currentTarget.muted);
                 setVolume(e.currentTarget.volume);
               }}
               onTimeUpdate={(e) => {
-                setCurrentTime(e.currentTarget.currentTime || 0);
-                if (Number.isFinite(e.currentTarget.duration)) {
-                  setDuration(e.currentTarget.duration);
+                const cur = e.currentTarget.currentTime || 0;
+                const dur = Number.isFinite(e.currentTarget.duration)
+                  ? e.currentTarget.duration
+                  : 0;
+                setCurrentTime(cur);
+                if (dur > 0) {
+                  setDuration(dur);
+                }
+                if (activeItem && cur >= 10) {
+                  const now = Date.now();
+                  if (now - lastProgressSaveAtRef.current >= 10_000) {
+                    lastProgressSaveAtRef.current = now;
+                    void window.genetta.saveLocalMediaProgress(activeItem.id, cur, dur);
+                  }
                 }
               }}
               onLoadedMetadata={(e) => {
@@ -1201,9 +1303,17 @@ export function LocalPlayerView({
                 if (Number.isFinite(videoEl.duration)) {
                   setDuration(videoEl.duration);
                 }
-                const aList = (
-                  videoEl as unknown as { audioTracks?: ChromiumAudioTrackList }
-                ).audioTracks;
+                if (pendingResumeSecRef.current !== null) {
+                  const targetSec = pendingResumeSecRef.current;
+                  pendingResumeSecRef.current = null;
+                  if (
+                    !Number.isFinite(videoEl.duration) ||
+                    targetSec < videoEl.duration * 0.95
+                  ) {
+                    videoEl.currentTime = targetSec;
+                  }
+                }
+                const aList = getVideoAudioTracks(videoEl);
                 if (aList && aList.length > 0) {
                   const mapped: Array<{
                     index: number;
@@ -1244,6 +1354,14 @@ export function LocalPlayerView({
                 }
               }}
             />
+              <audio
+                key={`tx-${activeItem.id}`}
+                ref={transcodedAudioRef}
+                crossOrigin="anonymous"
+                preload="none"
+                aria-hidden="true"
+              />
+            </>
           ) : activeItem ? (
             <div className="local-audio-stage">
               <div className="local-audio-disc" aria-hidden="true">
@@ -1255,6 +1373,7 @@ export function LocalPlayerView({
               </span>
               <audio
                 key={activeItem.id}
+                crossOrigin="anonymous"
                 ref={(el) => {
                   mediaRef.current = el;
                 }}
@@ -1263,13 +1382,30 @@ export function LocalPlayerView({
                   setPaused(false);
                   void window.genetta.setLocalMediaPlaying(true);
                 }}
-                onPause={() => {
+                onPause={(e) => {
                   setPaused(true);
                   void window.genetta.setLocalMediaPlaying(false);
+                  if (activeItem) {
+                    const cur = e.currentTarget.currentTime || 0;
+                    const dur = Number.isFinite(e.currentTarget.duration)
+                      ? e.currentTarget.duration
+                      : 0;
+                    void window.genetta.saveLocalMediaProgress(activeItem.id, cur, dur);
+                  }
                 }}
-                onEnded={() => {
+                onEnded={(e) => {
                   setPaused(true);
                   void window.genetta.setLocalMediaPlaying(false);
+                  if (activeItem) {
+                    const dur = Number.isFinite(e.currentTarget.duration)
+                      ? e.currentTarget.duration
+                      : 0;
+                    void window.genetta.saveLocalMediaProgress(
+                      activeItem.id,
+                      dur || e.currentTarget.currentTime || 0,
+                      dur,
+                    );
+                  }
                   if (queue.length > 1) stepItem(1);
                 }}
                 onError={() => setPlayError(t('local.errorPlay'))}
@@ -1278,14 +1414,36 @@ export function LocalPlayerView({
                   setVolume(e.currentTarget.volume);
                 }}
                 onTimeUpdate={(e) => {
-                  setCurrentTime(e.currentTarget.currentTime || 0);
-                  if (Number.isFinite(e.currentTarget.duration)) {
-                    setDuration(e.currentTarget.duration);
+                  const cur = e.currentTarget.currentTime || 0;
+                  const dur = Number.isFinite(e.currentTarget.duration)
+                    ? e.currentTarget.duration
+                    : 0;
+                  setCurrentTime(cur);
+                  if (dur > 0) {
+                    setDuration(dur);
+                  }
+                  if (activeItem && cur >= 10) {
+                    const now = Date.now();
+                    if (now - lastProgressSaveAtRef.current >= 10_000) {
+                      lastProgressSaveAtRef.current = now;
+                      void window.genetta.saveLocalMediaProgress(activeItem.id, cur, dur);
+                    }
                   }
                 }}
                 onLoadedMetadata={(e) => {
-                  if (Number.isFinite(e.currentTarget.duration)) {
-                    setDuration(e.currentTarget.duration);
+                  const audioEl = e.currentTarget;
+                  if (Number.isFinite(audioEl.duration)) {
+                    setDuration(audioEl.duration);
+                  }
+                  if (pendingResumeSecRef.current !== null) {
+                    const targetSec = pendingResumeSecRef.current;
+                    pendingResumeSecRef.current = null;
+                    if (
+                      !Number.isFinite(audioEl.duration) ||
+                      targetSec < audioEl.duration * 0.95
+                    ) {
+                      audioEl.currentTime = targetSec;
+                    }
                   }
                 }}
               />
@@ -1512,558 +1670,90 @@ export function LocalPlayerView({
         </main>
 
         {openMenu === 'panel' && !isPip && (
-          <aside className="livetv-panel" aria-label={t('media.panelTitle')}>
-            <div className="media-panel-header">
-              <strong>{t('media.panelTitle')}</strong>
-              <button
-                type="button"
-                className="icon-btn"
-                title={t('common.close')}
-                aria-label={t('common.close')}
-                onClick={() => setOpenMenu('none')}
-              >
-                ✕
-              </button>
-            </div>
-
-            <section className="media-section">
-              <span className="section-title">{t('media.controls')}</span>
-              <div className="option-row">
-                <button type="button" onClick={() => seekBy(-10)}>-10s</button>
-                <button type="button" className="primary" onClick={togglePlay}>
-                  {paused ? t('media.play') : t('media.pause')}
-                </button>
-                <button type="button" onClick={() => seekBy(10)}>+10s</button>
-              </div>
-              <div className="slider-field">
-                <span className="field-hint">{t('media.speed')}</span>
-                <div className="speed-row">
-                  {SPEED_OPTIONS.map((rate) => (
-                    <button
-                      key={rate}
-                      type="button"
-                      className={Math.abs(playbackRate - rate) < 0.01 ? 'option-active' : ''}
-                      onClick={() => handleRateChange(rate)}
-                    >
-                      {rate}×
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="slider-field">
-                <div className="slider-label">
-                  <span>{t('media.audioBoost')}</span>
-                  <span className="field-hint">{Math.round(audioBoost * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={2}
-                  step={0.1}
-                  value={audioBoost}
-                  onChange={(e) => setAudioBoost(Number(e.target.value))}
-                />
-              </div>
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={audioNightMode}
-                  onChange={(e) => setAudioNightMode(e.target.checked)}
-                />
-                <span>{t('media.audioNightMode')}</span>
-              </label>
-            </section>
-
-            {activeItem?.kind === 'video' && (
-              <>
-                {(nativeAudioTracks.length > 1 ||
-                  (probeResult && probeResult.audioTracks.length > 1)) && (
-                  <section className="media-section">
-                    <span className="section-title">{t('local.audioTracks')}</span>
-                    <div className="local-track-list">
-                      {probeResult && probeResult.audioTracks.length > 1
-                        ? probeResult.audioTracks.map((track, idx) => {
-                            const hasNative = idx < nativeAudioTracks.length;
-                            const isActive = hasNative && activeNativeAudioIdx === idx;
-                            const canSelect = hasNative && track.chromiumSupported;
-                            return (
-                              <button
-                                key={track.streamIndex}
-                                type="button"
-                                className={`local-track-btn ${isActive ? 'option-active' : ''}`}
-                                disabled={!canSelect}
-                                onClick={() => handleSelectNativeAudioTrack(idx)}
-                              >
-                                <span>{formatEmbeddedAudioLabel(track, idx)}</span>
-                                {!track.chromiumSupported && (
-                                  <span className="field-hint">
-                                    {t('local.audioUnsupported')}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })
-                        : nativeAudioTracks.map((track) => (
-                            <button
-                              key={track.index}
-                              type="button"
-                              className={`local-track-btn ${activeNativeAudioIdx === track.index ? 'option-active' : ''}`}
-                              onClick={() => handleSelectNativeAudioTrack(track.index)}
-                            >
-                              <span>
-                                {[
-                                  track.language ? track.language.toUpperCase() : '',
-                                  track.label || `#${track.index + 1}`,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ')}
-                              </span>
-                            </button>
-                          ))}
-                    </div>
-                  </section>
-                )}
-
-                <section className="media-section">
-                  <div className="slider-label">
-                    <span className="section-title">{t('m3u.subtitles')}</span>
-                    {subtitleName && (
-                      <button
-                        type="button"
-                        className="tab-item-main"
-                        onClick={handleSelectOffSubtitle}
-                      >
-                        {t('m3u.subtitlesOff')}
-                      </button>
-                    )}
-                  </div>
-
-                  {((probeResult && probeResult.subtitleTracks.length > 0) ||
-                    nativeTextTracks.length > 0 ||
-                    activeItem.autoSubtitleVtt) && (
-                    <div className="local-track-list">
-                      <button
-                        type="button"
-                        className={`local-track-btn ${activeSubKey === 'off' ? 'option-active' : ''}`}
-                        onClick={handleSelectOffSubtitle}
-                      >
-                        <span>{t('m3u.subtitlesOff')}</span>
-                      </button>
-                      {activeItem.autoSubtitleVtt && (
-                        <button
-                          type="button"
-                          className={`local-track-btn ${activeSubKey === 'auto' ? 'option-active' : ''}`}
-                          onClick={() => {
-                            disableAllNativeTextTracks();
-                            setSubtitleName(activeItem.autoSubtitleName ?? 'Subtitle');
-                            setSubtitleCues(parseWebVttCues(activeItem.autoSubtitleVtt!));
-                            setSubtitleOffsetSec(0);
-                            setActiveSubKey('auto');
-                            setSubExtractError(null);
-                          }}
-                        >
-                          <span>{activeItem.autoSubtitleName ?? 'Subtitle'}</span>
-                        </button>
-                      )}
-                      {probeResult && probeResult.subtitleTracks.length > 0
-                        ? probeResult.subtitleTracks.map((track) => {
-                            const key = `emb-${track.streamIndex}`;
-                            const isBusy = extractingSubIdx === track.streamIndex;
-                            return (
-                              <button
-                                key={key}
-                                type="button"
-                                className={`local-track-btn ${activeSubKey === key ? 'option-active' : ''}`}
-                                disabled={!track.extractable || extractingSubIdx !== null}
-                                onClick={() => {
-                                  void handleSelectEmbeddedSubtitle(track);
-                                }}
-                              >
-                                <span>
-                                  {isBusy
-                                    ? t('local.extractingSubtitle')
-                                    : formatEmbeddedSubLabel(track, track.subOrder)}
-                                </span>
-                                {!track.extractable && (
-                                  <span className="field-hint">
-                                    {t('local.bitmapSubUnsupported')}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })
-                        : nativeTextTracks.map((track) => {
-                            const key = `native-${track.index}`;
-                            const label = [
-                              track.language ? track.language.toUpperCase() : '',
-                              track.label,
-                            ]
-                              .filter(Boolean)
-                              .join(' · ');
-                            return (
-                              <button
-                                key={key}
-                                type="button"
-                                className={`local-track-btn ${activeSubKey === key ? 'option-active' : ''}`}
-                                onClick={() => handleSelectNativeTextTrack(track.index, label)}
-                              >
-                                <span>{label}</span>
-                              </button>
-                            );
-                          })}
-                    </div>
-                  )}
-
-                  {subExtractError && <span className="field-error">{subExtractError}</span>}
-
-                  <div className="row-inline" style={{ flexWrap: 'wrap' }}>
-                    <button type="button" onClick={() => void handleLoadSubtitle()}>
-                      {t('local.loadSubtitle')}
-                    </button>
-                    <button
-                      type="button"
-                      className={subSearchOpen ? 'option-active' : ''}
-                      onClick={() => setSubSearchOpen((prev) => !prev)}
-                    >
-                      {t('local.searchSubtitlesOnline')}
-                    </button>
-                  </div>
-
-                  {subSearchOpen && (
-                    <div className="local-sub-search-box">
-                      <input
-                        type="search"
-                        value={subSearchQuery}
-                        onChange={(e) => setSubSearchQuery(e.target.value)}
-                        placeholder={t('local.subQueryPlaceholder')}
-                        aria-label={t('local.subQueryPlaceholder')}
-                      />
-                      <select
-                        value={subSearchLang}
-                        aria-label={t('local.subLanguage')}
-                        onChange={(e) => setSubSearchLang(e.target.value)}
-                      >
-                        {SUBTITLE_LANG_OPTIONS.map((opt) => (
-                          <option key={opt.code} value={opt.code}>
-                            {opt.code === 'all' ? t('local.subLanguageAll') : opt.label}
-                          </option>
-                        ))}
-                      </select>
-                      <div className="row-inline" style={{ flexWrap: 'wrap' }}>
-                        {hasOpenSubtitlesApiKey && (
-                          <button
-                            type="button"
-                            className="primary"
-                            disabled={subSearching}
-                            onClick={() => {
-                              void handleSearchOnlineSubtitles();
-                            }}
-                          >
-                            {subSearching ? t('local.subSearching') : t('local.subSearchBtn')}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void window.genetta.openSubtitleWebSearch(
-                              subSearchQuery,
-                              subSearchLang,
-                            );
-                          }}
-                        >
-                          {t('local.subSearchWeb')}
-                        </button>
-                      </div>
-                      {!hasOpenSubtitlesApiKey && (
-                        <span className="field-hint">{t('local.subErrorMissingKey')}</span>
-                      )}
-                      {subSearchError && <span className="field-error">{subSearchError}</span>}
-                      {subRemaining !== null && (
-                        <span className="field-hint">
-                          {t('local.subRemaining', { count: subRemaining })}
-                        </span>
-                      )}
-                      {subSearchResults && subSearchResults.length === 0 && (
-                        <span className="field-hint">{t('local.subNoResults')}</span>
-                      )}
-                      {subSearchResults && subSearchResults.length > 0 && (
-                        <div className="local-sub-results">
-                          {subSearchResults.map((item) => (
-                            <button
-                              key={item.fileId}
-                              type="button"
-                              className={`local-sub-result-row ${activeSubKey === `online-${item.fileId}` ? 'option-active' : ''}`}
-                              disabled={downloadingSubId !== null}
-                              onClick={() => {
-                                void handleDownloadOnlineSubtitle(item);
-                              }}
-                            >
-                              <span className="local-sub-result-name" title={item.release || item.fileName}>
-                                {downloadingSubId === item.fileId
-                                  ? t('local.subDownloading')
-                                  : item.release || item.fileName}
-                              </span>
-                              <span className="local-sub-result-meta">
-                                {item.hashMatch && (
-                                  <span className="local-sub-badge">{t('local.subExactMatch')}</span>
-                                )}
-                                <span>{item.language.toUpperCase()}</span>
-                                <span>↓ {item.downloadCount}</span>
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {subtitleName && (
-                    <>
-                      <span className="field-hint">{subtitleName}</span>
-                      {lastDownloadedSub && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void handleSaveDownloadedSubtitle();
-                          }}
-                        >
-                          {t('local.subSaveNextToVideo')}
-                        </button>
-                      )}
-                      {subSavedMessage && <span className="field-hint">{subSavedMessage}</span>}
-                      <div className="slider-field">
-                        <span className="field-hint">{t('m3u.subtitleSync')}</span>
-                        <div className="subtitle-sync-row">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSubtitleOffsetSec((p) =>
-                                Math.max(-10, Number((p - 0.5).toFixed(1))),
-                              )
-                            }
-                          >
-                            -0.5s
-                          </button>
-                          <button
-                            type="button"
-                            className={`subtitle-sync-value ${Math.abs(subtitleOffsetSec) > 0.01 ? 'active' : ''}`}
-                            onClick={() => setSubtitleOffsetSec(0)}
-                          >
-                            {subtitleOffsetSec > 0 ? '+' : ''}
-                            {subtitleOffsetSec.toFixed(1)}s
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSubtitleOffsetSec((p) =>
-                                Math.min(10, Number((p + 0.5).toFixed(1))),
-                              )
-                            }
-                          >
-                            +0.5s
-                          </button>
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </section>
-
-                <section className="media-section">
-                  <div className="slider-label">
-                    <span className="section-title">{t('media.filters')}</span>
-                    <button
-                      type="button"
-                      className="tab-item-main"
-                      onClick={() => updateFilter({ ...DEFAULT_IMAGE_FILTER })}
-                    >
-                      {t('media.reset')}
-                    </button>
-                  </div>
-
-                  <div className="filter-preset-row">
-                    {IMAGE_FILTER_PRESETS.map((preset) => {
-                      const p = preset.filter;
-                      const active =
-                        Math.abs(imageFilter.brightness - p.brightness) < 0.01 &&
-                        Math.abs(imageFilter.contrast - p.contrast) < 0.01 &&
-                        Math.abs(imageFilter.saturate - p.saturate) < 0.01 &&
-                        Math.abs(imageFilter.sharpness - p.sharpness) < 0.01 &&
-                        Math.abs(imageFilter.gamma - p.gamma) < 0.01 &&
-                        Math.abs(imageFilter.warmth - p.warmth) < 0.01;
-                      const labelKey =
-                        preset.id === 'standard'
-                          ? 'media.presetStandard'
-                          : preset.id === 'cinema'
-                            ? 'media.presetCinema'
-                            : preset.id === 'sports'
-                              ? 'media.presetSports'
-                              : preset.id === 'anime'
-                                ? 'media.presetAnime'
-                                : preset.id === 'night'
-                                  ? 'media.presetNight'
-                                  : 'media.presetDarkLift';
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          className={active ? 'option-active' : ''}
-                          onClick={() => updateFilter({ ...p, fitMode: imageFilter.fitMode })}
-                        >
-                          {t(labelKey)}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="slider-field">
-                    <div className="slider-label">
-                      <span>{t('media.brightness')}</span>
-                      <span className="field-hint">{Math.round(imageFilter.brightness * 100)}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0.5}
-                      max={1.5}
-                      step={0.02}
-                      value={imageFilter.brightness}
-                      onChange={(e) =>
-                        updateFilter({ ...imageFilter, brightness: Number(e.target.value) })
-                      }
-                    />
-                  </div>
-                  <div className="slider-field">
-                    <div className="slider-label">
-                      <span>{t('media.contrast')}</span>
-                      <span className="field-hint">{Math.round(imageFilter.contrast * 100)}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0.5}
-                      max={1.5}
-                      step={0.02}
-                      value={imageFilter.contrast}
-                      onChange={(e) =>
-                        updateFilter({ ...imageFilter, contrast: Number(e.target.value) })
-                      }
-                    />
-                  </div>
-                  <div className="slider-field">
-                    <div className="slider-label">
-                      <span>{t('media.saturate')}</span>
-                      <span className="field-hint">{Math.round(imageFilter.saturate * 100)}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={2}
-                      step={0.05}
-                      value={imageFilter.saturate}
-                      onChange={(e) =>
-                        updateFilter({ ...imageFilter, saturate: Number(e.target.value) })
-                      }
-                    />
-                  </div>
-                  <div className="slider-field">
-                    <div className="slider-label">
-                      <span>{t('media.sharpness')}</span>
-                      <span className="field-hint">{Math.round(imageFilter.sharpness * 100)}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={imageFilter.sharpness}
-                      onChange={(e) =>
-                        updateFilter({ ...imageFilter, sharpness: Number(e.target.value) })
-                      }
-                    />
-                  </div>
-                  <div className="slider-field">
-                    <div className="slider-label">
-                      <span>{t('media.gamma')}</span>
-                      <span className="field-hint">{imageFilter.gamma.toFixed(2)}</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0.6}
-                      max={1.4}
-                      step={0.02}
-                      value={imageFilter.gamma}
-                      onChange={(e) =>
-                        updateFilter({ ...imageFilter, gamma: Number(e.target.value) })
-                      }
-                    />
-                  </div>
-                  <div className="slider-field">
-                    <div className="slider-label">
-                      <span>{t('media.warmth')}</span>
-                      <span className="field-hint">
-                        {imageFilter.warmth > 0 ? '+' : ''}
-                        {Math.round(imageFilter.warmth * 100)}%
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={-1}
-                      max={1}
-                      step={0.05}
-                      value={imageFilter.warmth}
-                      onChange={(e) =>
-                        updateFilter({ ...imageFilter, warmth: Number(e.target.value) })
-                      }
-                    />
-                  </div>
-                  <div className="slider-field">
-                    <span className="field-hint">{t('media.fitMode')}</span>
-                    <div className="fit-mode-row">
-                      {(['contain', 'cover', 'zoom219', 'fill'] as VideoFitMode[]).map((mode) => (
-                        <button
-                          key={mode}
-                          type="button"
-                          className={imageFilter.fitMode === mode ? 'option-active' : ''}
-                          onClick={() => updateFilter({ ...imageFilter, fitMode: mode })}
-                        >
-                          {t(
-                            mode === 'contain'
-                              ? 'media.fitContain'
-                              : mode === 'cover'
-                                ? 'media.fitCover'
-                                : mode === 'zoom219'
-                                  ? 'media.fitZoom219'
-                                  : 'media.fitFill',
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </section>
-              </>
-            )}
-
-            <section className="media-section">
-              <div className="slider-label">
-                <span className="section-title">{t('media.sleepTimer')}</span>
-                {sleepTimerEndsAt && (
-                  <span className="field-hint">
-                    {formatRemaining(sleepTimerEndsAt, nowMs)}
-                  </span>
-                )}
-              </div>
-              <div className="speed-row">
-                {TIMER_OPTIONS.map((mins) => (
-                  <button
-                    key={mins ?? 'off'}
-                    type="button"
-                    className={mins === null && sleepTimerEndsAt === null ? 'option-active' : ''}
-                    onClick={() => void window.genetta.setSleepTimer(mins)}
-                  >
-                    {mins === null ? t('media.timerOff') : `${mins}m`}
-                  </button>
-                ))}
-              </div>
-            </section>
-          </aside>
+          <LocalPlayerPanel
+            t={t}
+            activeItem={activeItem}
+            paused={paused}
+            playbackRate={playbackRate}
+            audioBoost={audioBoost}
+            audioNightMode={audioNightMode}
+            audioVoiceBoost={audioVoiceBoost}
+            probeResult={probeResult}
+            nativeAudioTracks={nativeAudioTracks}
+            activeNativeAudioIdx={activeNativeAudioIdx}
+            transcodedStreamIndex={transcodedStreamIndex}
+            nativeTextTracks={nativeTextTracks}
+            subtitleName={subtitleName}
+            activeSubKey={activeSubKey}
+            extractingSubIdx={extractingSubIdx}
+            subExtractError={subExtractError}
+            subSearchOpen={subSearchOpen}
+            subSearchQuery={subSearchQuery}
+            subSearchLang={subSearchLang}
+            subSearching={subSearching}
+            subSearchResults={subSearchResults}
+            subSearchError={subSearchError}
+            downloadingSubId={downloadingSubId}
+            subRemaining={subRemaining}
+            hasLastDownloadedSub={Boolean(lastDownloadedSub)}
+            subSavedMessage={subSavedMessage}
+            hasOpenSubtitlesApiKey={hasOpenSubtitlesApiKey}
+            subtitleOffsetSec={subtitleOffsetSec}
+            imageFilter={imageFilter}
+            sleepTimerEndsAt={sleepTimerEndsAt}
+            nowMs={nowMs}
+            formatEmbeddedAudioLabel={formatEmbeddedAudioLabel}
+            formatEmbeddedSubLabel={formatEmbeddedSubLabel}
+            onClose={() => setOpenMenu('none')}
+            onSeekBy={seekBy}
+            onTogglePlay={togglePlay}
+            onRateChange={handleRateChange}
+            onAudioBoostChange={setAudioBoost}
+            onAudioNightModeChange={setAudioNightMode}
+            onAudioVoiceBoostChange={setAudioVoiceBoost}
+            onSelectEmbeddedAudioTrack={handleSelectEmbeddedAudioTrack}
+            onSelectNativeAudioTrack={handleSelectNativeAudioTrack}
+            onSelectOffSubtitle={handleSelectOffSubtitle}
+            onSelectAutoSubtitle={() => {
+              if (!activeItem?.autoSubtitleVtt) return;
+              disableAllNativeTextTracks();
+              setSubtitleName(activeItem.autoSubtitleName ?? 'Subtitle');
+              setSubtitleCues(parseWebVttCues(activeItem.autoSubtitleVtt));
+              setSubtitleOffsetSec(0);
+              setActiveSubKey('auto');
+              setSubExtractError(null);
+            }}
+            onSelectEmbeddedSubtitle={(track) => {
+              void handleSelectEmbeddedSubtitle(track);
+            }}
+            onSelectNativeTextTrack={handleSelectNativeTextTrack}
+            onLoadSubtitle={() => void handleLoadSubtitle()}
+            onToggleSubSearch={() => setSubSearchOpen((prev) => !prev)}
+            onChangeSubSearchQuery={setSubSearchQuery}
+            onChangeSubSearchLang={setSubSearchLang}
+            onSearchOnlineSubtitles={() => {
+              void handleSearchOnlineSubtitles();
+            }}
+            onSearchWebSubtitles={() => {
+              void window.genetta.openSubtitleWebSearch(subSearchQuery, subSearchLang);
+            }}
+            onDownloadOnlineSubtitle={(item) => {
+              void handleDownloadOnlineSubtitle(item);
+            }}
+            onSaveDownloadedSubtitle={() => {
+              void handleSaveDownloadedSubtitle();
+            }}
+            onAdjustSubtitleOffset={(delta) =>
+              setSubtitleOffsetSec((p) =>
+                Math.max(-10, Math.min(10, Number((p + delta).toFixed(1)))),
+              )
+            }
+            onResetSubtitleOffset={() => setSubtitleOffsetSec(0)}
+            onChangeFilter={updateFilter}
+            onSelectSleepTimer={(mins) => {
+              void window.genetta.setSleepTimer(mins);
+            }}
+          />
         )}
       </div>
     </div>

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  REGION_CODES,
   SERVICE_CATALOG,
   localeToDefaultRegion,
 } from '../../shared/catalog.js';
@@ -14,10 +13,18 @@ import type {
   ThemeMode,
   WebStatePayload,
 } from '../../shared/types.js';
-import { ThemeToggle } from './ThemeToggle';
-import { ProfileAvatar } from './ProfileAvatar';
+import ThemeToggle from './ThemeToggle';
+import ProfileAvatar from './ProfileAvatar';
+import HomeAddSiteModal from './HomeAddSiteModal';
+import HomeEditShortcutModal from './HomeEditShortcutModal';
 import type { TourTarget } from './HomeTour';
-import genettaLogo from '../../../assets/brand/genetta-2048.png';
+import genettaLogo from '@/assets/brand/genetta-2048.png';
+
+const NEXT_THEME_LABEL_KEYS: Record<ThemeMode, string> = {
+  dark: 'settings.themeOled',
+  oled: 'settings.themeLight',
+  light: 'settings.themeDark',
+};
 
 const LAYOUT_LABEL_KEYS: Record<string, string> = {
   single: 'multiview.layoutSingle',
@@ -38,7 +45,7 @@ const LAYOUT_LABEL_KEYS: Record<string, string> = {
   'pip-overlay-2': 'multiview.layoutPipOverlay2',
 };
 
-interface HomeScreenProps {
+type HomeScreenProps = {
   profile: ProfileSummary;
   isIncognito: boolean;
   hasMultipleProfiles: boolean;
@@ -63,6 +70,7 @@ interface HomeScreenProps {
   onUpdateShortcuts: (shortcuts: ServiceShortcut[]) => Promise<void>;
   onOpenLiveTv: () => void;
   onOpenLocalPlayer: () => void;
+  onOpenChannels?: () => void;
   onSwitchProfile: () => void;
   onOpenSettings: () => void;
   onQuitApp: () => void;
@@ -99,7 +107,7 @@ function normalizeTabUrl(raw: string): string {
   }
 }
 
-export function HomeScreen({
+export default function HomeScreen({
   profile,
   isIncognito,
   hasMultipleProfiles,
@@ -124,6 +132,7 @@ export function HomeScreen({
   onUpdateShortcuts,
   onOpenLiveTv,
   onOpenLocalPlayer,
+  onOpenChannels,
   onSwitchProfile,
   onOpenSettings,
   onQuitApp,
@@ -860,7 +869,7 @@ export function HomeScreen({
 
           <ThemeToggle
             theme={theme}
-            label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeOled' : theme === 'oled' ? 'settings.themeLight' : 'settings.themeDark')}`}
+            label={`${t('settings.theme')}: ${t(NEXT_THEME_LABEL_KEYS[theme])}`}
             onToggle={onToggleTheme}
           />
 
@@ -934,6 +943,12 @@ export function HomeScreen({
                   ? `${formatDuration(prog.currentTime)} / ${formatDuration(prog.duration)}`
                   : null
               : null;
+            let audioIcon = '⏸';
+            if (tab.isMuted) {
+              audioIcon = '🔇';
+            } else if (isPlaying) {
+              audioIcon = '♪';
+            }
             return (
               <div key={tab.id} className="audio-strip-row">
                 <div className="audio-strip-main">
@@ -945,7 +960,7 @@ export function HomeScreen({
                       onClick={() => onSwitchTab(tab.id)}
                     >
                       <span className="tab-audio-dot" aria-hidden="true">
-                        {tab.isMuted ? '🔇' : isPlaying ? '♪' : '⏸'}
+                        {audioIcon}
                       </span>
                       <span>{tab.title}</span>
                     </button>
@@ -1111,38 +1126,58 @@ export function HomeScreen({
           </section>
         )}
 
-      {!profile.isKids && !reordering && (
+      {!reordering && (!profile.isKids || (onOpenChannels && profile.allowedDomains.some((d) => d.includes('youtube')))) && (
         <section
           className={`home-sources-grid ${tourHighlight === 'sources' ? 'tour-highlight' : ''}`}
           data-tour="sources"
           aria-label={t('home.platformsHeading')}
         >
-          <button type="button" className="home-source-card" onClick={onOpenLiveTv}>
-            <span className="home-source-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="7" width="20" height="14" rx="2" />
-                <polyline points="17 2 12 7 7 2" />
-              </svg>
-            </span>
-            <span className="home-source-text">
-              <span className="home-source-title">{t('m3u.navButton')}</span>
-              <span className="home-source-sub">{t('home.liveTvSubtitle')}</span>
-            </span>
-            <span className="service-open-hint" aria-hidden="true">→</span>
-          </button>
-          <button type="button" className="home-source-card" onClick={onOpenLocalPlayer}>
-            <span className="home-source-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="4" width="20" height="16" rx="2" />
-                <polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none" />
-              </svg>
-            </span>
-            <span className="home-source-text">
-              <span className="home-source-title">{t('local.navButton')}</span>
-              <span className="home-source-sub">{t('home.localFilesSubtitle')}</span>
-            </span>
-            <span className="service-open-hint" aria-hidden="true">→</span>
-          </button>
+          {!profile.isKids && (
+            <>
+              <button type="button" className="home-source-card" onClick={onOpenLiveTv}>
+                <span className="home-source-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="2" y="7" width="20" height="14" rx="2" />
+                    <polyline points="17 2 12 7 7 2" />
+                  </svg>
+                </span>
+                <span className="home-source-text">
+                  <span className="home-source-title">{t('m3u.navButton')}</span>
+                  <span className="home-source-sub">{t('home.liveTvSubtitle')}</span>
+                </span>
+                <span className="service-open-hint" aria-hidden="true">→</span>
+              </button>
+              <button type="button" className="home-source-card" onClick={onOpenLocalPlayer}>
+                <span className="home-source-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                    <polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none" />
+                  </svg>
+                </span>
+                <span className="home-source-text">
+                  <span className="home-source-title">{t('local.navButton')}</span>
+                  <span className="home-source-sub">{t('home.localFilesSubtitle')}</span>
+                </span>
+                <span className="service-open-hint" aria-hidden="true">→</span>
+              </button>
+            </>
+          )}
+          {!isIncognito && onOpenChannels && (
+            <button type="button" className="home-source-card" onClick={onOpenChannels}>
+              <span className="home-source-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" />
+                  <path d="M8 2h8" />
+                  <polygon points="10 9.5 15 12 10 14.5 10 9.5" fill="currentColor" stroke="none" />
+                </svg>
+              </span>
+              <span className="home-source-text">
+                <span className="home-source-title">{t('channels.title')}</span>
+                <span className="home-source-sub">{t('home.channelsSubtitle')}</span>
+              </span>
+              <span className="service-open-hint" aria-hidden="true">→</span>
+            </button>
+          )}
         </section>
       )}
 
@@ -1247,239 +1282,48 @@ export function HomeScreen({
       )}
 
       {addModalOpen && (
-        <div className="modal-backdrop">
-          <div className="modal-panel">
-            <div className="modal-header">
-              <h2>{t('home.addUrlTitle')}</h2>
-              <button
-                type="button"
-                onClick={() => {
-                  setCatalogQuery('');
-                  setAddModalOpen(false);
-                }}
-              >
-                {t('common.close')}
-              </button>
-            </div>
-
-            <form className="field" onSubmit={handleAddCustom}>
-              <label>{t('onboarding.customUrlHeading')}</label>
-              <div className="row-inline">
-                <input
-                  type="text"
-                  style={{ flex: '1 1 160px' }}
-                  value={addName}
-                  onChange={(e) => setAddName(e.target.value)}
-                  placeholder={t('onboarding.customNamePlaceholder')}
-                />
-                <input
-                  type="url"
-                  style={{ flex: '2 1 240px' }}
-                  value={addUrl}
-                  onChange={(e) => setAddUrl(e.target.value)}
-                  placeholder={t('onboarding.customUrlPlaceholder')}
-                />
-                <button type="submit" className="primary">
-                  {t('common.add')}
-                </button>
-              </div>
-              {addError && <p className="error-text">{addError}</p>}
-            </form>
-
-            <div className="section-block">
-              <div className="search-field">
-                <span className="search-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="11" cy="11" r="7" />
-                    <line x1="20" y1="20" x2="16.2" y2="16.2" />
-                  </svg>
-                </span>
-                <input
-                  type="search"
-                  value={catalogQuery}
-                  onChange={(e) => setCatalogQuery(e.target.value)}
-                  placeholder={t('catalog.searchPlaceholder')}
-                  aria-label={t('catalog.searchPlaceholder')}
-                />
-                {catalogQuery && (
-                  <button
-                    type="button"
-                    className="search-clear"
-                    aria-label={t('common.close')}
-                    onClick={() => setCatalogQuery('')}
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {normalizedQuery ? (
-              <div className="section-block">
-                {searchResults.length === 0 ? (
-                  <p className="field-hint" style={{ margin: 0 }}>
-                    {t('catalog.noResults')}
-                  </p>
-                ) : (
-                  <div className="catalog-list">
-                    {searchResults.map((entry) => (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        className="catalog-item"
-                        onClick={() => {
-                          void handleQuickCatalogAdd(entry);
-                        }}
-                      >
-                        <strong>{entry.name}</strong>
-                        <span className="service-category">
-                          {t(`category.${entry.category}`)}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <>
-                {globalCatalogOptions.length > 0 && (
-                  <div className="section-block">
-                    <h3 className="catalog-section-title">{t('region.global')}</h3>
-                    <div className="catalog-list">
-                      {globalCatalogOptions.map((entry) => (
-                        <button
-                          key={entry.id}
-                          type="button"
-                          className="catalog-item"
-                          onClick={() => {
-                            void handleQuickCatalogAdd(entry);
-                          }}
-                        >
-                          <strong>{entry.name}</strong>
-                          <span className="service-category">{t(`category.${entry.category}`)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="section-block">
-                  <div className="row-inline" style={{ justifyContent: 'space-between' }}>
-                    <h3 className="catalog-section-title">{t(`region.${catalogRegion}`)}</h3>
-                    <select
-                      style={{ width: 'auto' }}
-                      aria-label={t('onboarding.regionFilterLabel')}
-                      value={catalogRegion}
-                      onChange={(e) => setCatalogRegion(e.target.value as RegionCode)}
-                    >
-                      {REGION_CODES.filter((r) => r !== 'global').map((r) => (
-                        <option key={r} value={r}>
-                          {t(`region.${r}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {regionalCatalogOptions.length > 0 && (
-                    <div className="catalog-list">
-                      {regionalCatalogOptions.map((entry) => (
-                        <button
-                          key={entry.id}
-                          type="button"
-                          className="catalog-item"
-                          onClick={() => {
-                            void handleQuickCatalogAdd(entry);
-                          }}
-                        >
-                          <strong>{entry.name}</strong>
-                          <span className="service-category">{t(`category.${entry.category}`)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+        <HomeAddSiteModal
+          t={t}
+          addName={addName}
+          addUrl={addUrl}
+          addError={addError}
+          catalogQuery={catalogQuery}
+          normalizedQuery={normalizedQuery}
+          searchResults={searchResults}
+          globalCatalogOptions={globalCatalogOptions}
+          regionalCatalogOptions={regionalCatalogOptions}
+          catalogRegion={catalogRegion}
+          onClose={() => {
+            setCatalogQuery('');
+            setAddModalOpen(false);
+          }}
+          onChangeAddName={setAddName}
+          onChangeAddUrl={setAddUrl}
+          onSubmitCustom={handleAddCustom}
+          onChangeCatalogQuery={setCatalogQuery}
+          onChangeCatalogRegion={setCatalogRegion}
+          onQuickCatalogAdd={(entry) => {
+            void handleQuickCatalogAdd(entry);
+          }}
+        />
       )}
 
       {editingShortcutIdx !== null && draftShortcuts[editingShortcutIdx] && (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('home.editShortcut')}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setEditingShortcutIdx(null);
-          }}
-        >
-          <form
-            className="modal-panel narrow"
-            onSubmit={handleSaveShortcutEdit}
-          >
-            <div className="modal-header">
-              <h2>{t('home.editShortcut')}</h2>
-              <button type="button" onClick={() => setEditingShortcutIdx(null)}>
-                {t('common.cancel')}
-              </button>
-            </div>
-            <div className="field">
-              <label htmlFor="edit-shortcut-name">{t('onboarding.nameLabel')}</label>
-              <input
-                id="edit-shortcut-name"
-                type="text"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-              />
-            </div>
-            {draftShortcuts[editingShortcutIdx].isCustom && (
-              <div className="field">
-                <label htmlFor="edit-shortcut-url">URL</label>
-                <input
-                  id="edit-shortcut-url"
-                  type="url"
-                  value={editUrl}
-                  onChange={(e) => setEditUrl(e.target.value)}
-                />
-              </div>
-            )}
-            <div className="field">
-              <label htmlFor="edit-shortcut-cat">{t('home.shortcutCategory')}</label>
-              <select
-                id="edit-shortcut-cat"
-                aria-label={t('home.shortcutCategory')}
-                value={editCategory}
-                onChange={(e) => setEditCategory(e.target.value as ServiceCategory)}
-              >
-                <option value="movies">{t('category.movies')}</option>
-                <option value="live">{t('category.live')}</option>
-                <option value="sports">{t('category.sports')}</option>
-                <option value="anime">{t('category.anime')}</option>
-                <option value="music">{t('category.music')}</option>
-                <option value="selfhosted">{t('category.selfhosted')}</option>
-                <option value="custom">{t('category.custom')}</option>
-              </select>
-            </div>
-            <label className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={editFavorite}
-                onChange={(e) => setEditFavorite(e.target.checked)}
-              />
-              <span>{t('home.favoriteToggle')}</span>
-            </label>
-            {editError && <p className="field-error">{editError}</p>}
-            <div className="modal-footer">
-              <button type="button" onClick={() => setEditingShortcutIdx(null)}>
-                {t('common.cancel')}
-              </button>
-              <button type="submit" className="primary">
-                {t('common.save')}
-              </button>
-            </div>
-          </form>
-        </div>
+        <HomeEditShortcutModal
+          t={t}
+          isCustom={Boolean(draftShortcuts[editingShortcutIdx].isCustom)}
+          editName={editName}
+          editUrl={editUrl}
+          editCategory={editCategory}
+          editFavorite={editFavorite}
+          editError={editError}
+          onChangeName={setEditName}
+          onChangeUrl={setEditUrl}
+          onChangeCategory={setEditCategory}
+          onChangeFavorite={setEditFavorite}
+          onSubmit={handleSaveShortcutEdit}
+          onClose={() => setEditingShortcutIdx(null)}
+        />
       )}
 
       {reordering && (

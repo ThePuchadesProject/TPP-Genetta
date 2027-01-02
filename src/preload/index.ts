@@ -18,6 +18,8 @@ import type {
   UpdateProfileInput,
   UpdateStatePayload,
   WebStatePayload,
+  YtChannelsStatePayload,
+  YtFeedVideo,
 } from '../shared/types.js';
 
 contextBridge.exposeInMainWorld('genetta', {
@@ -192,7 +194,10 @@ contextBridge.exposeInMainWorld('genetta', {
   getLocalMediaFilter: () => ipcRenderer.invoke('local:get-filter'),
   setLocalMediaFilter: (filter: Partial<ImageFilterProfile>) =>
     ipcRenderer.invoke('local:set-filter', filter),
-  probeLocalMedia: (token: string) => ipcRenderer.invoke('local:probe-media', token),
+  probeLocalMedia: (token: string, preferredLang?: string) =>
+    ipcRenderer.invoke('local:probe-media', token, preferredLang),
+  saveLocalMediaProgress: (token: string, positionSec: number, durationSec: number) =>
+    ipcRenderer.invoke('local:save-progress', token, positionSec, durationSec),
   extractLocalSubtitle: (token: string, streamIndex: number) =>
     ipcRenderer.invoke('local:extract-subtitle', token, streamIndex),
   searchOnlineSubtitles: (payload: {
@@ -209,6 +214,85 @@ contextBridge.exposeInMainWorld('genetta', {
   }) => ipcRenderer.invoke('local:save-subtitle', payload),
   openSubtitleWebSearch: (query: string, language?: string) =>
     ipcRenderer.invoke('local:open-subtitle-web-search', query, language),
+  dismissGoogleLoginNotice: () => ipcRenderer.invoke('web:dismiss-google-notice'),
+  openActiveTabExternal: () => ipcRenderer.invoke('web:open-active-external'),
+  getChannelsState: () => ipcRenderer.invoke('channels:get-state'),
+  addYtChannel: (input: string, group?: string, groupIds?: string[]) =>
+    ipcRenderer.invoke('channels:add', input, group, groupIds),
+  toggleActiveYtChannel: () => ipcRenderer.invoke('channels:toggle-active'),
+  removeYtChannel: (channelId: string) =>
+    ipcRenderer.invoke('channels:remove', channelId),
+  updateYtChannelGroup: (channelId: string, group: string) =>
+    ipcRenderer.invoke('channels:update-group', channelId, group),
+  createYtGroup: (name: string) =>
+    ipcRenderer.invoke('channels:create-group', name),
+  renameYtGroup: (groupId: string, name: string) =>
+    ipcRenderer.invoke('channels:rename-group', groupId, name),
+  deleteYtGroup: (groupId: string) =>
+    ipcRenderer.invoke('channels:delete-group', groupId),
+  setYtGroupMembers: (groupId: string, channelIds: string[]) =>
+    ipcRenderer.invoke('channels:set-group-members', groupId, channelIds),
+  recordYtSearch: (query: string) =>
+    ipcRenderer.invoke('channels:record-search', query),
+  removeYtSearchItem: (query: string) =>
+    ipcRenderer.invoke('channels:remove-search-item', query),
+  clearYtSearchHistory: () =>
+    ipcRenderer.invoke('channels:clear-search-history'),
+  setYtHideShorts: (hideShorts: boolean) =>
+    ipcRenderer.invoke('channels:set-hide-shorts', hideShorts),
+  importYtSubscriptions: () => ipcRenderer.invoke('channels:import-file'),
+  refreshYtChannels: () => ipcRenderer.invoke('channels:refresh'),
+  toggleYtWatchLater: (video: YtFeedVideo) =>
+    ipcRenderer.invoke('channels:toggle-watch-later', video),
+  recordYtWatch: (video: YtFeedVideo) =>
+    ipcRenderer.invoke('channels:record-watch', video),
+  clearYtHistory: () => ipcRenderer.invoke('channels:clear-history'),
+  removeYtHistoryItem: (videoId: string) =>
+    ipcRenderer.invoke('channels:remove-history-item', videoId),
+  dismissYtTip: () => ipcRenderer.invoke('web:dismiss-yt-tip'),
+  toggleActiveYtWatchLater: () =>
+    ipcRenderer.invoke('channels:toggle-active-video-watch-later'),
+  addYtVideoWatchLater: (rawUrl: string) =>
+    ipcRenderer.invoke('channels:add-video-watch-later', rawUrl),
+  startChannelsQr: (labels: {
+    title: string;
+    subtitle: string;
+    tabChannel: string;
+    tabVideo: string;
+    tabImport: string;
+    channelPlaceholder: string;
+    groupLabel: string;
+    addBtn: string;
+    videoPlaceholder: string;
+    watchLaterBtn: string;
+    playNowBtn: string;
+    importHint: string;
+    importBtn: string;
+    groups: Array<{ id: string; label: string }>;
+  }) => ipcRenderer.invoke('channels:start-qr', labels),
+  stopChannelsQr: () => ipcRenderer.invoke('channels:stop-qr'),
+  onChannelsStateChanged: (cb: (state: YtChannelsStatePayload) => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      state: YtChannelsStatePayload,
+    ) => cb(state);
+    ipcRenderer.on('channels:state-changed', listener);
+    return () => ipcRenderer.removeListener('channels:state-changed', listener);
+  },
+  onChannelsActionToast: (
+    cb: (payload: {
+      kind: 'followed' | 'unfollowed' | 'saved-watch-later' | 'removed-watch-later';
+    }) => void,
+  ) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      payload: {
+        kind: 'followed' | 'unfollowed' | 'saved-watch-later' | 'removed-watch-later';
+      },
+    ) => cb(payload);
+    ipcRenderer.on('channels:action-toast', listener);
+    return () => ipcRenderer.removeListener('channels:action-toast', listener);
+  },
   onSleepTimerFired: (cb: () => void) => {
     const listener = () => cb();
     ipcRenderer.on('media:sleep-fired', listener);

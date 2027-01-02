@@ -29,7 +29,7 @@ import type {
   WebStatePayload,
 } from '../shared/types.js';
 
-export interface GenettaApi {
+export type GenettaApi = {
   getState: () => Promise<AppStatePayload>;
   setIncognito: (enabled: boolean) => Promise<AppStatePayload>;
   onAppStateChanged: (cb: (state: AppStatePayload) => void) => () => void;
@@ -256,7 +256,19 @@ export interface GenettaApi {
   setLocalMediaFilter: (filter: Partial<ImageFilterProfile>) => Promise<ImageFilterProfile>;
   probeLocalMedia: (
     token: string,
-  ) => Promise<LocalMediaProbeResult & { parsedQuery: ParsedMediaQuery }>;
+    preferredLang?: string,
+  ) => Promise<
+    LocalMediaProbeResult & {
+      parsedQuery: ParsedMediaQuery;
+      sidecarSubtitle?: { name: string; vttText: string } | null;
+      resumePositionSec?: number | null;
+    }
+  >;
+  saveLocalMediaProgress: (
+    token: string,
+    positionSec: number,
+    durationSec: number,
+  ) => Promise<void>;
   extractLocalSubtitle: (
     token: string,
     streamIndex: number,
@@ -289,12 +301,157 @@ export interface GenettaApi {
     language?: string;
   }) => Promise<{ ok: boolean; savedName?: string; error?: string }>;
   openSubtitleWebSearch: (query: string, language?: string) => Promise<boolean>;
+  dismissGoogleLoginNotice: () => Promise<void>;
+  openActiveTabExternal: () => Promise<boolean>;
+  getChannelsState: () => Promise<import('../shared/types.js').YtChannelsStatePayload>;
+  addYtChannel: (
+    input: string,
+    group?: string,
+    groupIds?: string[],
+  ) => Promise<{
+    ok: boolean;
+    alreadyFollowed?: boolean;
+    error?: string;
+    state?: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  toggleActiveYtChannel: () => Promise<{
+    ok: boolean;
+    followed?: boolean;
+    error?: string;
+    state?: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  removeYtChannel: (channelId: string) => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  updateYtChannelGroup: (
+    channelId: string,
+    group: string,
+  ) => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  createYtGroup: (name: string) => Promise<{
+    ok: boolean;
+    group?: import('../shared/types.js').YtGroup;
+    alreadyExists?: boolean;
+    error?: string;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  renameYtGroup: (
+    groupId: string,
+    name: string,
+  ) => Promise<{
+    ok: boolean;
+    error?: string;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  deleteYtGroup: (groupId: string) => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  setYtGroupMembers: (
+    groupId: string,
+    channelIds: string[],
+  ) => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  recordYtSearch: (query: string) => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  removeYtSearchItem: (query: string) => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  clearYtSearchHistory: () => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  setYtHideShorts: (hideShorts: boolean) => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  importYtSubscriptions: () => Promise<{
+    ok: boolean;
+    canceled?: boolean;
+    importedCount?: number;
+    error?: string;
+    state?: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  refreshYtChannels: () => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  toggleYtWatchLater: (
+    video: import('../shared/types.js').YtFeedVideo,
+  ) => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  recordYtWatch: (
+    video: import('../shared/types.js').YtFeedVideo,
+  ) => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  clearYtHistory: () => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  removeYtHistoryItem: (videoId: string) => Promise<{
+    ok: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  dismissYtTip: () => Promise<void>;
+  toggleActiveYtWatchLater: () => Promise<{
+    ok: boolean;
+    saved?: boolean;
+    state: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  addYtVideoWatchLater: (rawUrl: string) => Promise<{
+    ok: boolean;
+    video?: import('../shared/types.js').YtFeedVideo;
+    error?: string;
+    state?: import('../shared/types.js').YtChannelsStatePayload;
+  }>;
+  startChannelsQr: (labels: {
+    title: string;
+    subtitle: string;
+    tabChannel: string;
+    tabVideo: string;
+    tabImport: string;
+    channelPlaceholder: string;
+    groupLabel: string;
+    addBtn: string;
+    videoPlaceholder: string;
+    watchLaterBtn: string;
+    playNowBtn: string;
+    importHint: string;
+    importBtn: string;
+    groups: Array<{ id: string; label: string }>;
+  }) => Promise<{
+    ok: boolean;
+    info?: import('../shared/types.js').QrCompanionSessionInfo;
+    error?: string;
+  }>;
+  stopChannelsQr: () => Promise<void>;
+  onChannelsStateChanged: (
+    cb: (state: import('../shared/types.js').YtChannelsStatePayload) => void,
+  ) => () => void;
+  onChannelsActionToast: (
+    cb: (payload: {
+      kind: 'followed' | 'unfollowed' | 'saved-watch-later' | 'removed-watch-later';
+    }) => void,
+  ) => () => void;
   onSleepTimerFired: (cb: () => void) => () => void;
 }
 
 declare global {
   interface Window {
     genetta: GenettaApi;
+    webkitAudioContext?: typeof AudioContext;
   }
 }
 

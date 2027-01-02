@@ -9,9 +9,9 @@ import {
   type ProfileSummary,
   type UpdateProfileInput,
 } from '../../shared/types.js';
-import { ProfileAvatar } from './ProfileAvatar';
+import ProfileAvatar from './ProfileAvatar';
 
-interface ProfileEditModalProps {
+type ProfileEditModalProps = {
   profile: ProfileSummary;
   isUnlockedActive: boolean;
   t: (key: string, params?: Record<string, string | number>) => string;
@@ -34,7 +34,7 @@ function valueToStartupAction(val: string): ProfileStartupAction {
   return { type: 'home' };
 }
 
-export function ProfileEditModal({
+export default function ProfileEditModal({
   profile,
   isUnlockedActive,
   t,

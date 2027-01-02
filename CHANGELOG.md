@@ -4,6 +4,28 @@ All notable changes to **TPP Genetta** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2027-01-02
+
+### Added
+- **My YouTube v2 (no Google login, no API key):** local RSS channel feeds, custom first-class Groups with member management modal (`ChannelGroupsModal`), real channel avatars (`yt3.googleusercontent.com`/`yt3.ggpht.com` allowlisted), automatic watch & search history (even for videos opened outside Mi YouTube, with `+ Follow` and click-to-open channel), **Unwatched only** filter, native `youtube.com` Subscribe & Save interception with live visual sync (`Suscrito ✓` / `Guardado ✓`) and confirmation toasts, `← My YouTube` back navigation, and smooth hover/focus-within full-title overlay on video cards without layout jumps.
+- **QR Companion improvements:** fixed ISO/IEC 18004 MSB-first format bits so phone cameras scan reliably, shortened session token to 8 hex chars, and auto-closing My YouTube on **Play now**.
+- **Local Media Player upgrades:** live FFmpeg streaming transcoding for AC-3 / E-AC-3 / DTS audio tracks, Web Audio Boost CORS fix (`genetta-media://`), automatic sidecar `.srt`/`.vtt` subtitle detection (preferring exact match and profile language), and per-profile playback position resume (cleared at >95%, disabled in Incognito).
+- **New GPU & audio filters + presets:** **Shadow lift (OLED)** (`blackLift`), **Voice / dialogue boost** (`2500 Hz` peaking EQ), plus **Vivid** and **Documentary** presets (8 presets total).
+- **Compact fixed-icon top bar:** `20×20` fixed-width icon buttons across Web, Live TV, and Local Player with a smooth animated active-option pill (mouse + gamepad, zero layout shift; PiP bar unchanged).
+- **Redesigned zero-scroll Welcome Flow:** 4-step sequence (text-only intro → 4 sequential demo clips → "How it works in 30 seconds" 2×2 grid → Terms on first run only) with freshly re-recorded `WebM`/`WebP` clips and screenshots (including `my-youtube.png` and `filters.png`).
+
+### Fixed
+- YouTube `cover` ("Fill") and `fill` ("Stretch") fit modes now expand `.html5-video-container` properly.
+- Exact optical ink-box centering (`getBBox()`) for letter avatars in `ProfileAvatar`.
+- Prevented stale channel/title metadata leaking across YouTube SPA video navigations.
+- Fixed Tour header step-dot overflow so the Skip button always fits inside `.tour-card`.
+- Wider responsive "Add website" modal (`HomeAddSiteModal`) and wider My YouTube modals.
+- Fixed Electron 45 `console-message` deprecation warning and migrated `vite.config.ts` → `vite.config.mts` for native ESM in Vite 8.
+
+### Changed
+- Consolidated repository READMEs to `README.md` (EN) and `docs/readme/README.es.md` (ES) while keeping all 20 in-app UI locales at 100% parity (650 keys each).
+- Modularized IPC handlers into 9 domain modules under `src/main/ipc/` (113/113 handlers guarded with `assertTrustedIpcSender(event)`), extracted shared components/helpers, and unified codebase style (`type`, `export default function`, `@/assets` alias).
+
 ## [0.3.1] - 2026-12-30
 
 ### Fixed

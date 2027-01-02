@@ -12,6 +12,7 @@ import {
   protocol,
   session,
   shell,
+  type WebContents,
 } from 'electron';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -40,6 +41,8 @@ import {
   type WebStatePayload,
   type WebTabInfo,
   type WidevineStatusInfo,
+  type YtChannelsStatePayload,
+  type YtFeedVideo,
 } from '../shared/types.js';
 import {
   extractDomain,
@@ -77,11 +80,9 @@ import {
   triggerOwnMprisPlayPause,
 } from './kwin.js';
 import {
-  MAX_M3U_BYTES,
   MAX_PLAYLISTS_PER_PROFILE,
   deleteProfileM3uState,
   loadProfileM3uState,
-  parseM3uContent,
   saveProfileM3uState,
 } from './m3u.js';
 import {
@@ -91,26 +92,36 @@ import {
   isOverlayMultiViewLayout,
 } from './multiview.js';
 import {
-  AUDIO_EXTENSIONS,
-  SUBTITLE_EXTENSIONS,
-  VIDEO_EXTENSIONS,
   clearLocalMediaTokens,
-  extractEmbeddedSubtitle,
   handleLocalMediaRequest,
-  loadSubtitleFile,
-  probeLocalMediaTracks,
-  registerLocalMediaFiles,
-  resolveLocalMediaToken,
-  saveSubtitleBesideToken,
-  scanFolderForLocalMedia,
 } from './localMedia.js';
 import {
-  buildWebSubtitleSearchUrl,
-  computeOpenSubtitlesHash,
-  downloadOpenSubtitle,
-  parseMediaFilename,
-  searchOpenSubtitles,
-} from './subtitles.js';
+  MAX_YT_CACHED_VIDEOS,
+  MAX_YT_CHANNELS,
+  MAX_YT_HISTORY,
+  MAX_YT_SEARCH_HISTORY,
+  MAX_YT_WATCH_LATER,
+  deleteProfileChannelsState,
+  emptyChannelsState,
+  extractYouTubeVideoId,
+  fetchChannelAvatar,
+  fetchChannelFeed,
+  isValidChannelId,
+  isValidVideoId,
+  loadProfileChannelsState,
+  resolveYouTubeChannelInput,
+  saveProfileChannelsState,
+} from './channels.js';
+import { QrCompanionServer } from './qrCompanion.js';
+import { registerChannelsIpc } from './ipc/channelsIpc.js';
+import { registerLocalMediaIpc } from './ipc/localMediaIpc.js';
+import { registerM3uIpc } from './ipc/m3uIpc.js';
+import { registerMediaIpc } from './ipc/mediaIpc.js';
+import { registerMultiViewIpc } from './ipc/multiviewIpc.js';
+import { registerProfilesIpc } from './ipc/profilesIpc.js';
+import { registerSystemIpc } from './ipc/systemIpc.js';
+import { registerVpnIpc } from './ipc/vpnIpc.js';
+import { registerWebTabsIpc } from './ipc/webTabsIpc.js';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -120,11 +131,13 @@ protocol.registerSchemesAsPrivileged([
       secure: true,
       stream: true,
       supportFetchAPI: true,
+      corsEnabled: true,
     },
   },
 ]);
 
 const WEB_BAR_HEIGHT = 40;
+const GOOGLE_LOGIN_BANNER_HEIGHT = 44;
 const PIP_BAR_HEIGHT = 40;
 const PIP_DEFAULT_WIDTH = 480;
 const PIP_DEFAULT_HEIGHT = 270;
@@ -137,7 +150,7 @@ function getMaxTabs(): number {
   return store ? store.getSettings().maxTabs : 8;
 }
 
-interface ManagedTab {
+type ManagedTab = {
   id: string;
   shortcutId?: string;
   fallbackTitle: string;
@@ -147,7 +160,18 @@ interface ManagedTab {
   pendingResumePos?: number;
   lastSavedPosSec?: number;
   mediaProgress?: TabMediaProgress | null;
-}
+  googleLoginBlocked?: boolean;
+  isOnYouTube?: boolean;
+  activeYtChannel?: { channelId: string; title: string } | null;
+  activeYtVideo?: {
+    videoId: string;
+    channelId: string;
+    channelTitle: string;
+    title: string;
+  } | null;
+  lastRecordedYtVideoId?: string;
+  lastRecordedYtSearch?: string;
+};
 
 const videoDecodeMode = readVideoDecodeModeSync(app.getPath('userData'));
 app.commandLine.appendSwitch('enable-blink-features', 'AudioVideoTracks');
@@ -182,6 +206,8 @@ let localPlayerPlaying = false;
 let localPlayerActive = false;
 let webVisible = false;
 let webBarVisible = true;
+let googleLoginBannerDismissed = false;
+const qrCompanion = new QrCompanionServer();
 let mediaPanelOpen = false;
 let webBarGamepadFocused = false;
 let webBarRevealedForGamepad = false;
@@ -446,12 +472,1106 @@ async function initWidevine(): Promise<void> {
   }
 }
 
+const THEME_WINDOW_BG: Record<ThemeMode, string> = {
+  light: '#F2F0F4',
+  oled: '#000000',
+  dark: '#10131A',
+};
+
 function applyAppTheme(theme: ThemeMode): void {
   nativeTheme.themeSource = theme === 'light' ? 'light' : 'dark';
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.setBackgroundColor(
-      theme === 'light' ? '#F2F0F4' : theme === 'oled' ? '#000000' : '#10131A',
+    mainWindow.setBackgroundColor(THEME_WINDOW_BG[theme]);
+  }
+}
+
+function isYtTipBannerVisible(activeTab: ManagedTab | undefined): boolean {
+  if (!activeTab?.isOnYouTube || incognitoActive) return false;
+  if (store?.getSettings().ytTipDismissed) return false;
+  if (activeTab.googleLoginBlocked && !googleLoginBannerDismissed) return false;
+  return true;
+}
+
+function getTopOffsetForWindow(isFs: boolean): number {
+  if (isFs) return 0;
+  if (pipMode) return PIP_BAR_HEIGHT;
+  if (!webBarVisible) return 0;
+  const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
+  const showGoogleBanner = Boolean(
+    activeTab?.googleLoginBlocked && !googleLoginBannerDismissed,
+  );
+  const showYtTip = !showGoogleBanner && isYtTipBannerVisible(activeTab);
+  return WEB_BAR_HEIGHT + (showGoogleBanner || showYtTip ? GOOGLE_LOGIN_BANNER_HEIGHT : 0);
+}
+
+const ytResolvedChannelCache = new Map<
+  string,
+  { channelId: string; title: string; avatarUrl?: string }
+>();
+const ytResolvingKeys = new Set<string>();
+const MAX_YT_RESOLVED_CACHE = 100;
+
+function cacheResolvedYtChannel(
+  key: string,
+  info: { channelId: string; title: string; avatarUrl?: string },
+): void {
+  if (!key || !isValidChannelId(info.channelId)) return;
+  if (ytResolvedChannelCache.size >= MAX_YT_RESOLVED_CACHE) {
+    const oldest = ytResolvedChannelCache.keys().next().value;
+    if (oldest) ytResolvedChannelCache.delete(oldest);
+  }
+  ytResolvedChannelCache.set(key, info);
+}
+
+function emitChannelsActionToast(
+  kind: 'followed' | 'unfollowed' | 'saved-watch-later' | 'removed-watch-later',
+): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('channels:action-toast', { kind });
+  }
+}
+
+const ytOembedInFlight = new Set<string>();
+const ytAvatarInFlight = new Set<string>();
+
+function fetchHistoryChannelAvatarFallback(channelId: string): void {
+  if (incognitoActive || !activeProfileId || !isValidChannelId(channelId)) return;
+  if (ytAvatarInFlight.has(channelId)) return;
+  ytAvatarInFlight.add(channelId);
+  const contentSession = getActiveContentSession() ?? session.defaultSession;
+  void fetchChannelAvatar((u, init) => contentSession.fetch(u, init), channelId)
+    .then((avatarUrl) => {
+      if (!avatarUrl) return;
+      const cacheKey = `https://www.youtube.com/channel/${channelId}`;
+      const cached = ytResolvedChannelCache.get(cacheKey);
+      if (cached) {
+        cacheResolvedYtChannel(cacheKey, { ...cached, avatarUrl });
+      }
+      const state = getActiveChannelsState();
+      let updated = false;
+      const history = state.history.map((h) => {
+        if (h.channelId === channelId && !h.channelAvatarUrl) {
+          updated = true;
+          return { ...h, channelAvatarUrl: avatarUrl };
+        }
+        return h;
+      });
+      if (!updated) return;
+      const nextState: YtChannelsStatePayload = { ...state, history };
+      saveActiveChannelsState(nextState);
+      emitChannelsState(nextState);
+    })
+    .catch(() => {
+      // Ignore transient avatar lookup errors
+    })
+    .finally(() => {
+      ytAvatarInFlight.delete(channelId);
+    });
+}
+
+function cleanYouTubePageTitle(raw: string): string {
+  const cleaned = raw
+    .replace(/^\(\d+\)\s*/, '')
+    .replace(/\s*-\s*YouTube$/i, '')
+    .trim();
+  if (!cleaned || /^youtube$/i.test(cleaned)) return '';
+  return cleaned.slice(0, 200);
+}
+
+function isRealVideoTitle(title: string | undefined, videoId: string): boolean {
+  if (!title) return false;
+  const trimmed = title.trim();
+  if (!trimmed || trimmed === videoId || /^youtube$/i.test(trimmed)) return false;
+  return true;
+}
+
+function syncYouTubePageButtons(tab: ManagedTab): void {
+  if (incognitoActive || !activeProfileId || !tab.isOnYouTube) return;
+  const wc = getLiveWebContents(tab);
+  if (!wc) return;
+  const state = getActiveChannelsState();
+  const subscribed = Boolean(
+    tab.activeYtChannel &&
+      state.channels.some((c) => c.channelId === tab.activeYtChannel?.channelId),
+  );
+  const saved = Boolean(
+    tab.activeYtVideo &&
+      state.watchLater.some((v) => v.videoId === tab.activeYtVideo?.videoId),
+  );
+  const payload = JSON.stringify({ subscribed, saved });
+  void wc
+    .executeJavaScript(
+      `window.__genettaSyncYtButtons && window.__genettaSyncYtButtons(${payload})`,
+      true,
+    )
+    .catch(() => {});
+}
+
+function fetchYouTubeOembedFallback(tab: ManagedTab, videoId: string): void {
+  if (incognitoActive || !activeProfileId || !isValidVideoId(videoId)) return;
+  if (ytOembedInFlight.has(videoId)) return;
+  ytOembedInFlight.add(videoId);
+  const contentSession = getActiveContentSession() ?? session.defaultSession;
+  const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(
+    `https://www.youtube.com/watch?v=${videoId}`,
+  )}&format=json`;
+  void contentSession
+    .fetch(oembedUrl, { signal: AbortSignal.timeout(5000) })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (!data || typeof data !== 'object') return;
+      const rec = data as Record<string, unknown>;
+      const rawTitle = typeof rec.title === 'string' ? cleanYouTubePageTitle(rec.title) : '';
+      const rawAuthor =
+        typeof rec.author_name === 'string' ? rec.author_name.trim().slice(0, 120) : '';
+      if (!rawTitle && !rawAuthor) return;
+      const currentVid = tab.activeYtVideo;
+      if (currentVid && currentVid.videoId === videoId) {
+        tab.activeYtVideo = {
+          ...currentVid,
+          title: isRealVideoTitle(rawTitle, videoId) ? rawTitle : currentVid.title,
+          channelTitle:
+            rawAuthor && (!currentVid.channelTitle || isValidChannelId(currentVid.channelTitle))
+              ? rawAuthor
+              : currentVid.channelTitle,
+        };
+        recordYtWatchAuto(tab);
+        if (tab.id === activeTabId) emitWebState();
+        return;
+      }
+      // Even if user navigated away slightly, update existing history entry if present
+      const state = getActiveChannelsState();
+      const idx = state.history.findIndex((h) => h.videoId === videoId);
+      if (idx === -1) return;
+      const entry = state.history[idx];
+      const nextTitle = isRealVideoTitle(rawTitle, videoId) ? rawTitle : entry.title;
+      const nextAuthor =
+        rawAuthor && (!entry.channelTitle || isValidChannelId(entry.channelTitle))
+          ? rawAuthor
+          : entry.channelTitle;
+      if (nextTitle === entry.title && nextAuthor === entry.channelTitle) return;
+      const history = state.history.map((h, i) =>
+        i === idx ? { ...h, title: nextTitle, channelTitle: nextAuthor } : h,
+      );
+      const nextState: YtChannelsStatePayload = { ...state, history };
+      saveActiveChannelsState(nextState);
+      emitChannelsState(nextState);
+    })
+    .catch(() => {
+      // Ignore transient oEmbed failures
+    })
+    .finally(() => {
+      ytOembedInFlight.delete(videoId);
+    });
+}
+
+function emitChannelsState(state: YtChannelsStatePayload): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('channels:state-changed', state);
+  }
+  const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
+  if (activeTab?.isOnYouTube) {
+    syncYouTubePageButtons(activeTab);
+  }
+}
+
+function getActiveChannelsState(): YtChannelsStatePayload {
+  if (incognitoActive || !activeProfileId) return emptyChannelsState();
+  return loadProfileChannelsState(app.getPath('userData'), activeProfileId);
+}
+
+function saveActiveChannelsState(state: YtChannelsStatePayload): void {
+  if (incognitoActive || !activeProfileId) return;
+  saveProfileChannelsState(app.getPath('userData'), activeProfileId, state);
+}
+
+function sanitizeIncomingFeedVideo(raw: unknown): YtFeedVideo | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const v = raw as Record<string, unknown>;
+  const videoId = typeof v.videoId === 'string' ? v.videoId.trim() : '';
+  const channelId = typeof v.channelId === 'string' ? v.channelId.trim() : '';
+  if (!isValidVideoId(videoId) || !isValidChannelId(channelId)) return null;
+  const title = typeof v.title === 'string' ? v.title.trim().slice(0, 200) : videoId;
+  const channelTitle =
+    typeof v.channelTitle === 'string' ? v.channelTitle.trim().slice(0, 120) : channelId;
+  const publishedAt =
+    typeof v.publishedAt === 'number' && Number.isFinite(v.publishedAt)
+      ? v.publishedAt
+      : Date.now();
+  const views =
+    typeof v.views === 'number' && Number.isFinite(v.views) && v.views >= 0
+      ? Math.floor(v.views)
+      : undefined;
+  return {
+    videoId,
+    channelId,
+    channelTitle: channelTitle || channelId,
+    title: title || videoId,
+    publishedAt,
+    thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    watchUrl: `https://www.youtube.com/watch?v=${videoId}`,
+    ...(views !== undefined ? { views } : {}),
+  };
+}
+
+function recordYtWatchAuto(tab: ManagedTab): void {
+  if (incognitoActive || !activeProfileId || !tab.activeYtVideo) return;
+  const vid = tab.activeYtVideo;
+  const state = getActiveChannelsState();
+  const existing = state.history.find((h) => h.videoId === vid.videoId);
+  const knownAvatar =
+    state.channels.find((c) => c.channelId === vid.channelId)?.avatarUrl ||
+    existing?.channelAvatarUrl ||
+    ytResolvedChannelCache.get(`https://www.youtube.com/channel/${vid.channelId}`)?.avatarUrl;
+
+  if (tab.lastRecordedYtVideoId === vid.videoId && existing) {
+    const existingHasRealTitle = isRealVideoTitle(existing.title, vid.videoId);
+    const incomingHasRealTitle = isRealVideoTitle(vid.title, vid.videoId);
+    const existingHasRealAuthor =
+      Boolean(existing.channelTitle) && !isValidChannelId(existing.channelTitle);
+    const incomingHasRealAuthor =
+      Boolean(vid.channelTitle) && !isValidChannelId(vid.channelTitle);
+    const shouldUpdateChannel = existing.channelId !== vid.channelId && isValidChannelId(vid.channelId);
+    const shouldUpdateTitle =
+      incomingHasRealTitle && (!existingHasRealTitle || existing.title !== vid.title);
+    const shouldUpdateAuthor =
+      incomingHasRealAuthor &&
+      (!existingHasRealAuthor || (shouldUpdateChannel && existing.channelTitle !== vid.channelTitle));
+    const shouldUpdateAvatar = Boolean(knownAvatar && !existing.channelAvatarUrl);
+    if (!shouldUpdateChannel && !shouldUpdateTitle && !shouldUpdateAuthor && !shouldUpdateAvatar) {
+      if (!existingHasRealTitle) {
+        fetchYouTubeOembedFallback(tab, vid.videoId);
+      }
+      if (!existing.channelAvatarUrl) {
+        fetchHistoryChannelAvatarFallback(vid.channelId);
+      }
+      return;
+    }
+    const nextChannelId = shouldUpdateChannel ? vid.channelId : existing.channelId;
+    const nextTitle = shouldUpdateTitle ? vid.title : existing.title;
+    const nextAuthor = shouldUpdateAuthor ? vid.channelTitle : existing.channelTitle;
+    const history = state.history.map((h) =>
+      h.videoId === vid.videoId
+        ? {
+            ...h,
+            channelId: nextChannelId,
+            title: nextTitle,
+            channelTitle: nextAuthor,
+            ...(knownAvatar ? { channelAvatarUrl: knownAvatar } : {}),
+          }
+        : h,
     );
+    const nextState: YtChannelsStatePayload = { ...state, history };
+    saveActiveChannelsState(nextState);
+    emitChannelsState(nextState);
+    if (!knownAvatar) {
+      fetchHistoryChannelAvatarFallback(nextChannelId);
+    }
+    return;
+  }
+
+  tab.lastRecordedYtVideoId = vid.videoId;
+  const now = Date.now();
+  const alreadyWatched = Boolean(existing);
+  const resolvedTitle = isRealVideoTitle(vid.title, vid.videoId)
+    ? vid.title
+    : existing && isRealVideoTitle(existing.title, vid.videoId)
+      ? existing.title
+      : vid.videoId;
+  const history = [
+    {
+      videoId: vid.videoId,
+      channelId: vid.channelId,
+      channelTitle: vid.channelTitle,
+      ...(knownAvatar ? { channelAvatarUrl: knownAvatar } : {}),
+      title: resolvedTitle,
+      thumbnailUrl: `https://i.ytimg.com/vi/${vid.videoId}/hqdefault.jpg`,
+      watchUrl: `https://www.youtube.com/watch?v=${vid.videoId}`,
+      watchedAt: now,
+    },
+    ...state.history.filter((h) => h.videoId !== vid.videoId),
+  ].slice(0, MAX_YT_HISTORY);
+  const channels = state.channels.map((ch) => {
+    if (ch.channelId !== vid.channelId) return ch;
+    const uniqueCount = history.filter((h) => h.channelId === ch.channelId).length;
+    return {
+      ...ch,
+      watchCount: alreadyWatched ? Math.max(ch.watchCount, uniqueCount) : uniqueCount,
+      lastWatchedAt: now,
+    };
+  });
+  const nextState: YtChannelsStatePayload = { ...state, channels, history };
+  saveActiveChannelsState(nextState);
+  emitChannelsState(nextState);
+
+  if (!isRealVideoTitle(resolvedTitle, vid.videoId)) {
+    fetchYouTubeOembedFallback(tab, vid.videoId);
+  }
+  if (!knownAvatar) {
+    fetchHistoryChannelAvatarFallback(vid.channelId);
+  }
+}
+
+function recordYtSearchAuto(tab: ManagedTab, rawQuery: string): void {
+  if (incognitoActive || !activeProfileId) return;
+  const cleaned = rawQuery.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!cleaned) return;
+  const lower = cleaned.toLowerCase();
+  if (tab.lastRecordedYtSearch === lower) return;
+  tab.lastRecordedYtSearch = lower;
+
+  const state = getActiveChannelsState();
+  const searchHistory = [
+    cleaned,
+    ...state.searchHistory.filter((q) => q.toLowerCase() !== lower),
+  ].slice(0, MAX_YT_SEARCH_HISTORY);
+  const nextState: YtChannelsStatePayload = { ...state, searchHistory };
+  saveActiveChannelsState(nextState);
+  emitChannelsState(nextState);
+}
+
+function resolveTabYouTubeChannelFallback(
+  tab: ManagedTab,
+  urlOrHandle: string,
+  videoTitleHint?: string,
+): void {
+  if (incognitoActive || !activeProfileId) return;
+  const key = urlOrHandle.trim();
+  if (!key) return;
+
+  const applyResolved = (info: { channelId: string; title: string; avatarUrl?: string }) => {
+    const wc = getLiveWebContents(tab);
+    if (!wc) return;
+    const currentUrl = wc.getURL();
+    const currentVid = extractYouTubeVideoId(currentUrl);
+    const prevChId = tab.activeYtChannel?.channelId ?? null;
+    const prevChTitle = tab.activeYtChannel?.title ?? null;
+    const prevVidId = tab.activeYtVideo?.videoId ?? null;
+    tab.activeYtChannel = { channelId: info.channelId, title: info.title };
+    if (currentVid) {
+      // Never fall back to wc.getTitle() during async watch fallback (may still be previous video)
+      const cleanTitle = cleanYouTubePageTitle(videoTitleHint || '');
+      tab.activeYtVideo = {
+        videoId: currentVid,
+        channelId: info.channelId,
+        channelTitle: info.title,
+        title: cleanTitle || currentVid,
+      };
+      recordYtWatchAuto(tab);
+    }
+    syncYouTubePageButtons(tab);
+    if (
+      tab.id === activeTabId &&
+      (prevChId !== info.channelId ||
+        prevChTitle !== info.title ||
+        prevVidId !== (tab.activeYtVideo?.videoId ?? null))
+    ) {
+      emitWebState();
+    }
+  };
+
+  const cached = ytResolvedChannelCache.get(key);
+  if (cached) {
+    applyResolved(cached);
+    return;
+  }
+  if (ytResolvingKeys.has(key)) return;
+  ytResolvingKeys.add(key);
+
+  const contentSession = getActiveContentSession() ?? session.defaultSession;
+  const state = getActiveChannelsState();
+  void resolveYouTubeChannelInput(
+    (u, init) => contentSession.fetch(u, init),
+    key,
+    state.hideShorts,
+  )
+    .then((resolved) => {
+      const info = {
+        channelId: resolved.channelId,
+        title: resolved.channelTitle || resolved.channelId,
+        ...(resolved.avatarUrl ? { avatarUrl: resolved.avatarUrl } : {}),
+      };
+      cacheResolvedYtChannel(key, info);
+      cacheResolvedYtChannel(`https://www.youtube.com/channel/${info.channelId}`, info);
+      const wc = getLiveWebContents(tab);
+      if (!wc) return;
+      const nowUrl = wc.getURL();
+      const nowVid = extractYouTubeVideoId(nowUrl);
+      const reqVid = extractYouTubeVideoId(key);
+      // Avoid writing stale result if the user navigated to a different video while fetching
+      if (reqVid && nowVid !== reqVid) return;
+      applyResolved(info);
+    })
+    .catch(() => {
+      // Ignore transient resolution errors
+    })
+    .finally(() => {
+      ytResolvingKeys.delete(key);
+    });
+}
+
+async function handleYouTubeInterceptedAction(
+  tab: ManagedTab,
+  action: 'subscribe' | 'watch-later',
+): Promise<void> {
+  if (incognitoActive || !activeProfileId) return;
+  const wc = getLiveWebContents(tab);
+  const contentSession = getActiveContentSession() ?? session.defaultSession;
+  const state = getActiveChannelsState();
+
+  const resolveCurrentChannelIfMissing = async (): Promise<{
+    channelId: string;
+    title: string;
+  } | null> => {
+    if (tab.activeYtChannel && isValidChannelId(tab.activeYtChannel.channelId)) {
+      return tab.activeYtChannel;
+    }
+    if (!wc) return null;
+    const rawUrl = wc.getURL();
+    if (!rawUrl) return null;
+    const cached = ytResolvedChannelCache.get(rawUrl);
+    if (cached) {
+      tab.activeYtChannel = { channelId: cached.channelId, title: cached.title };
+      return tab.activeYtChannel;
+    }
+    try {
+      const resolved = await resolveYouTubeChannelInput(
+        (u, init) => contentSession.fetch(u, init),
+        rawUrl,
+        state.hideShorts,
+      );
+      const info = {
+        channelId: resolved.channelId,
+        title: resolved.channelTitle || resolved.channelId,
+        ...(resolved.avatarUrl ? { avatarUrl: resolved.avatarUrl } : {}),
+      };
+      cacheResolvedYtChannel(rawUrl, info);
+      tab.activeYtChannel = { channelId: info.channelId, title: info.title };
+      emitWebState();
+      return tab.activeYtChannel;
+    } catch {
+      return null;
+    }
+  };
+
+  if (action === 'subscribe') {
+    const ch = await resolveCurrentChannelIfMissing();
+    if (!ch || !isValidChannelId(ch.channelId)) return;
+    const exists = state.channels.some((c) => c.channelId === ch.channelId);
+    if (exists) {
+      const nextState: YtChannelsStatePayload = {
+        ...state,
+        channels: state.channels.filter((c) => c.channelId !== ch.channelId),
+        videos: state.videos.filter((v) => v.channelId !== ch.channelId),
+      };
+      saveActiveChannelsState(nextState);
+      emitChannelsState(nextState);
+      emitWebState();
+      emitChannelsActionToast('unfollowed');
+      return;
+    }
+    if (state.channels.length >= MAX_YT_CHANNELS) return;
+    let resolvedTitle = ch.title || ch.channelId;
+    let avatarUrl: string | undefined;
+    let initialVideos: YtFeedVideo[] = [];
+    try {
+      const [feed, fetchedAvatar] = await Promise.all([
+        fetchChannelFeed((u, init) => contentSession.fetch(u, init), ch.channelId, state.hideShorts),
+        fetchChannelAvatar((u, init) => contentSession.fetch(u, init), ch.channelId),
+      ]);
+      if (feed.channelTitle) resolvedTitle = feed.channelTitle;
+      avatarUrl = fetchedAvatar;
+      initialVideos = feed.videos;
+    } catch {
+      // Allow following even if immediate feed fetch fails transiently
+    }
+    const seenVid = new Set(state.videos.map((v) => v.videoId));
+    const mergedVideos = [...state.videos];
+    for (const v of initialVideos) {
+      if (seenVid.has(v.videoId)) continue;
+      seenVid.add(v.videoId);
+      mergedVideos.push({ ...v, channelTitle: resolvedTitle || v.channelTitle });
+    }
+    mergedVideos.sort((a, b) => b.publishedAt - a.publishedAt);
+    const nextState: YtChannelsStatePayload = {
+      ...state,
+      channels: [
+        ...state.channels,
+        {
+          channelId: ch.channelId,
+          title: resolvedTitle,
+          group: '',
+          groupIds: [],
+          ...(avatarUrl ? { avatarUrl } : {}),
+          addedAt: Date.now(),
+          watchCount: 0,
+        },
+      ],
+      videos: mergedVideos.slice(0, MAX_YT_CACHED_VIDEOS),
+      lastRefreshedAt: initialVideos.length > 0 ? Date.now() : state.lastRefreshedAt,
+    };
+    saveActiveChannelsState(nextState);
+    emitChannelsState(nextState);
+    emitWebState();
+    emitChannelsActionToast('followed');
+    return;
+  }
+
+  let vid = tab.activeYtVideo;
+  if (!vid && wc) {
+    const rawUrl = wc.getURL();
+    const videoId = extractYouTubeVideoId(rawUrl);
+    if (videoId) {
+      const ch = await resolveCurrentChannelIfMissing();
+      if (ch) {
+        const cleanTitle = cleanYouTubePageTitle(wc.getTitle());
+        vid = {
+          videoId,
+          channelId: ch.channelId,
+          channelTitle: ch.title,
+          title: cleanTitle || videoId,
+        };
+        tab.activeYtVideo = vid;
+      }
+    }
+  }
+  if (!vid) return;
+  const exists = state.watchLater.some((v) => v.videoId === vid.videoId);
+  const video: YtFeedVideo = {
+    videoId: vid.videoId,
+    channelId: vid.channelId,
+    channelTitle: vid.channelTitle,
+    title: vid.title,
+    publishedAt: Date.now(),
+    thumbnailUrl: `https://i.ytimg.com/vi/${vid.videoId}/hqdefault.jpg`,
+    watchUrl: `https://www.youtube.com/watch?v=${vid.videoId}`,
+  };
+  const watchLater = exists
+    ? state.watchLater.filter((v) => v.videoId !== vid.videoId)
+    : [video, ...state.watchLater].slice(0, MAX_YT_WATCH_LATER);
+  const nextState: YtChannelsStatePayload = { ...state, watchLater };
+  saveActiveChannelsState(nextState);
+  emitChannelsState(nextState);
+  emitWebState();
+  emitChannelsActionToast(exists ? 'removed-watch-later' : 'saved-watch-later');
+}
+
+function installYouTubeActionHook(wc: WebContents): void {
+  if (wc.isDestroyed()) return;
+  const script = `(() => {
+    if (window.__genettaYtHooked) return;
+    window.__genettaYtHooked = true;
+    const lastFired = { subscribe: 0, 'watch-later': 0 };
+    const currentState = { subscribed: false, saved: false };
+    const SAVE_TERMS = [
+      'guardar', 'save', 'ver más tarde', 'watch later', 'añadir a',
+      'add to playlist', 'lista de reproducción', 'enregistrer', 'speichern',
+      'salva', 'salvar', 'opslaan', 'zapisz', 'сохранить', 'kaydet', '保存', '저장', 'حفظ'
+    ];
+    const EXCLUDE_TERMS = [
+      'descargar', 'download', 'compartir', 'share', 'clip', 'recortar',
+      'gracias', 'thanks', 'denunciar', 'report', 'transcripción', 'transcript'
+    ];
+    const SUBSCRIBE_SELECTOR = [
+      'ytd-subscribe-button-renderer button',
+      'ytd-subscribe-button-renderer tp-yt-paper-button',
+      'yt-subscribe-button-view-model button',
+      '#subscribe-button button',
+      'button[aria-label*="Suscrib" i]',
+      'button[aria-label*="Subscrib" i]',
+      'button[aria-label*="Abonn" i]'
+    ].join(', ');
+    const SAVE_CANDIDATE_SELECTOR = [
+      'button',
+      'tp-yt-paper-item',
+      'ytd-menu-service-item-renderer',
+      'yt-list-item-view-model',
+      'ytd-thumbnail-overlay-toggle-button-renderer',
+      'ytd-button-renderer',
+      'yt-button-view-model',
+      '[role="menuitem"]',
+      '[role="button"]'
+    ].join(', ');
+    const SAVE_CONTAINER_SELECTOR = [
+      'ytd-watch-metadata',
+      '#actions',
+      '#top-level-buttons-computed',
+      'ytd-menu-renderer',
+      'ytd-menu-popup-renderer',
+      'tp-yt-iron-dropdown',
+      'ytd-popup-container',
+      'yt-sheet-view-model',
+      'ytd-thumbnail-overlay-toggle-button-renderer'
+    ].join(', ');
+
+    if (!document.getElementById('genetta-yt-btn-style')) {
+      const style = document.createElement('style');
+      style.id = 'genetta-yt-btn-style';
+      style.textContent = \`
+        [data-genetta-subscribed="true"] {
+          background: rgba(255, 255, 255, 0.16) !important;
+          color: #f1f1f1 !important;
+          border: 1px solid rgba(255, 255, 255, 0.24) !important;
+        }
+        html[dark] [data-genetta-subscribed="true"],
+        [dark] [data-genetta-subscribed="true"] {
+          background: rgba(255, 255, 255, 0.14) !important;
+          color: #f1f1f1 !important;
+        }
+        [data-genetta-saved="true"] {
+          background: rgba(225, 76, 121, 0.22) !important;
+          color: #ff8fb1 !important;
+          border: 1px solid rgba(225, 76, 121, 0.65) !important;
+        }
+      \`;
+      (document.head || document.documentElement).appendChild(style);
+    }
+
+    function setButtonText(el, nextText) {
+      const target =
+        el.querySelector('.yt-spec-button-shape-next__button-text-content') ||
+        el.querySelector('yt-formatted-string') ||
+        el.querySelector('span.yt-core-attributed-string') ||
+        null;
+      if (target && target.textContent !== nextText) {
+        target.textContent = nextText;
+      } else if (!target) {
+        const spans = el.querySelectorAll('span');
+        for (const s of spans) {
+          if (s.children.length === 0 && (s.textContent || '').trim()) {
+            if (s.textContent !== nextText) s.textContent = nextText;
+            break;
+          }
+        }
+      }
+    }
+
+    function matchesSaveElement(el) {
+      if (!el.closest(SAVE_CONTAINER_SELECTOR)) return false;
+      const aria = el.getAttribute('aria-label') || '';
+      const txt = el.textContent || '';
+      const label = (aria + ' ' + txt).replace(/\\s+/g, ' ').trim().toLowerCase();
+      if (!label) return false;
+      if (EXCLUDE_TERMS.some((term) => label.includes(term))) return false;
+      return SAVE_TERMS.some((term) => label.includes(term));
+    }
+
+    function applyVisualState() {
+      const isEs = (document.documentElement.lang || 'en').toLowerCase().startsWith('es');
+      const subText = currentState.subscribed
+        ? (isEs ? 'Suscrito ✓' : 'Subscribed ✓')
+        : (isEs ? 'Suscribirse' : 'Subscribe');
+      const saveText = currentState.saved
+        ? (isEs ? 'Guardado ✓' : 'Saved ✓')
+        : (isEs ? 'Guardar' : 'Save');
+
+      const subBtns = document.querySelectorAll(SUBSCRIBE_SELECTOR);
+      for (const btn of subBtns) {
+        btn.setAttribute('data-genetta-subscribed', currentState.subscribed ? 'true' : 'false');
+        setButtonText(btn, subText);
+      }
+      const inlineSaves = document.querySelectorAll(
+        'ytd-watch-metadata button, #actions button, #top-level-buttons-computed button, ytd-watch-metadata ytd-button-renderer button, ytd-watch-metadata yt-button-view-model button'
+      );
+      for (const btn of inlineSaves) {
+        const alreadyTagged = btn.hasAttribute('data-genetta-saved');
+        if (!alreadyTagged && !matchesSaveElement(btn)) continue;
+        btn.setAttribute('data-genetta-saved', currentState.saved ? 'true' : 'false');
+        setButtonText(btn, saveText);
+      }
+    }
+
+    window.__genettaSyncYtButtons = (next) => {
+      if (next && typeof next === 'object') {
+        if (typeof next.subscribed === 'boolean') currentState.subscribed = next.subscribed;
+        if (typeof next.saved === 'boolean') currentState.saved = next.saved;
+      }
+      applyVisualState();
+    };
+
+    function detectAction(event) {
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [event.target];
+      for (const node of path) {
+        if (!(node instanceof Element)) continue;
+        const subBtn = node.matches(SUBSCRIBE_SELECTOR) ? node : node.closest(SUBSCRIBE_SELECTOR);
+        if (subBtn) {
+          return { kind: 'subscribe', el: subBtn, inPopup: false };
+        }
+      }
+      for (const node of path) {
+        if (!(node instanceof Element)) continue;
+        const candidate = node.matches(SAVE_CANDIDATE_SELECTOR)
+          ? node
+          : node.closest(SAVE_CANDIDATE_SELECTOR);
+        if (!candidate) continue;
+        const alreadyTagged = candidate.hasAttribute('data-genetta-saved');
+        if (!alreadyTagged && !matchesSaveElement(candidate)) continue;
+        const inPopup = Boolean(
+          candidate.closest('tp-yt-iron-dropdown, ytd-popup-container, yt-sheet-view-model')
+        );
+        return { kind: 'watch-later', el: candidate, inPopup };
+      }
+      return null;
+    }
+
+    function onEvent(event) {
+      const match = detectAction(event);
+      if (!match) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      if (event.type !== 'click') return;
+      const now = Date.now();
+      if (now - lastFired[match.kind] < 400) return;
+      lastFired[match.kind] = now;
+      if (match.kind === 'subscribe') {
+        currentState.subscribed = !currentState.subscribed;
+      } else {
+        currentState.saved = !currentState.saved;
+      }
+      applyVisualState();
+      console.info('__GENETTA_YT_ACTION__:' + match.kind);
+      if (match.inPopup) {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+      }
+    }
+
+    document.addEventListener('pointerdown', onEvent, true);
+    document.addEventListener('mousedown', onEvent, true);
+    document.addEventListener('mouseup', onEvent, true);
+    document.addEventListener('click', onEvent, true);
+    applyVisualState();
+  })();`;
+  void wc.executeJavaScript(script, true).catch(() => {});
+}
+
+function inspectTabContext(tab: ManagedTab, checkDom: boolean): void {
+  const wc = getLiveWebContents(tab);
+  if (!wc) return;
+  const rawUrl = wc.getURL();
+  let parsed: URL | null = null;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    parsed = null;
+  }
+  const host = parsed?.hostname.toLowerCase() ?? '';
+  const prevBlocked = Boolean(tab.googleLoginBlocked);
+  const prevIsYt = Boolean(tab.isOnYouTube);
+  const prevChId = tab.activeYtChannel?.channelId ?? null;
+  const prevChTitle = tab.activeYtChannel?.title ?? null;
+  const prevVidId = tab.activeYtVideo?.videoId ?? null;
+
+  const updateActiveVideo = (videoTitleOverride?: string, allowWcTitleFallback = false) => {
+    if (!tab.isOnYouTube || incognitoActive || !parsed) {
+      tab.activeYtVideo = null;
+      return;
+    }
+    const vid = extractYouTubeVideoId(rawUrl);
+    if (vid && tab.activeYtChannel) {
+      const cleanTitle =
+        cleanYouTubePageTitle(videoTitleOverride || '') ||
+        (allowWcTitleFallback ? cleanYouTubePageTitle(wc.getTitle()) : '');
+      tab.activeYtVideo = {
+        videoId: vid,
+        channelId: tab.activeYtChannel.channelId,
+        channelTitle: tab.activeYtChannel.title,
+        title: cleanTitle || vid,
+      };
+      recordYtWatchAuto(tab);
+    } else if (!vid) {
+      tab.activeYtVideo = null;
+    }
+  };
+
+  if (host === 'accounts.google.com') {
+    tab.isOnYouTube = false;
+    tab.activeYtChannel = null;
+    tab.activeYtVideo = null;
+    if (parsed && /\/rejected/i.test(parsed.pathname)) {
+      tab.googleLoginBlocked = true;
+    } else if (!checkDom) {
+      tab.googleLoginBlocked = false;
+    }
+    if (checkDom && !tab.googleLoginBlocked) {
+      void wc
+        .executeJavaScript(
+          'Boolean(document.querySelector(\'a[href*="7675428"]\'))',
+          true,
+        )
+        .then((matched) => {
+          if (wc.isDestroyed()) return;
+          const next = Boolean(matched);
+          if (Boolean(tab.googleLoginBlocked) !== next) {
+            tab.googleLoginBlocked = next;
+            if (tab.id === activeTabId) {
+              googleLoginBannerDismissed = false;
+              updateWebViewBounds();
+              emitWebState();
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  } else {
+    tab.googleLoginBlocked = false;
+    const isYt =
+      host === 'youtube.com' ||
+      host === 'www.youtube.com' ||
+      host === 'm.youtube.com';
+    tab.isOnYouTube = isYt;
+    if (!isYt || incognitoActive) {
+      tab.activeYtChannel = null;
+      tab.activeYtVideo = null;
+    } else if (parsed) {
+      const urlVid = extractYouTubeVideoId(rawUrl);
+      if (urlVid !== (tab.activeYtVideo?.videoId ?? null)) {
+        tab.activeYtChannel = null;
+        tab.activeYtVideo = null;
+      }
+      if (parsed.pathname === '/results') {
+        const searchQuery = parsed.searchParams.get('search_query');
+        if (searchQuery) {
+          recordYtSearchAuto(tab, searchQuery);
+        }
+      }
+      const chMatch = parsed.pathname.match(/^\/channel\/(UC[a-zA-Z0-9_-]{20,26})(?:\/|$)/);
+      if (chMatch && isValidChannelId(chMatch[1])) {
+        const cleanTitle = wc
+          .getTitle()
+          .replace(/\s*-\s*YouTube$/i, '')
+          .trim()
+          .slice(0, 120);
+        tab.activeYtChannel = {
+          channelId: chMatch[1],
+          title: cleanTitle || chMatch[1],
+        };
+        tab.activeYtVideo = null;
+      } else if (checkDom) {
+        const isWatchOrShorts =
+          parsed.pathname === '/watch' || parsed.pathname.startsWith('/shorts/');
+        const isChannelPath = /^\/(?:@[^/]+|c\/[^/]+|user\/[^/]+)/.test(parsed.pathname);
+        void wc
+          .executeJavaScript(
+            `(() => {
+              const href = location.href;
+              let currentVideoId = null;
+              try {
+                const u = new URL(href);
+                if (u.pathname === '/watch') currentVideoId = u.searchParams.get('v');
+                else if (u.pathname.startsWith('/shorts/')) {
+                  currentVideoId = u.pathname.slice('/shorts/'.length).split('/')[0] || null;
+                }
+              } catch {}
+              const chRe = /\\/channel\\/(UC[a-zA-Z0-9_-]{20,26})/;
+              const idRe = /^UC[a-zA-Z0-9_-]{20,26}$/;
+              const h1TitleEl = document.querySelector('h1.ytd-watch-metadata yt-formatted-string, ytd-watch-metadata h1 yt-formatted-string, #title h1 yt-formatted-string, ytd-watch-metadata h1');
+              const rawDocTitle = document.title.replace(/^\\(\\d+\\)\\s*/, '').replace(/\\s*-\\s*YouTube$/i, '').trim();
+              const cleanDocTitle = /^youtube$/i.test(rawDocTitle) ? '' : rawDocTitle;
+              const fallbackTitle = (
+                (h1TitleEl && h1TitleEl.textContent) ||
+                cleanDocTitle
+              ).trim();
+
+              if (currentVideoId) {
+                const flexy = document.querySelector('ytd-watch-flexy');
+                const flexyVidAttr = flexy && flexy.getAttribute('video-id');
+                const flexyDetails = flexy && flexy.playerData && flexy.playerData.videoDetails;
+                if (flexyDetails && flexyDetails.videoId === currentVideoId && idRe.test(flexyDetails.channelId || '')) {
+                  return {
+                    pending: false,
+                    id: flexyDetails.channelId,
+                    name: String(flexyDetails.author || '').trim(),
+                    videoTitle: String(flexyDetails.title || fallbackTitle || '').trim(),
+                    ownerHandleHref: null
+                  };
+                }
+                const ipr = window.ytInitialPlayerResponse && window.ytInitialPlayerResponse.videoDetails;
+                if (ipr && ipr.videoId === currentVideoId && idRe.test(ipr.channelId || '')) {
+                  return {
+                    pending: false,
+                    id: ipr.channelId,
+                    name: String(ipr.author || '').trim(),
+                    videoTitle: String(ipr.title || fallbackTitle || '').trim(),
+                    ownerHandleHref: null
+                  };
+                }
+                if (flexyVidAttr && flexyVidAttr !== currentVideoId) {
+                  return {
+                    pending: true,
+                    id: null,
+                    name: '',
+                    videoTitle: '',
+                    ownerHandleHref: null
+                  };
+                }
+                const owner = document.querySelector('ytd-video-owner-renderer');
+                const ownerRun = owner && owner.data && owner.data.title && owner.data.title.runs && owner.data.title.runs[0];
+                const ownerBrowseId = ownerRun && ownerRun.navigationEndpoint && ownerRun.navigationEndpoint.browseEndpoint && ownerRun.navigationEndpoint.browseEndpoint.browseId;
+                if (ownerBrowseId && idRe.test(ownerBrowseId)) {
+                  return {
+                    pending: false,
+                    id: ownerBrowseId,
+                    name: String(ownerRun.text || '').trim(),
+                    videoTitle: fallbackTitle,
+                    ownerHandleHref: null
+                  };
+                }
+                const ownerLink = document.querySelector('ytd-video-owner-renderer a[href*="/channel/UC"], ytd-channel-name a[href*="/channel/UC"]');
+                if (ownerLink) {
+                  const m = (ownerLink.getAttribute('href') || '').match(chRe);
+                  if (m && idRe.test(m[1])) {
+                    return {
+                      pending: false,
+                      id: m[1],
+                      name: (ownerLink.textContent || '').trim(),
+                      videoTitle: fallbackTitle,
+                      ownerHandleHref: null
+                    };
+                  }
+                }
+                const metaVid = document.querySelector('meta[itemprop="videoId"]');
+                const metaVidMatches = Boolean(metaVid && metaVid.getAttribute('content') === currentVideoId);
+                const metaCh = document.querySelector('meta[itemprop="channelId"]');
+                if (metaVidMatches && metaCh) {
+                  const id = metaCh.getAttribute('content') || '';
+                  if (idRe.test(id)) {
+                    const nameEl = document.querySelector('ytd-channel-name a, #owner #channel-name a, [itemprop="author"] link[itemprop="name"]');
+                    const name = nameEl ? (nameEl.textContent || nameEl.getAttribute('content') || '').trim() : '';
+                    return {
+                      pending: false,
+                      id,
+                      name,
+                      videoTitle: fallbackTitle,
+                      ownerHandleHref: null
+                    };
+                  }
+                }
+                const handleLink = document.querySelector('ytd-video-owner-renderer a[href^="/@"], ytd-channel-name a[href^="/@"]');
+                const ownerHandleHref = handleLink ? (handleLink.getAttribute('href') || '').split('?')[0] : null;
+                return {
+                  pending: false,
+                  id: null,
+                  name: handleLink ? (handleLink.textContent || '').trim() : '',
+                  videoTitle: fallbackTitle,
+                  ownerHandleHref: ownerHandleHref && ownerHandleHref.startsWith('/@') ? ownerHandleHref : null
+                };
+              }
+
+              const browse = document.querySelector('ytd-browse[page-subtype="channels"]');
+              const metaRenderer =
+                (browse && browse.data && browse.data.metadata && browse.data.metadata.channelMetadataRenderer) ||
+                (browse && browse.__data && browse.__data.data && browse.__data.data.metadata && browse.__data.data.metadata.channelMetadataRenderer);
+              if (metaRenderer && idRe.test(metaRenderer.externalId || '')) {
+                return {
+                  pending: false,
+                  id: metaRenderer.externalId,
+                  name: String(metaRenderer.title || '').trim(),
+                  videoTitle: '',
+                  ownerHandleHref: null
+                };
+              }
+              const header = document.querySelector('ytd-c4-tabbed-header-renderer');
+              const headerChId =
+                (header && header.data && header.data.channelId) ||
+                (header && header.__data && header.__data.data && header.__data.data.channelId);
+              if (headerChId && idRe.test(headerChId)) {
+                return {
+                  pending: false,
+                  id: headerChId,
+                  name: document.title.replace(/\\s*-\\s*YouTube$/i, '').trim(),
+                  videoTitle: '',
+                  ownerHandleHref: null
+                };
+              }
+              const canon = document.querySelector('link[rel="canonical"]');
+              if (canon) {
+                const m = (canon.getAttribute('href') || '').match(chRe);
+                if (m && idRe.test(m[1])) {
+                  return {
+                    pending: false,
+                    id: m[1],
+                    name: document.title.replace(/\\s*-\\s*YouTube$/i, '').trim(),
+                    videoTitle: '',
+                    ownerHandleHref: null
+                  };
+                }
+              }
+              return { pending: false, id: null, name: '', videoTitle: '', ownerHandleHref: null };
+            })()`,
+            true,
+          )
+          .then((res) => {
+            if (wc.isDestroyed()) return;
+            if (extractYouTubeVideoId(wc.getURL()) !== urlVid) return;
+            const rec = res && typeof res === 'object' ? (res as Record<string, unknown>) : null;
+            if (rec?.pending === true) {
+              if (isWatchOrShorts) {
+                resolveTabYouTubeChannelFallback(tab, rawUrl);
+              }
+              return;
+            }
+            const rawId = typeof rec?.id === 'string' ? rec.id : '';
+            const rawName = typeof rec?.name === 'string' ? rec.name.trim().slice(0, 120) : '';
+            const rawVideoTitle =
+              typeof rec?.videoTitle === 'string' ? rec.videoTitle.trim().slice(0, 200) : '';
+            const ownerHandleHref =
+              typeof rec?.ownerHandleHref === 'string' && rec.ownerHandleHref.startsWith('/@')
+                ? rec.ownerHandleHref
+                : null;
+
+            const info = isValidChannelId(rawId)
+              ? {
+                  channelId: rawId,
+                  title: rawName || rawId,
+                }
+              : null;
+
+            if (!info && (isWatchOrShorts || isChannelPath || ownerHandleHref)) {
+              const target = ownerHandleHref
+                ? `https://www.youtube.com${ownerHandleHref}`
+                : rawUrl;
+              resolveTabYouTubeChannelFallback(tab, target, rawVideoTitle || undefined);
+              return;
+            }
+
+            const curId = tab.activeYtChannel?.channelId ?? null;
+            const curTitle = tab.activeYtChannel?.title ?? null;
+            const prevV = tab.activeYtVideo?.videoId ?? null;
+            if ((info?.channelId ?? null) !== curId || (info?.title ?? null) !== curTitle) {
+              tab.activeYtChannel = info;
+            }
+            updateActiveVideo(rawVideoTitle || undefined, urlVid !== null && Boolean(rawVideoTitle));
+            syncYouTubePageButtons(tab);
+            if (
+              tab.id === activeTabId &&
+              ((info?.channelId ?? null) !== curId ||
+                (info?.title ?? null) !== curTitle ||
+                (tab.activeYtVideo?.videoId ?? null) !== prevV)
+            ) {
+              emitWebState();
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }
+
+  const changed =
+    prevBlocked !== Boolean(tab.googleLoginBlocked) ||
+    prevIsYt !== Boolean(tab.isOnYouTube) ||
+    prevChId !== (tab.activeYtChannel?.channelId ?? null) ||
+    prevChTitle !== (tab.activeYtChannel?.title ?? null) ||
+    prevVidId !== (tab.activeYtVideo?.videoId ?? null);
+  if (changed && tab.id === activeTabId) {
+    if (tab.googleLoginBlocked && !prevBlocked) {
+      googleLoginBannerDismissed = false;
+    }
+    updateWebViewBounds();
+    emitWebState();
   }
 }
 
@@ -468,7 +1588,7 @@ function getActiveTabBounds(): { width: number; height: number } {
   if (!mainWindow || mainWindow.isDestroyed()) return { width: 1280, height: 800 };
   const [width, height] = mainWindow.getContentSize();
   const isFs = mainWindow.isFullScreen();
-  const topOffset = isFs ? 0 : pipMode ? PIP_BAR_HEIGHT : webBarVisible ? WEB_BAR_HEIGHT : 0;
+  const topOffset = getTopOffsetForWindow(isFs);
   const rightOffset = !pipMode && (mediaPanelOpen || multiViewPanelOpen) ? MEDIA_PANEL_WIDTH : 0;
   return {
     width: Math.max(1, width - rightOffset),
@@ -860,6 +1980,7 @@ function buildAppState(): AppStatePayload {
       node: process.versions.node,
     },
     widevineStatus,
+    // Electron's GPUFeatureStatus is an interface without an index signature; IPC serializes it as string map.
     gpuFeatureStatus: app.getGPUFeatureStatus() as unknown as Record<string, string>,
     isSteamOS: isSteamOS(),
     isGamingMode: isGamingMode(),
@@ -1216,6 +2337,40 @@ function getWebState(): WebStatePayload {
     },
     blockedRequestsCount,
     shieldEnabled: store.getSettings().blockTrackers,
+    googleLoginBlocked: Boolean(
+      activeTab?.googleLoginBlocked && !googleLoginBannerDismissed,
+    ),
+    activeYtChannel: (() => {
+      if (!activeTab?.activeYtChannel || incognitoActive || !activeProfileId) {
+        return null;
+      }
+      const chState = getActiveChannelsState();
+      const isFollowed = chState.channels.some(
+        (c) => c.channelId === activeTab.activeYtChannel?.channelId,
+      );
+      return {
+        channelId: activeTab.activeYtChannel.channelId,
+        title: activeTab.activeYtChannel.title,
+        isFollowed,
+      };
+    })(),
+    activeYtVideo: (() => {
+      if (!activeTab?.activeYtVideo || incognitoActive || !activeProfileId) {
+        return null;
+      }
+      const chState = getActiveChannelsState();
+      const isWatchLater = chState.watchLater.some(
+        (v) => v.videoId === activeTab.activeYtVideo?.videoId,
+      );
+      return {
+        videoId: activeTab.activeYtVideo.videoId,
+        channelId: activeTab.activeYtVideo.channelId,
+        channelTitle: activeTab.activeYtVideo.channelTitle,
+        title: activeTab.activeYtVideo.title,
+        isWatchLater,
+      };
+    })(),
+    showYtTipBanner: isYtTipBannerVisible(activeTab),
   };
 }
 
@@ -1386,7 +2541,7 @@ function updateWebViewBounds(): void {
   syncWindowFullScreenable();
   const [width, height] = mainWindow.getContentSize();
   const isFs = mainWindow.isFullScreen();
-  const topOffset = isFs ? 0 : pipMode ? PIP_BAR_HEIGHT : webBarVisible ? WEB_BAR_HEIGHT : 0;
+  const topOffset = getTopOffsetForWindow(isFs);
   const rightOffset =
     !pipMode && (mediaPanelOpen || multiViewPanelOpen) ? MEDIA_PANEL_WIDTH : 0;
   const availW = Math.max(0, width - rightOffset);
@@ -2160,11 +3315,36 @@ function createTabForProfile(
   });
 
   wc.on('did-navigate', () => {
+    if (tab.id === activeTabId) {
+      googleLoginBannerDismissed = false;
+    }
+    inspectTabContext(tab, false);
     applySavedFilterToTab(tab);
     scheduleSessionUrlsSnapshot();
     emitWebState();
   });
-  wc.on('did-navigate-in-page', () => emitWebState());
+  wc.on('did-navigate-in-page', () => {
+    inspectTabContext(tab, true);
+    if (tab.isOnYouTube && !isInc) {
+      installYouTubeActionHook(wc);
+      for (const delay of [600, 1600, 3000]) {
+        const timer = setTimeout(() => {
+          if (!wc.isDestroyed()) inspectTabContext(tab, true);
+        }, delay);
+        timer.unref();
+      }
+    }
+    emitWebState();
+  });
+  wc.on('console-message', (details) => {
+    if (!tab.isOnYouTube || isInc) return;
+    const rawMsg = typeof details.message === 'string' ? details.message : '';
+    if (rawMsg === '__GENETTA_YT_ACTION__:subscribe') {
+      void handleYouTubeInterceptedAction(tab, 'subscribe');
+    } else if (rawMsg === '__GENETTA_YT_ACTION__:watch-later') {
+      void handleYouTubeInterceptedAction(tab, 'watch-later');
+    }
+  });
   wc.on('did-start-loading', () => emitWebState());
   wc.on('did-stop-loading', () => emitWebState());
   wc.on('audio-state-changed', () => {
@@ -2174,13 +3354,28 @@ function createTabForProfile(
     updatePowerSaveBlocker();
     emitWebState();
   });
-  wc.on('page-title-updated', () => emitWebState());
+  wc.on('page-title-updated', () => {
+    if (tab.isOnYouTube && !isInc) {
+      inspectTabContext(tab, true);
+    }
+    emitWebState();
+  });
   wc.on('page-favicon-updated', (_event, favicons) => {
     if (!isInc && profileId && tab.shortcutId && favicons.length > 0) {
       void cacheFaviconForShortcut(contentSession, profileId, tab.shortcutId, favicons);
     }
   });
   wc.on('did-finish-load', () => {
+    inspectTabContext(tab, true);
+    if (tab.isOnYouTube && !isInc) {
+      installYouTubeActionHook(wc);
+      for (const delay of [800, 2000]) {
+        const timer = setTimeout(() => {
+          if (!wc.isDestroyed()) inspectTabContext(tab, true);
+        }, delay);
+        timer.unref();
+      }
+    }
     applySavedFilterToTab(tab);
     scheduleResumeSeek(tab);
     if (webVisible && isOverlayMultiViewLayout(multiViewLayout)) {
@@ -2260,1992 +3455,521 @@ function createTabForProfile(
 }
 
 function registerIpcHandlers(): void {
-  ipcMain.handle('app:get-state', (event) => {
-    assertTrustedIpcSender(event);
-    return buildAppState();
-  });
-
-  ipcMain.handle('app:set-incognito', async (event, enabled: unknown) => {
-    assertTrustedIpcSender(event);
-    if (Boolean(enabled)) {
-      enterIncognito();
-    } else {
-      await exitIncognito();
-    }
-    return buildAppState();
-  });
-
-  ipcMain.handle('settings:update', (event, patch: unknown) => {
-    assertTrustedIpcSender(event);
-    const obj = (patch && typeof patch === 'object' ? patch : {}) as Partial<AppSettings>;
-    const updated = store.updateSettings(obj);
-    applyAppTheme(updated.theme);
-    gamepad?.setSettings(updated.gamepad);
-    updatePowerSaveBlocker();
-    if (obj.blockTrackers !== undefined || obj.maxTabs !== undefined) {
-      emitWebState();
-    }
-    return updated;
-  });
-
-  ipcMain.handle('profile:create', async (event, input: unknown) => {
-    assertTrustedIpcSender(event);
-    if (incognitoActive) {
-      await exitIncognito();
-    }
-    const payload = (input && typeof input === 'object' ? input : {}) as CreateProfileInput;
-    const summary = store.createProfile(payload);
-    const prevProfileId = activeProfileId;
-    snapshotActiveProfileSessionUrls(prevProfileId);
-    destroyAllTabs();
-    m3uPlaying = false;
-    liveTvActive = false;
-    resetBlockedRequestsCount();
-    updatePowerSaveBlocker();
-    vpnTransientError = undefined;
-    await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
-    activeProfileId = summary.id;
-    activeProfilePin = payload.pin?.trim() || null;
-    emitWebState();
-    return { profile: summary, state: buildAppState() };
-  });
-
-  ipcMain.handle('profile:verify-pin', (event, profileId: unknown, pin: unknown) => {
-    assertTrustedIpcSender(event);
-    if (typeof profileId !== 'string' || typeof pin !== 'string') return false;
-    return store.verifyProfilePin(profileId, pin);
-  });
-
-  ipcMain.handle('profile:select', async (event, profileId: unknown, pin: unknown) => {
-    assertTrustedIpcSender(event);
-    if (incognitoActive) {
-      await exitIncognito();
-    }
-    if (profileId === null) {
-      const prevProfileId = activeProfileId;
-      snapshotActiveProfileSessionUrls(prevProfileId);
-      destroyAllTabs();
-      m3uPlaying = false;
-      liveTvActive = false;
-      resetBlockedRequestsCount();
-      updatePowerSaveBlocker();
-      vpnTransientError = undefined;
-      await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
-      activeProfileId = null;
-      activeProfilePin = null;
-      emitWebState();
-      return { ok: true, state: buildAppState() };
-    }
-    if (typeof profileId !== 'string') return { ok: false, error: 'invalid' };
-    const profile = store.getRawProfile(profileId);
-    if (!profile) return { ok: false, error: 'not-found' };
-    const candidate = typeof pin === 'string' ? pin.trim() : '';
-    if (profile.pinHash && profile.pinSalt) {
-      if (!store.verifyProfilePin(profileId, candidate)) {
-        return { ok: false, error: 'wrong-pin' };
-      }
-    }
-    if (activeProfileId !== profileId) {
-      const prevProfileId = activeProfileId;
-      snapshotActiveProfileSessionUrls(prevProfileId);
-      destroyAllTabs();
-      m3uPlaying = false;
-      liveTvActive = false;
-      resetBlockedRequestsCount();
-      updatePowerSaveBlocker();
-      vpnTransientError = undefined;
-      await vpnManager?.stop(prevProfileId ? getProfileSession(prevProfileId) : undefined);
+  registerProfilesIpc({
+    assertTrustedIpcSender,
+    getMainWindow: () => mainWindow,
+    store,
+    getVpnManager: () => vpnManager,
+    getProfileSession,
+    isIncognito: () => incognitoActive,
+    enterIncognito,
+    exitIncognito,
+    getActiveProfileId: () => activeProfileId,
+    setActiveProfileId: (profileId) => {
       activeProfileId = profileId;
-      activeProfilePin = profile.pinHash && profile.pinSalt ? candidate : null;
-      await autoStartVpnIfEnabled(profileId, activeProfilePin);
-      restoreProfileTabsInBackground(profileId);
-      emitWebState();
-    }
-    return { ok: true, state: buildAppState() };
-  });
-
-  ipcMain.handle('profile:delete', async (event, profileId: unknown, pin?: unknown) => {
-    assertTrustedIpcSender(event);
-    if (incognitoActive) {
-      await exitIncognito();
-    }
-    if (typeof profileId !== 'string') return { ok: false, error: 'invalid' };
-    const profile = store.getRawProfile(profileId);
-    if (!profile) return { ok: false, error: 'not-found' };
-
-    const isUnlockedActive = activeProfileId === profileId;
-    if (!isUnlockedActive && profile.pinHash && profile.pinSalt) {
-      const candidate = typeof pin === 'string' ? pin : '';
-      if (!store.verifyProfilePin(profileId, candidate)) {
-        return { ok: false, error: 'wrong-pin' };
-      }
-    }
-
-    const removed = store.deleteProfile(profileId);
-    if (removed) {
-      deleteProfileM3uState(app.getPath('userData'), profileId);
-      if (activeProfileId === profileId) {
-        destroyAllTabs();
-        m3uPlaying = false;
-        liveTvActive = false;
-        localPlayerPlaying = false;
-        localPlayerActive = false;
-        clearLocalMediaTokens();
-        updatePowerSaveBlocker();
-        vpnTransientError = undefined;
-        await vpnManager?.stop(getProfileSession(profileId));
-        activeProfileId = null;
-        activeProfilePin = null;
-        emitWebState();
-      }
-      await clearProfilePartition(profileId, true);
-    }
-    return { ok: removed, state: buildAppState() };
-  });
-
-  ipcMain.handle('vpn:import', async (event) => {
-    assertTrustedIpcSender(event);
-    if (incognitoActive || !activeProfileId) {
-      return { ok: false, error: 'no-profile' };
-    }
-    const pickerOptions: Electron.OpenDialogOptions = {
-      properties: ['openFile'],
-      filters: [{ name: 'WireGuard', extensions: ['conf'] }],
-    };
-    const result = mainWindow
-      ? await dialog.showOpenDialog(mainWindow, pickerOptions)
-      : await dialog.showOpenDialog(pickerOptions);
-    if (result.canceled || result.filePaths.length === 0) {
-      return { ok: false, canceled: true };
-    }
-    const filePath = result.filePaths[0];
-    let raw: string;
-    try {
-      const stat = fs.statSync(filePath);
-      if (stat.size > 16 * 1024) {
-        return { ok: false, error: 'invalid-size' };
-      }
-      raw = fs.readFileSync(filePath, 'utf-8');
-    } catch {
-      return { ok: false, error: 'read-failed' };
-    }
-
-    let parsed: ReturnType<typeof parseWireGuardConf>;
-    try {
-      parsed = parseWireGuardConf(raw);
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : 'invalid-config',
-      };
-    }
-
-    await vpnManager?.stop(getProfileSession(activeProfileId));
-    vpnTransientError = undefined;
-    applyWebRtcPolicyToOpenTabs(false);
-    const record = encryptVpnConf(
-      parsed.sanitizedConf,
-      parsed.endpoint,
-      parsed.address,
-      app.getPath('userData'),
-      activeProfilePin,
-    );
-    store.setProfileVpnRecord(activeProfileId, record);
-    store.setProfileVpnEnabled(activeProfileId, false);
-    emitAppState();
-    emitWebState();
-    return { ok: true, state: buildAppState() };
-  });
-
-  ipcMain.handle('vpn:set-enabled', async (event, enabled: unknown) => {
-    assertTrustedIpcSender(event);
-    if (incognitoActive || !activeProfileId) {
-      return { ok: false, error: 'no-profile' };
-    }
-    const want = Boolean(enabled);
-    if (!want) {
+    },
+    getActiveProfilePin: () => activeProfilePin,
+    setActiveProfilePin: (pin) => {
+      activeProfilePin = pin;
+    },
+    applyAppTheme,
+    applyGamepadSettings: (gamepadSettings) => {
+      gamepad?.setSettings(gamepadSettings);
+    },
+    snapshotActiveProfileSessionUrls,
+    destroyAllTabs,
+    resetPlaybackAndShield: () => {
+      m3uPlaying = false;
+      liveTvActive = false;
+      resetBlockedRequestsCount();
+      updatePowerSaveBlocker();
+    },
+    resetAllMediaForDeletedProfile: () => {
+      m3uPlaying = false;
+      liveTvActive = false;
+      localPlayerPlaying = false;
+      localPlayerActive = false;
+    },
+    clearVpnTransientError: () => {
       vpnTransientError = undefined;
-      store.setProfileVpnEnabled(activeProfileId, false);
-      await vpnManager?.stop(getProfileSession(activeProfileId));
-      applyWebRtcPolicyToOpenTabs(false);
-      emitAppState();
-      emitWebState();
-      return { ok: true, state: buildAppState() };
-    }
-
-    const { record } = store.getProfileVpnRecord(activeProfileId);
-    if (!record) {
-      return { ok: false, error: 'not-configured', state: buildAppState() };
-    }
-    store.setProfileVpnEnabled(activeProfileId, true);
-    const res = await startVpnForProfile(activeProfileId, activeProfilePin);
-    return { ok: res.ok, error: res.error, state: buildAppState() };
-  });
-
-  ipcMain.handle('vpn:remove', async (event) => {
-    assertTrustedIpcSender(event);
-    if (incognitoActive || !activeProfileId) {
-      return { ok: false, error: 'no-profile' };
-    }
-    vpnTransientError = undefined;
-    await vpnManager?.stop(getProfileSession(activeProfileId));
-    applyWebRtcPolicyToOpenTabs(false);
-    store.setProfileVpnRecord(activeProfileId, null);
-    emitAppState();
-    emitWebState();
-    return { ok: true, state: buildAppState() };
-  });
-
-  ipcMain.handle('profile:clear-cache', async (event, profileId: unknown) => {
-    assertTrustedIpcSender(event);
-    if (typeof profileId !== 'string' || profileId !== activeProfileId) {
-      return { ok: false };
-    }
-    await clearProfileCacheOnly(profileId);
-    return { ok: true };
-  });
-
-  ipcMain.handle('profile:clear-data', async (event, profileId: unknown) => {
-    assertTrustedIpcSender(event);
-    if (typeof profileId !== 'string' || profileId !== activeProfileId) {
-      return { ok: false };
-    }
-    destroyAllTabs();
-    await clearProfilePartition(profileId, false);
-    store.clearContinueWatching(profileId);
-    store.clearProfileLastSessionUrls(profileId);
-    emitAppState();
-    emitWebState();
-    return { ok: true };
-  });
-
-  ipcMain.handle(
-    'profile:remove-continue-watching',
-    (event, profileId: unknown, url: unknown) => {
-      assertTrustedIpcSender(event);
-      if (
-        typeof profileId !== 'string' ||
-        profileId !== activeProfileId ||
-        typeof url !== 'string'
-      ) {
-        return null;
-      }
-      return store.removeContinueWatching(profileId, url);
     },
-  );
-
-  ipcMain.handle('profile:update-locale', (event, profileId: unknown, locale: unknown) => {
-    assertTrustedIpcSender(event);
-    if (typeof profileId !== 'string' || typeof locale !== 'string') return null;
-    if (profileId !== activeProfileId) return null;
-    const updated = store.updateProfileLocale(profileId, locale as LocaleCode);
-    if (updated) {
-      const partSession = getProfileSession(profileId);
-      const ua = buildHonestUserAgent(partSession.getUserAgent());
-      partSession.setUserAgent(ua, localeToAcceptLanguage(updated.locale));
-    }
-    return updated;
+    autoStartVpnIfEnabled,
+    restoreProfileTabsInBackground,
+    clearProfilePartition,
+    clearProfileCacheOnly,
+    getDirSizeBytes,
+    buildHonestUserAgent,
+    localeToAcceptLanguage,
+    detectSafeImageMime,
+    updatePowerSaveBlocker,
+    buildAppState,
+    emitAppState,
+    emitWebState,
   });
 
-  ipcMain.handle('profile:get-storage-info', (event, profileId: unknown) => {
-    assertTrustedIpcSender(event);
-    if (typeof profileId !== 'string' || profileId !== activeProfileId) {
-      return {
-        shortcutsCount: 0,
-        filtersCount: 0,
-        continueWatchingCount: 0,
-        vpnConfigured: false,
-        vpnPinProtected: false,
-        partitionBytes: 0,
-      };
-    }
-    const counts = store.getProfileStorageCounts(profileId);
-    const partDir = /^[a-zA-Z0-9-]+$/.test(profileId)
-      ? path.join(app.getPath('userData'), 'Partitions', `profile-${profileId}`)
-      : '';
-    return {
-      ...counts,
-      partitionBytes: partDir ? getDirSizeBytes(partDir) : 0,
-    };
-  });
-
-  ipcMain.handle('settings:export-backup', async (event) => {
-    assertTrustedIpcSender(event);
-    const opts: Electron.SaveDialogOptions = {
-      defaultPath: 'tpp-genetta-backup.json',
-      filters: [{ name: 'JSON', extensions: ['json'] }],
-    };
-    const result = mainWindow
-      ? await dialog.showSaveDialog(mainWindow, opts)
-      : await dialog.showSaveDialog(opts);
-    if (result.canceled || !result.filePath) {
-      return { ok: false, canceled: true };
-    }
-    try {
-      const payload = store.exportSafeBackup();
-      fs.writeFileSync(result.filePath, JSON.stringify(payload, null, 2) + '\n', {
-        encoding: 'utf-8',
-        mode: 0o600,
-      });
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'write-failed' };
-    }
-  });
-
-  ipcMain.handle('settings:import-backup', async (event) => {
-    assertTrustedIpcSender(event);
-    const opts: Electron.OpenDialogOptions = {
-      properties: ['openFile'],
-      filters: [{ name: 'JSON', extensions: ['json'] }],
-    };
-    const result = mainWindow
-      ? await dialog.showOpenDialog(mainWindow, opts)
-      : await dialog.showOpenDialog(opts);
-    if (result.canceled || result.filePaths.length === 0) {
-      return { ok: false, canceled: true };
-    }
-    try {
-      const stat = fs.statSync(result.filePaths[0]);
-      if (stat.size > 5 * 1024 * 1024) {
-        return { ok: false, error: 'too-large' };
-      }
-      const parsed = JSON.parse(fs.readFileSync(result.filePaths[0], 'utf-8')) as unknown;
-      const { importedProfiles } = store.importSafeBackup(parsed);
-      const s = store.getSettings();
-      applyAppTheme(s.theme);
-      gamepad?.setSettings(s.gamepad);
-      emitAppState();
-      return { ok: true, importedProfiles, state: buildAppState() };
-    } catch {
-      return { ok: false, error: 'invalid-backup' };
-    }
-  });
-
-  ipcMain.handle(
-    'profile:update-appearance',
-    (
-      event,
-      profileId: unknown,
-      patch: unknown,
-    ) => {
-      assertTrustedIpcSender(event);
-      if (typeof profileId !== 'string' || profileId !== activeProfileId) return null;
-      const obj = (patch && typeof patch === 'object' ? patch : {}) as {
-        avatarColor?: string;
-        avatarIcon?: ProfileAvatarIcon;
-      };
-      const updated = store.updateProfileAppearance(profileId, obj);
-      if (updated) emitAppState();
-      return updated;
+  registerVpnIpc({
+    assertTrustedIpcSender,
+    getMainWindow: () => mainWindow,
+    isIncognito: () => incognitoActive,
+    getActiveProfileId: () => activeProfileId,
+    getActiveProfilePin: () => activeProfilePin,
+    getProfileSession,
+    getVpnManager: () => vpnManager,
+    clearVpnTransientError: () => {
+      vpnTransientError = undefined;
     },
-  );
-
-  ipcMain.handle('profile:pick-avatar-image', async (event) => {
-    assertTrustedIpcSender(event);
-    const pickerOptions: Electron.OpenDialogOptions = {
-      properties: ['openFile'],
-      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
-    };
-    const result = mainWindow
-      ? await dialog.showOpenDialog(mainWindow, pickerOptions)
-      : await dialog.showOpenDialog(pickerOptions);
-    if (result.canceled || result.filePaths.length === 0) {
-      return { ok: false, canceled: true };
-    }
-    try {
-      const filePath = result.filePaths[0];
-      const stat = fs.statSync(filePath);
-      if (stat.size === 0 || stat.size > 5 * 1024 * 1024) {
-        return { ok: false, error: 'invalid-size' };
-      }
-      const buffer = fs.readFileSync(filePath);
-      const mime = detectSafeImageMime(buffer);
-      if (mime !== 'image/png' && mime !== 'image/jpeg' && mime !== 'image/webp') {
-        return { ok: false, error: 'invalid-image' };
-      }
-      let img = nativeImage.createFromBuffer(buffer);
-      if (img.isEmpty()) {
-        return { ok: false, error: 'invalid-image' };
-      }
-      const sz = img.getSize();
-      const side = Math.min(sz.width, sz.height);
-      if (side <= 0) {
-        return { ok: false, error: 'invalid-image' };
-      }
-      if (sz.width !== sz.height) {
-        img = img.crop({
-          x: Math.floor((sz.width - side) / 2),
-          y: Math.floor((sz.height - side) / 2),
-          width: side,
-          height: side,
-        });
-      }
-      let resized = side > 128 ? img.resize({ width: 128, height: 128 }) : img;
-      let dataUrl = resized.toDataURL();
-      if (dataUrl.length > 140_000) {
-        resized = img.resize({ width: 96, height: 96 });
-        dataUrl = resized.toDataURL();
-      }
-      if (dataUrl.length > 160_000 || !dataUrl.startsWith('data:image/png;base64,')) {
-        return { ok: false, error: 'invalid-image' };
-      }
-      return { ok: true, dataUrl };
-    } catch {
-      return { ok: false, error: 'read-failed' };
-    }
-  });
-
-  ipcMain.handle(
-    'profile:update',
-    (event, profileId: unknown, rawInput: unknown) => {
-      assertTrustedIpcSender(event);
-      if (typeof profileId !== 'string') {
-        return { ok: false, error: 'invalid' };
-      }
-      const profile = store.getRawProfile(profileId);
-      if (!profile) {
-        return { ok: false, error: 'not-found' };
-      }
-      const input = (
-        rawInput && typeof rawInput === 'object' ? rawInput : {}
-      ) as UpdateProfileInput;
-
-      const hasExistingPin = Boolean(profile.pinHash && profile.pinSalt);
-      const isUnlockedActive = activeProfileId === profileId;
-      const touchingPin = input.newPin !== undefined;
-
-      if (hasExistingPin && (!isUnlockedActive || touchingPin)) {
-        const candidate = typeof input.currentPin === 'string' ? input.currentPin.trim() : '';
-        if (!store.verifyProfilePin(profileId, candidate)) {
-          return { ok: false, error: 'wrong-pin' };
-        }
-      }
-
-      if (input.name !== undefined && !input.name.trim()) {
-        return { ok: false, error: 'name-required' };
-      }
-
-      if (typeof input.newPin === 'string') {
-        const cleanNew = input.newPin.trim();
-        if (cleanNew.length < 4 || cleanNew.length > 12) {
-          return { ok: false, error: 'pin-length' };
-        }
-      }
-
-      if (touchingPin) {
-        const { record } = store.getProfileVpnRecord(profileId);
-        if (record) {
-          const oldPin =
-            typeof input.currentPin === 'string' && input.currentPin.trim()
-              ? input.currentPin.trim()
-              : activeProfilePin;
-          const nextPin =
-            typeof input.newPin === 'string' ? input.newPin.trim() : null;
-          try {
-            const plain = decryptVpnConf(record, app.getPath('userData'), oldPin);
-            const reencrypted = encryptVpnConf(
-              plain,
-              record.endpoint,
-              record.address,
-              app.getPath('userData'),
-              nextPin,
-            );
-            store.setProfileVpnRecord(profileId, reencrypted);
-          } catch {
-            return { ok: false, error: 'vpn-reencrypt-failed' };
-          }
-        }
-      }
-
-      const updated = store.updateProfile(profileId, input);
-      if (!updated) {
-        return { ok: false, error: 'not-found' };
-      }
-
-      if (profileId === activeProfileId) {
-        if (touchingPin) {
-          activeProfilePin =
-            typeof input.newPin === 'string' ? input.newPin.trim() : null;
-        }
-        if (input.locale) {
-          const partSession = getProfileSession(profileId);
-          const ua = buildHonestUserAgent(partSession.getUserAgent());
-          partSession.setUserAgent(ua, localeToAcceptLanguage(updated.locale));
-        }
-      }
-
-      emitAppState();
-      return { ok: true, profile: updated, state: buildAppState() };
+    applyWebRtcPolicyToOpenTabs,
+    setProfileVpnRecord: (profileId, record) => {
+      store.setProfileVpnRecord(profileId, record);
     },
-  );
-
-  ipcMain.handle('profile:reorder', (event, orderedIds: unknown) => {
-    assertTrustedIpcSender(event);
-    if (!Array.isArray(orderedIds)) {
-      return { ok: false };
-    }
-    store.reorderProfiles(orderedIds.filter((x): x is string => typeof x === 'string'));
-    emitAppState();
-    return { ok: true, state: buildAppState() };
-  });
-
-  ipcMain.handle('profile:update-shortcuts', (event, profileId: unknown, shortcuts: unknown) => {
-    assertTrustedIpcSender(event);
-    if (typeof profileId !== 'string' || !Array.isArray(shortcuts)) return null;
-    if (profileId !== activeProfileId) return null;
-    return store.updateShortcuts(profileId, shortcuts as ServiceShortcut[]);
-  });
-
-  ipcMain.handle(
-    'web:open',
-    (
-      event,
-      rawUrl: unknown,
-      shortcutId?: unknown,
-      resumeAtSec?: unknown,
-      forceNewTab?: unknown,
-    ) => {
-      assertTrustedIpcSender(event);
-      if (!incognitoActive && !activeProfileId) return { ok: false, error: 'no-profile' };
-      if (typeof rawUrl !== 'string') return { ok: false, error: 'invalid' };
-      const checked = validateServiceUrl(rawUrl);
-      if (!checked.ok || !checked.url) return { ok: false, error: checked.error ?? 'invalid' };
-
-      const profile =
-        !incognitoActive && activeProfileId
-          ? store.getRawProfile(activeProfileId)
-          : undefined;
-      if (profile?.isKids && !isHostAllowedForKids(checked.url, profile.allowedDomains)) {
-        emitBlockedKids(checked.url);
-        return { ok: false, error: 'kids-blocked' };
-      }
-
-      const sId = typeof shortcutId === 'string' ? shortcutId : undefined;
-      const resumePos =
-        !incognitoActive &&
-        typeof resumeAtSec === 'number' &&
-        Number.isFinite(resumeAtSec) &&
-        resumeAtSec >= 5
-          ? resumeAtSec
-          : undefined;
-      const launchUrl = buildResumeUrl(checked.url, resumePos);
-      const normTarget = normalizeUrlForMatch(checked.url);
-      const wantForceNew = Boolean(forceNewTab);
-
-      // Reuse an existing tab when resuming from Continue watching (exact URL match)
-      // or when already at maxTabs (so clicking an open site switches cleanly instead of erroring).
-      if ((resumePos !== undefined || tabs.size >= getMaxTabs()) && !wantForceNew) {
-        for (const id of tabOrder) {
-          const tab = tabs.get(id);
-          const wc = getLiveWebContents(tab);
-          if (!tab || !wc) continue;
-          const matchesUrl = normalizeUrlForMatch(wc.getURL()) === normTarget;
-          const matchesShortcut = Boolean(sId && tab.shortcutId === sId);
-          if (resumePos !== undefined ? matchesUrl : matchesShortcut || matchesUrl) {
-            activeTabId = tab.id;
-            webVisible = true;
-            webBarVisible = true;
-            if (resumePos) {
-              tab.pendingResumePos = resumePos;
-              scheduleResumeSeek(tab);
-            }
-            updateWebViewBounds();
-            emitWebState();
-            return { ok: true, isHttps: checked.isHttps };
-          }
-        }
-      }
-
-      if (tabs.size >= getMaxTabs()) {
-        return { ok: false, error: 'max-tabs' };
-      }
-
-      const tab = createTabForProfile(
-        incognitoActive ? null : activeProfileId,
-        launchUrl,
-        Boolean(checked.isHttps),
-        sId,
-      );
-      if (resumePos) {
-        tab.pendingResumePos = resumePos;
-      }
-      activeTabId = tab.id;
-      webVisible = true;
-      webBarVisible = true;
-      updateWebViewBounds();
-      tab.view.webContents.loadURL(launchUrl).catch(() => {});
-      scheduleSessionUrlsSnapshot();
-      emitWebState();
-      return { ok: true, isHttps: checked.isHttps };
+    hasProfileVpnRecord: (profileId) =>
+      Boolean(store.getProfileVpnRecord(profileId).record),
+    setProfileVpnEnabled: (profileId, enabled) => {
+      store.setProfileVpnEnabled(profileId, enabled);
     },
-  );
-
-  ipcMain.handle('web:duplicate-site-tab', (event) => {
-    assertTrustedIpcSender(event);
-    if (!incognitoActive && !activeProfileId) return { ok: false, error: 'no-profile' };
-    if (tabs.size >= getMaxTabs()) {
-      return { ok: false, error: 'max-tabs' };
-    }
-    const currentTab = activeTabId ? tabs.get(activeTabId) : undefined;
-    const currentWc = getLiveWebContents(currentTab);
-    if (!currentTab || !currentWc) {
-      return { ok: false, error: 'no-tab' };
-    }
-
-    const profile =
-      !incognitoActive && activeProfileId
-        ? store.getRawProfile(activeProfileId)
-        : undefined;
-    let targetUrl = '';
-    if (currentTab.shortcutId && profile) {
-      const sc = profile.shortcuts.find((s) => s.id === currentTab.shortcutId);
-      if (sc?.url) targetUrl = sc.url;
-    }
-    if (!targetUrl) {
-      const rawCurrent = currentWc.getURL();
-      try {
-        targetUrl = new URL(rawCurrent).origin;
-      } catch {
-        targetUrl = rawCurrent;
-      }
-    }
-
-    const checked = validateServiceUrl(targetUrl);
-    if (!checked.ok || !checked.url) {
-      return { ok: false, error: 'invalid' };
-    }
-    if (profile?.isKids && !isHostAllowedForKids(checked.url, profile.allowedDomains)) {
-      emitBlockedKids(checked.url);
-      return { ok: false, error: 'kids-blocked' };
-    }
-
-    const newTab = createTabForProfile(
-      incognitoActive ? null : activeProfileId,
-      checked.url,
-      Boolean(checked.isHttps),
-      currentTab.shortcutId,
-    );
-    activeTabId = newTab.id;
-    webVisible = true;
-    webBarVisible = true;
-    updateWebViewBounds();
-    newTab.view.webContents.loadURL(checked.url).catch(() => {});
-    emitWebState();
-    return { ok: true };
+    startVpnForProfile,
+    buildAppState,
+    emitAppState,
+    emitWebState,
   });
 
-  ipcMain.handle('web:switch-tab', (event, tabId: unknown) => {
-    assertTrustedIpcSender(event);
-    if (typeof tabId !== 'string' || !tabs.has(tabId)) return { ok: false };
-    activeTabId = tabId;
-    webVisible = true;
-    webBarVisible = true;
-    updateWebViewBounds();
-    emitWebState();
-    return { ok: true };
-  });
 
-  ipcMain.handle('web:close-tab', async (event, tabId: unknown) => {
-    assertTrustedIpcSender(event);
-    if (typeof tabId !== 'string') return { ok: false };
-    const tab = tabs.get(tabId);
-    if (!tab) return { ok: false };
-    await saveTabProgress(tab);
-    destroyTab(tabId);
-    scheduleSessionUrlsSnapshot();
-    updateWebViewBounds();
-    emitWebState();
-    return { ok: true };
-  });
-
-  ipcMain.handle('web:tab-media', async (event, tabId: unknown, action: unknown) => {
-    assertTrustedIpcSender(event);
-    if (typeof tabId !== 'string') return false;
-    const tab = tabs.get(tabId);
-    if (!tab || tab.view.webContents.isDestroyed()) return false;
-    const wc = tab.view.webContents;
-    if (action === 'toggle-mute') {
+  const toWebTabHandle = (tab: ManagedTab) => ({
+    id: tab.id,
+    shortcutId: tab.shortcutId,
+    warning: tab.warning,
+    isPaused: () => {
+      const wc = getLiveWebContents(tab);
+      if (tab.mediaProgress) return tab.mediaProgress.paused;
+      return wc ? !wc.isCurrentlyAudible() : true;
+    },
+    setPendingResumePos: (pos: number) => {
+      tab.pendingResumePos = pos;
+    },
+    markPlayedMedia: () => {
       tab.hasPlayedMedia = true;
-      wc.setAudioMuted(!wc.isAudioMuted());
-      updatePowerSaveBlocker();
-      emitWebState();
-      return true;
-    }
-    if (action === 'toggle-play') {
-      tab.hasPlayedMedia = true;
-      const isCurrentlyPlaying = tab.mediaProgress
-        ? !tab.mediaProgress.paused
-        : wc.isCurrentlyAudible();
-      const desired: 'pause' | 'play' = isCurrentlyPlaying ? 'pause' : 'play';
-      let ok = await controlMedia(wc, 'toggle-play', undefined, desired);
-      if (!ok) {
-        ok = await triggerOwnMprisPlayPause();
-      }
-      if (!ok && !wc.isDestroyed()) {
-        wc.sendInputEvent({ type: 'keyDown', keyCode: 'MediaPlayPause' });
-        wc.sendInputEvent({ type: 'keyUp', keyCode: 'MediaPlayPause' });
-      }
-      updatePowerSaveBlocker();
-      emitWebState();
-      const timer = setTimeout(() => {
-        updatePowerSaveBlocker();
-        void pollHomeMediaProgress();
-        emitWebState();
-      }, 250);
-      timer.unref();
-      return ok;
-    }
-    return false;
+    },
+    getWebContents: () => getLiveWebContents(tab),
+    loadUrl: (url: string) => {
+      tab.view.webContents.loadURL(url).catch(() => {});
+    },
   });
 
-  ipcMain.handle('web:close', (event) => {
-    assertTrustedIpcSender(event);
-    returnToHome();
-    return { ok: true };
-  });
-
-  ipcMain.handle('web:nav', (event, action: unknown, url?: unknown) => {
-    assertTrustedIpcSender(event);
-    const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
-    if (!activeTab || activeTab.view.webContents.isDestroyed()) return { ok: false };
-    const wc = activeTab.view.webContents;
-    if (action === 'back' && wc.navigationHistory.canGoBack()) {
-      wc.navigationHistory.goBack();
-      return { ok: true };
-    }
-    if (action === 'forward' && wc.navigationHistory.canGoForward()) {
-      wc.navigationHistory.goForward();
-      return { ok: true };
-    }
-    if (action === 'reload') {
-      wc.reload();
-      return { ok: true };
-    }
-    if (action === 'go' && typeof url === 'string' && (incognitoActive || activeProfileId)) {
-      const checked = validateServiceUrl(url);
-      if (!checked.ok || !checked.url) return { ok: false, error: checked.error ?? 'invalid' };
-      const profile =
-        !incognitoActive && activeProfileId
-          ? store.getRawProfile(activeProfileId)
-          : undefined;
-      if (profile?.isKids && !isHostAllowedForKids(checked.url, profile.allowedDomains)) {
-        emitBlockedKids(checked.url);
-        return { ok: false, error: 'kids-blocked' };
-      }
-      activeTab.warning = checked.isHttps ? null : 'http';
-      wc.loadURL(checked.url).catch(() => {});
-      emitWebState();
-      return { ok: true, isHttps: checked.isHttps };
-    }
-    return { ok: false };
-  });
-
-  ipcMain.handle('web:set-bar-visible', (event, visible: unknown) => {
-    assertTrustedIpcSender(event);
-    webBarVisible = Boolean(visible);
-    updateWebViewBounds();
-    emitWebState();
-    return webBarVisible;
-  });
-
-  ipcMain.handle('window:toggle-fullscreen', (event) => {
-    assertTrustedIpcSender(event);
-    if (!mainWindow) return false;
-    const next = !mainWindow.isFullScreen();
-    setFullscreenMode(next);
-    return next;
-  });
-
-  ipcMain.handle('window:set-pip', (event, enabled: unknown) => {
-    assertTrustedIpcSender(event);
-    return setPipMode(Boolean(enabled));
-  });
-
-  ipcMain.handle('keyboard:set-capture', (event, enabled: unknown) => {
-    assertTrustedIpcSender(event);
-    keyboardCaptureMode = Boolean(enabled);
-  });
-
-  ipcMain.handle('system:add-to-steam', async (event) => {
-    assertTrustedIpcSender(event);
-    const res = await addToSteam(app.getAppPath());
-    emitAppState();
-    return res;
-  });
-
-  ipcMain.handle('system:open-issues', async (event) => {
-    assertTrustedIpcSender(event);
-    await shell.openExternal(
-      'https://github.com/ThePuchadesProject/TPP-Genetta/issues/new/choose',
-    );
-    return true;
-  });
-
-  const ALLOWED_EXTERNAL_LINKS: Record<
-    'github' | 'linkedin' | 'website' | 'releases',
-    string
-  > = {
-    github: 'https://github.com/ThePuchadesProject',
-    linkedin: 'https://www.linkedin.com/in/joselupuchades/',
-    website: 'https://thepuchadesproject.com',
-    releases: 'https://github.com/ThePuchadesProject/TPP-Genetta/releases',
-  };
-
-  ipcMain.handle('system:open-external', async (event, target: unknown) => {
-    assertTrustedIpcSender(event);
-    if (
-      target !== 'github' &&
-      target !== 'linkedin' &&
-      target !== 'website' &&
-      target !== 'releases'
-    ) {
-      return false;
-    }
-    await shell.openExternal(ALLOWED_EXTERNAL_LINKS[target]);
-    return true;
-  });
-
-  ipcMain.handle('system:quit-app', async (event) => {
-    assertTrustedIpcSender(event);
-    if (activeTabId) {
-      const tab = tabs.get(activeTabId);
-      if (tab) {
-        try {
-          await saveTabProgress(tab);
-        } catch {
-          // Continue shutting down
+  registerWebTabsIpc({
+    assertTrustedIpcSender,
+    getMainWindow: () => mainWindow,
+    isIncognito: () => incognitoActive,
+    getActiveProfileId: () => activeProfileId,
+    getMaxTabs,
+    getTabsCount: () => tabs.size,
+    getTabOrder: () => tabOrder,
+    getTab: (tabId) => {
+      const tab = tabs.get(tabId);
+      return tab ? toWebTabHandle(tab) : undefined;
+    },
+    getActiveTabId: () => activeTabId,
+    setActiveTabId: (tabId) => {
+      activeTabId = tabId;
+    },
+    getRawProfile: (profileId) => store.getRawProfile(profileId) ?? null,
+    createTabHandle: (profileId, url, isHttps, shortcutId) =>
+      toWebTabHandle(createTabForProfile(profileId, url, isHttps, shortcutId)),
+    saveTabProgress: async (tabId) => {
+      const tab = tabs.get(tabId);
+      if (tab) await saveTabProgress(tab);
+    },
+    destroyTab,
+    normalizeUrlForMatch,
+    buildResumeUrl,
+    scheduleResumeSeek: (tabId) => {
+      const tab = tabs.get(tabId);
+      if (tab) scheduleResumeSeek(tab);
+    },
+    scheduleSessionUrlsSnapshot,
+    triggerOwnMprisPlayPause,
+    pollHomeMediaProgress,
+    returnToHome,
+    emitBlockedKids,
+    setWebVisible: (visible) => {
+      webVisible = visible;
+    },
+    setWebBarVisible: (visible) => {
+      webBarVisible = visible;
+    },
+    clearGoogleLoginBannerDismissed: () => {
+      googleLoginBannerDismissed = false;
+    },
+    setFullscreenMode,
+    setPipMode,
+    setKeyboardCaptureMode: (enabled) => {
+      keyboardCaptureMode = enabled;
+    },
+    setWebBarFocusState: (focused) => {
+      const next = focused && webVisible;
+      webBarGamepadFocused = next;
+      if (next) {
+        if (!pipMode && !webBarVisible) {
+          webBarVisible = true;
+          webBarRevealedForGamepad = true;
         }
-      }
-    }
-    clearSleepTimer();
-    stopHomeMediaTimer();
-    stopProgressTimer();
-    snapshotActiveProfileSessionUrls();
-    m3uPlaying = false;
-    liveTvActive = false;
-    stopPowerSaveBlocker();
-    gamepad?.stop();
-    gamepad = null;
-    destroyAllTabs();
-    activeProfilePin = null;
-    try {
-      await vpnManager?.stop();
-    } catch {
-      // Ignore cleanup errors
-    }
-    incognitoFilters.clear();
-    void clearIncognitoSession(incognitoPartition);
-    void cleanupKWinPipHelper();
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.destroy();
-    }
-    app.quit();
-    const forceTimer = setTimeout(() => app.exit(0), 600);
-    forceTimer.unref();
-    return true;
-  });
-
-  ipcMain.handle('system:copy-diagnostics', (event) => {
-    assertTrustedIpcSender(event);
-    const lines = [
-      `TPP Genetta: v${app.getVersion()}`,
-      `Engine: Electron ${process.versions.electron} / Chrome ${process.versions.chrome}`,
-      `Widevine CDM: ${widevineStatus.version ?? widevineStatus.state}`,
-      `Platform: ${process.platform} ${process.arch} (SteamOS: ${isSteamOS() ? 'yes' : 'no'})`,
-      `Video decode mode: ${store.getSettings().videoDecodeMode}`,
-      `Session type: ${process.env.XDG_SESSION_TYPE || 'unknown'}`,
-    ];
-    clipboard.writeText(lines.join('\n'));
-    return true;
-  });
-
-  ipcMain.handle('updater:get-state', (event) => {
-    assertTrustedIpcSender(event);
-    return updater?.getState() ?? null;
-  });
-
-  ipcMain.handle('updater:check', async (event) => {
-    assertTrustedIpcSender(event);
-    if (!updater) return null;
-    return updater.checkForUpdates(true);
-  });
-
-  ipcMain.handle('updater:install', async (event) => {
-    assertTrustedIpcSender(event);
-    if (!updater) return null;
-    return updater.installUpdate(() => {
-      clearSleepTimer();
-      gamepad?.stop();
-      gamepad = null;
-      destroyAllTabs();
-    });
-  });
-
-  ipcMain.handle('web:set-bar-focus', (event, focused: unknown) => {
-    assertTrustedIpcSender(event);
-    const next = Boolean(focused) && webVisible;
-    webBarGamepadFocused = next;
-    if (next) {
-      if (!pipMode && !webBarVisible) {
-        webBarVisible = true;
-        webBarRevealedForGamepad = true;
-      }
-      mediaPanelOpen = false;
-      multiViewPanelOpen = false;
-      updateWebViewBounds();
-      mainWindow?.webContents.focus();
-    } else {
-      if (webBarRevealedForGamepad && mainWindow?.isFullScreen()) {
-        webBarVisible = false;
-        webBarRevealedForGamepad = false;
+        mediaPanelOpen = false;
+        multiViewPanelOpen = false;
         updateWebViewBounds();
+        mainWindow?.webContents.focus();
+      } else {
+        if (webBarRevealedForGamepad && mainWindow?.isFullScreen()) {
+          webBarVisible = false;
+          webBarRevealedForGamepad = false;
+          updateWebViewBounds();
+        }
+        if (webVisible && !mediaPanelOpen && !multiViewPanelOpen && activeTabId) {
+          const tab = tabs.get(activeTabId);
+          if (tab && !tab.view.webContents.isDestroyed()) {
+            tab.view.webContents.focus();
+          }
+        }
       }
-      if (webVisible && !mediaPanelOpen && !multiViewPanelOpen && activeTabId) {
+      return webBarGamepadFocused;
+    },
+    setMediaPanelOpenState: (open) => {
+      mediaPanelOpen = open && !pipMode;
+      if (mediaPanelOpen) {
+        multiViewPanelOpen = false;
+        webBarGamepadFocused = false;
+        mainWindow?.webContents.focus();
+      } else if (webVisible && !multiViewPanelOpen && !webBarGamepadFocused && activeTabId) {
         const tab = tabs.get(activeTabId);
         if (tab && !tab.view.webContents.isDestroyed()) {
           tab.view.webContents.focus();
         }
       }
-    }
-    emitWebState();
-    return webBarGamepadFocused;
-  });
-
-  ipcMain.handle('media:set-panel-open', (event, open: unknown) => {
-    assertTrustedIpcSender(event);
-    mediaPanelOpen = Boolean(open) && !pipMode;
-    if (mediaPanelOpen) {
-      multiViewPanelOpen = false;
-      webBarGamepadFocused = false;
-      mainWindow?.webContents.focus();
-    } else if (webVisible && !multiViewPanelOpen && !webBarGamepadFocused && activeTabId) {
-      const tab = tabs.get(activeTabId);
-      if (tab && !tab.view.webContents.isDestroyed()) {
-        tab.view.webContents.focus();
-      }
-    }
-    updateWebViewBounds();
-    emitWebState();
-    return mediaPanelOpen;
-  });
-
-  ipcMain.handle('multiview:set-layout', (event, layout: unknown) => {
-    assertTrustedIpcSender(event);
-    if (
-      typeof layout !== 'string' ||
-      !VALID_MULTIVIEW_LAYOUTS.has(layout as MultiViewLayout)
-    ) {
-      return false;
-    }
-    if (pipMode && layout !== 'single') {
-      return false;
-    }
-    if (layout === 'pip-overlay-2' && tabs.size < 3) {
-      return false;
-    }
-    if (layout !== 'single' && tabs.size < 2) {
-      return false;
-    }
-    multiViewLayout = layout as MultiViewLayout;
-    syncMultiViewSlots();
-    updateWebViewBounds();
-    emitWebState();
-    return true;
-  });
-
-  ipcMain.handle('multiview:set-panel-open', (event, open: unknown) => {
-    assertTrustedIpcSender(event);
-    multiViewPanelOpen = Boolean(open) && !pipMode;
-    if (multiViewPanelOpen) {
-      mediaPanelOpen = false;
-      webBarGamepadFocused = false;
-      mainWindow?.webContents.focus();
-    } else if (webVisible && !mediaPanelOpen && !webBarGamepadFocused && activeTabId) {
-      const tab = tabs.get(activeTabId);
-      if (tab && !tab.view.webContents.isDestroyed()) {
-        tab.view.webContents.focus();
-      }
-    }
-    updateWebViewBounds();
-    emitWebState();
-    return multiViewPanelOpen;
-  });
-
-  ipcMain.handle(
-    'multiview:assign-slot',
-    (event, slotIndex: unknown, tabId: unknown) => {
-      assertTrustedIpcSender(event);
-      if (
-        typeof slotIndex !== 'number' ||
-        !Number.isInteger(slotIndex) ||
-        slotIndex < 0 ||
-        slotIndex >= MAX_MULTIVIEW_SLOTS ||
-        typeof tabId !== 'string' ||
-        !tabs.has(tabId)
-      ) {
-        return false;
-      }
-      syncMultiViewSlots();
-      const prevTabInSlot = multiViewSlotTabIds[slotIndex];
-      const existingSlotOfTab = multiViewSlotTabIds.indexOf(tabId);
-      while (multiViewSlotTabIds.length <= slotIndex) {
-        multiViewSlotTabIds.push('');
-      }
-      multiViewSlotTabIds[slotIndex] = tabId;
-      if (existingSlotOfTab !== -1 && existingSlotOfTab !== slotIndex) {
-        multiViewSlotTabIds[existingSlotOfTab] = prevTabInSlot ?? '';
-      }
-      multiViewSlotTabIds = multiViewSlotTabIds.filter((id) => tabs.has(id));
-      activeTabId = tabId;
-      updateWebViewBounds();
-      emitWebState();
-      return true;
+      return mediaPanelOpen;
     },
-  );
-
-  ipcMain.handle('multiview:swap-slots', (event, a: unknown, b: unknown) => {
-    assertTrustedIpcSender(event);
-    if (
-      typeof a !== 'number' ||
-      typeof b !== 'number' ||
-      !Number.isInteger(a) ||
-      !Number.isInteger(b) ||
-      a < 0 ||
-      b < 0 ||
-      a >= multiViewSlotTabIds.length ||
-      b >= multiViewSlotTabIds.length ||
-      a === b
-    ) {
-      return false;
-    }
-    const tmp = multiViewSlotTabIds[a];
-    multiViewSlotTabIds[a] = multiViewSlotTabIds[b];
-    multiViewSlotTabIds[b] = tmp;
-    updateWebViewBounds();
-    emitWebState();
-    return true;
+    updateWebViewBounds,
+    updatePowerSaveBlocker,
+    emitWebState,
   });
 
-  ipcMain.handle('multiview:solo-audio', (event, targetTabId?: unknown) => {
-    assertTrustedIpcSender(event);
-    const target =
-      typeof targetTabId === 'string' && tabs.has(targetTabId)
-        ? targetTabId
-        : activeTabId;
-    if (!target || !tabs.has(target)) return false;
-    for (const [id, tab] of tabs.entries()) {
-      const wc = getLiveWebContents(tab);
-      if (!wc) continue;
-      tab.hasPlayedMedia = true;
-      wc.setAudioMuted(id !== target);
-    }
-    activeTabId = target;
-    updatePowerSaveBlocker();
-    emitWebState();
-    return true;
-  });
-
-  ipcMain.handle('multiview:unmute-all', (event) => {
-    assertTrustedIpcSender(event);
-    for (const tab of tabs.values()) {
-      const wc = getLiveWebContents(tab);
-      if (!wc) continue;
-      wc.setAudioMuted(false);
-    }
-    updatePowerSaveBlocker();
-    emitWebState();
-    return true;
-  });
-
-  ipcMain.handle('multiview:pause-all', (event) => {
-    assertTrustedIpcSender(event);
-    for (const tab of tabs.values()) {
-      const wc = getLiveWebContents(tab);
-      if (!wc) continue;
-      void controlMedia(wc, 'pause');
-    }
-    updatePowerSaveBlocker();
-    emitWebState();
-    return true;
-  });
-
-  ipcMain.handle('multiview:set-style', (event, patch: unknown) => {
-    assertTrustedIpcSender(event);
-    if (!patch || typeof patch !== 'object') return false;
-    const obj = patch as {
-      backgroundColor?: unknown;
-      gap?: unknown;
-      overlayCorner?: unknown;
-      overlaySize?: unknown;
-    };
-    const nextPatch: Partial<AppSettings> = {};
-    if (
-      typeof obj.backgroundColor === 'string' &&
-      /^#[0-9a-fA-F]{6}$/.test(obj.backgroundColor)
-    ) {
-      nextPatch.multiViewBgColor = obj.backgroundColor;
-    }
-    if (obj.gap === 0 || obj.gap === 6 || obj.gap === 12) {
-      nextPatch.multiViewGap = obj.gap;
-    }
-    if (
-      obj.overlayCorner === 'top-left' ||
-      obj.overlayCorner === 'top-right' ||
-      obj.overlayCorner === 'bottom-left' ||
-      obj.overlayCorner === 'bottom-right'
-    ) {
-      nextPatch.multiViewOverlayCorner = obj.overlayCorner as MultiViewOverlayCorner;
-    }
-    if (
-      obj.overlaySize === 'small' ||
-      obj.overlaySize === 'medium' ||
-      obj.overlaySize === 'large'
-    ) {
-      nextPatch.multiViewOverlaySize = obj.overlaySize as MultiViewOverlaySize;
-    }
-    store.updateSettings(nextPatch);
-    updateWebViewBounds();
-    emitAppState();
-    emitWebState();
-    return true;
-  });
-
-  ipcMain.handle('multiview:save-preset', (event, rawName: unknown) => {
-    assertTrustedIpcSender(event);
-    if (incognitoActive || !activeProfileId) {
-      return { ok: false, error: 'no-profile' };
-    }
-    if (multiViewLayout === 'single') {
-      return { ok: false, error: 'single-layout' };
-    }
-    const name = typeof rawName === 'string' ? rawName.trim().slice(0, 40) : '';
-    if (!name) return { ok: false, error: 'invalid-name' };
-
-    syncMultiViewSlots();
-    const urls: string[] = [];
-    const titles: string[] = [];
-    for (const id of multiViewSlotTabIds) {
-      const tab = tabs.get(id);
-      const wc = getLiveWebContents(tab);
-      if (!tab || !wc) continue;
-      const u = wc.getURL();
-      const checked = validateServiceUrl(u);
-      if (!checked.ok || !checked.url) continue;
-      urls.push(checked.url);
-      titles.push((wc.getTitle() || tab.fallbackTitle || extractDomain(checked.url) || checked.url).slice(0, 60));
-      if (urls.length >= MAX_MULTIVIEW_SLOTS) break;
-    }
-    if (urls.length < 2) {
-      return { ok: false, error: 'need-two-tabs' };
-    }
-    const s = store.getSettings();
-    const updated = store.saveMultiViewPreset(activeProfileId, {
-      name,
-      layout: multiViewLayout,
-      urls,
-      titles,
-      backgroundColor: s.multiViewBgColor,
-      gap: s.multiViewGap,
-      overlayCorner: s.multiViewOverlayCorner,
-      overlaySize: s.multiViewOverlaySize,
-    });
-    if (!updated) return { ok: false, error: 'save-failed' };
-    emitAppState();
-    return { ok: true, profile: updated };
-  });
-
-  ipcMain.handle('multiview:delete-preset', (event, presetId: unknown) => {
-    assertTrustedIpcSender(event);
-    if (incognitoActive || !activeProfileId || typeof presetId !== 'string') {
-      return { ok: false };
-    }
-    const updated = store.deleteMultiViewPreset(activeProfileId, presetId);
-    if (!updated) return { ok: false };
-    emitAppState();
-    return { ok: true, profile: updated };
-  });
-
-  ipcMain.handle('multiview:launch-preset', async (event, presetId: unknown) => {
-    assertTrustedIpcSender(event);
-    if (incognitoActive || !activeProfileId || typeof presetId !== 'string') {
-      return { ok: false, error: 'no-profile' };
-    }
-    const profile = store.getRawProfile(activeProfileId);
-    if (!profile) return { ok: false, error: 'no-profile' };
-    if (profile.isKids) return { ok: false, error: 'kids-blocked' };
-    const preset = profile.multiViewPresets?.find((p) => p.id === presetId);
-    if (!preset) return { ok: false, error: 'not-found' };
-
-    const validUrls: string[] = [];
-    for (const rawUrl of preset.urls) {
-      const checked = validateServiceUrl(rawUrl);
-      if (!checked.ok || !checked.url) continue;
-      validUrls.push(checked.url);
-      if (validUrls.length >= MAX_MULTIVIEW_SLOTS) break;
-    }
-    if (validUrls.length < 2) return { ok: false, error: 'invalid' };
-
-    if (activeTabId) {
-      const activeTab = tabs.get(activeTabId);
-      if (activeTab) {
-        try {
-          await saveTabProgress(activeTab);
-        } catch {
-          // Proceed with launch
+  registerSystemIpc({
+    assertTrustedIpcSender,
+    emitAppState,
+    getWidevineStatus: () => widevineStatus,
+    getVideoDecodeMode: () => store.getSettings().videoDecodeMode,
+    getUpdater: () => updater,
+    quitAppGracefully: async () => {
+      if (activeTabId) {
+        const tab = tabs.get(activeTabId);
+        if (tab) {
+          try {
+            await saveTabProgress(tab);
+          } catch {
+            // Continue shutting down
+          }
         }
       }
-    }
+      clearSleepTimer();
+      stopHomeMediaTimer();
+      stopProgressTimer();
+      snapshotActiveProfileSessionUrls();
+      m3uPlaying = false;
+      liveTvActive = false;
+      stopPowerSaveBlocker();
+      gamepad?.stop();
+      gamepad = null;
+      destroyAllTabs();
+      activeProfilePin = null;
+      try {
+        await vpnManager?.stop();
+      } catch {
+        // Ignore cleanup errors
+      }
+      incognitoFilters.clear();
+      void clearIncognitoSession(incognitoPartition);
+      void cleanupKWinPipHelper();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.destroy();
+      }
+      app.quit();
+      const forceTimer = setTimeout(() => app.exit(0), 600);
+      forceTimer.unref();
+    },
+    prepareForUpdateInstall: () => {
+      clearSleepTimer();
+      gamepad?.stop();
+      gamepad = null;
+      destroyAllTabs();
+    },
+  });
 
-    destroyAllTabs();
 
-    const stylePatch: Partial<AppSettings> = {};
-    if (preset.backgroundColor) stylePatch.multiViewBgColor = preset.backgroundColor;
-    if (preset.gap === 0 || preset.gap === 6 || preset.gap === 12) {
-      stylePatch.multiViewGap = preset.gap;
-    }
-    if (preset.overlayCorner) stylePatch.multiViewOverlayCorner = preset.overlayCorner;
-    if (preset.overlaySize) stylePatch.multiViewOverlaySize = preset.overlaySize;
-    if (Object.keys(stylePatch).length > 0) {
-      store.updateSettings(stylePatch);
-    }
-
-    const created: ManagedTab[] = [];
-    for (const url of validUrls) {
-      const shortcutId = findMatchingShortcutId(activeProfileId, url);
+  registerMultiViewIpc({
+    assertTrustedIpcSender,
+    maxSlots: MAX_MULTIVIEW_SLOTS,
+    isIncognito: () => incognitoActive,
+    getActiveProfileId: () => activeProfileId,
+    isPipMode: () => pipMode,
+    getTabsCount: () => tabs.size,
+    hasTab: (tabId) => tabs.has(tabId),
+    getTab: (tabId) => {
+      const tab = tabs.get(tabId);
+      if (!tab) return undefined;
+      return {
+        id: tab.id,
+        fallbackTitle: tab.fallbackTitle,
+        getWebContents: () => getLiveWebContents(tab),
+        markPlayedMedia: () => {
+          tab.hasPlayedMedia = true;
+        },
+        loadUrl: (url) => {
+          tab.view.webContents.loadURL(url).catch(() => {});
+        },
+      };
+    },
+    getAllTabs: () =>
+      Array.from(tabs.values()).map((tab) => ({
+        id: tab.id,
+        fallbackTitle: tab.fallbackTitle,
+        getWebContents: () => getLiveWebContents(tab),
+        markPlayedMedia: () => {
+          tab.hasPlayedMedia = true;
+        },
+        loadUrl: (url) => {
+          tab.view.webContents.loadURL(url).catch(() => {});
+        },
+      })),
+    getActiveTabId: () => activeTabId,
+    setActiveTabId: (tabId) => {
+      activeTabId = tabId;
+    },
+    getLayout: () => multiViewLayout,
+    setLayout: (layout) => {
+      multiViewLayout = layout;
+    },
+    getSlotTabIds: () => multiViewSlotTabIds,
+    setSlotTabIds: (ids) => {
+      multiViewSlotTabIds = ids;
+    },
+    syncMultiViewSlots,
+    setPanelOpenState: (open) => {
+      multiViewPanelOpen = open;
+      if (multiViewPanelOpen) {
+        mediaPanelOpen = false;
+        webBarGamepadFocused = false;
+        mainWindow?.webContents.focus();
+      } else if (webVisible && !mediaPanelOpen && !webBarGamepadFocused && activeTabId) {
+        const tab = tabs.get(activeTabId);
+        if (tab && !tab.view.webContents.isDestroyed()) {
+          tab.view.webContents.focus();
+        }
+      }
+      return multiViewPanelOpen;
+    },
+    updateWebViewBounds,
+    updatePowerSaveBlocker,
+    updateSettings: (patch) => {
+      store.updateSettings(patch);
+    },
+    getSettings: () => store.getSettings(),
+    saveMultiViewPreset: (profileId, input) =>
+      store.saveMultiViewPreset(profileId, input),
+    deleteMultiViewPreset: (profileId, presetId) =>
+      store.deleteMultiViewPreset(profileId, presetId),
+    getProfileForLaunch: (profileId) => store.getRawProfile(profileId) ?? null,
+    saveActiveTabProgress: async () => {
+      if (!activeTabId) return;
+      const activeTab = tabs.get(activeTabId);
+      if (!activeTab) return;
+      try {
+        await saveTabProgress(activeTab);
+      } catch {
+        // Proceed with launch
+      }
+    },
+    destroyAllTabs,
+    createTabAndGetHandle: (profileId, url) => {
+      const shortcutId = findMatchingShortcutId(profileId, url);
       const tab = createTabForProfile(
-        activeProfileId,
+        profileId,
         url,
         url.startsWith('https://'),
         shortcutId,
       );
-      created.push(tab);
-    }
-
-    let targetLayout: MultiViewLayout = VALID_MULTIVIEW_LAYOUTS.has(preset.layout)
-      ? preset.layout
-      : 'split-h';
-    if (targetLayout === 'pip-overlay-2' && created.length < 3) {
-      targetLayout = 'pip-overlay';
-    } else if (created.length < 2) {
-      targetLayout = 'single';
-    }
-
-    multiViewLayout = targetLayout;
-    multiViewSlotTabIds = created.map((t) => t.id);
-    activeTabId = created[0].id;
-    webVisible = true;
-    webBarVisible = true;
-    mediaPanelOpen = false;
-    multiViewPanelOpen = false;
-    updateWebViewBounds();
-    for (let i = 0; i < created.length; i++) {
-      created[i].view.webContents.loadURL(validUrls[i]).catch(() => {});
-    }
-    scheduleSessionUrlsSnapshot();
-    emitAppState();
-    emitWebState();
-    return { ok: true };
-  });
-
-  ipcMain.handle('media:set-filter', (event, rawFilter: unknown) => {
-    assertTrustedIpcSender(event);
-    const domain = getActiveDomain();
-    const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
-    const wc = getLiveWebContents(activeTab);
-    if (!domain || !wc) {
-      return getActiveFilter();
-    }
-    const patch = (rawFilter && typeof rawFilter === 'object' ? rawFilter : {}) as Partial<ImageFilterProfile>;
-    const applyToSameDomainTabs = (filterVal: ImageFilterProfile) => {
-      for (const tab of tabs.values()) {
-        const tabWc = getLiveWebContents(tab);
-        if (!tabWc) continue;
-        if (extractDomain(tabWc.getURL()) === domain) {
-          enqueueFilterUpdate(tabWc, filterVal);
-        }
-      }
-    };
-    if (incognitoActive) {
-      const clamped = clampImageFilter(patch);
-      incognitoFilters.set(domain, clamped);
-      applyToSameDomainTabs(clamped);
-      emitWebState();
-      return clamped;
-    }
-    if (!activeProfileId) return getActiveFilter();
-    const saved = store.setServiceFilter(activeProfileId, domain, patch);
-    applyToSameDomainTabs(saved);
-    emitWebState();
-    return saved;
-  });
-
-  ipcMain.handle('media:apply-filter-all', (event, rawFilter: unknown) => {
-    assertTrustedIpcSender(event);
-    const patch = (rawFilter && typeof rawFilter === 'object' ? rawFilter : {}) as Partial<ImageFilterProfile>;
-    const clamped = clampImageFilter(patch);
-    const targets: ManagedTab[] =
-      multiViewLayout !== 'single' && lastMultiViewRects.length > 0
-        ? lastMultiViewRects
-            .map((r) => (r.tabId ? tabs.get(r.tabId) : undefined))
-            .filter((t): t is ManagedTab => Boolean(t))
-        : Array.from(tabs.values());
-
-    for (const tab of targets) {
-      const tabWc = getLiveWebContents(tab);
-      if (!tabWc) continue;
-      const dom = extractDomain(tabWc.getURL());
-      if (dom) {
-        if (incognitoActive) {
-          incognitoFilters.set(dom, clamped);
-        } else if (activeProfileId) {
-          store.setServiceFilter(activeProfileId, dom, clamped);
-        }
-      }
-      enqueueFilterUpdate(tabWc, clamped);
-    }
-    emitWebState();
-    return clamped;
-  });
-
-  ipcMain.handle('media:control', async (event, action: unknown, value?: unknown) => {
-    assertTrustedIpcSender(event);
-    const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
-    if (!activeTab || activeTab.view.webContents.isDestroyed()) return false;
-    const validActions = new Set<MediaControlAction>([
-      'toggle-play',
-      'pause',
-      'seek-back',
-      'seek-forward',
-      'toggle-mute',
-      'set-volume',
-      'set-rate',
-    ]);
-    if (typeof action !== 'string' || !validActions.has(action as MediaControlAction)) {
-      return false;
-    }
-    return controlMedia(
-      activeTab.view.webContents,
-      action as MediaControlAction,
-      typeof value === 'number' ? value : undefined,
-    );
-  });
-
-  ipcMain.handle('media:get-stats', async (event) => {
-    assertTrustedIpcSender(event);
-    const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
-    const mode = store.getSettings().videoDecodeMode;
-    if (!activeTab || activeTab.view.webContents.isDestroyed()) {
       return {
-        hasVideo: false,
-        hasMedia: false,
-        paused: true,
-        muted: false,
-        volume: 1,
-        playbackRate: 1,
-        width: 0,
-        height: 0,
-        fps: null,
-        suggestedHz: null,
-        totalFrames: 0,
-        droppedFrames: 0,
-        decodeMode: mode,
-        currentTime: 0,
-        duration: 0,
-      };
-    }
-    return readVideoStats(activeTab.view.webContents, mode);
-  });
-
-  ipcMain.handle('media:set-sleep-timer', (event, minutes: unknown) => {
-    assertTrustedIpcSender(event);
-    return setSleepTimer(typeof minutes === 'number' ? minutes : null);
-  });
-
-  ipcMain.handle('gamepad:get-info', (event) => {
-    assertTrustedIpcSender(event);
-    return (
-      gamepad?.getDetectedInfo() ?? {
-        connected: false,
-        style: isSteamOS() ? 'steamdeck' : 'xbox',
-        name: null,
-      }
-    );
-  });
-
-  ipcMain.handle('gamepad:set-capture', (event, enabled: unknown) => {
-    assertTrustedIpcSender(event);
-    gamepad?.setCaptureMode(Boolean(enabled));
-  });
-
-  ipcMain.handle('m3u:get-state', (event) => {
-    assertTrustedIpcSender(event);
-    return getActiveM3uState();
-  });
-
-  ipcMain.handle('m3u:import-file', async (event) => {
-    assertTrustedIpcSender(event);
-    if (isActiveProfileKids()) {
-      return { ok: false, error: 'kids-blocked' };
-    }
-    if (!incognitoActive && !activeProfileId) {
-      return { ok: false, error: 'no-profile' };
-    }
-    const result = await dialog.showOpenDialog(mainWindow ?? undefined!, {
-      title: 'Import M3U playlist',
-      properties: ['openFile'],
-      filters: [{ name: 'M3U Playlists', extensions: ['m3u', 'm3u8'] }],
-    });
-    if (result.canceled || result.filePaths.length === 0) {
-      return { ok: false, canceled: true };
-    }
-    const filePath = result.filePaths[0];
-    try {
-      const stat = fs.statSync(filePath);
-      if (!stat.isFile() || stat.size > MAX_M3U_BYTES) {
-        return { ok: false, error: 'too-large' };
-      }
-      const rawText = fs.readFileSync(filePath, 'utf-8');
-      const fallbackName = path.basename(filePath, path.extname(filePath)).slice(0, 80) || 'Playlist';
-      const channels = parseM3uContent(rawText, fallbackName);
-      if (channels.length === 0) {
-        return { ok: false, error: 'empty' };
-      }
-      const state = getActiveM3uState();
-      if (state.playlists.length >= MAX_PLAYLISTS_PER_PROFILE) {
-        return { ok: false, error: 'max-playlists' };
-      }
-      const playlist: M3uPlaylist = {
-        id: crypto.randomUUID(),
-        name: fallbackName,
-        sourceType: 'file',
-        updatedAt: Date.now(),
-        channels,
-      };
-      const next: M3uStatePayload = {
-        playlists: [...state.playlists, playlist],
-        favoriteUrls: state.favoriteUrls,
-      };
-      saveActiveM3uState(next);
-      return { ok: true, playlist, state: next };
-    } catch {
-      return { ok: false, error: 'import-failed' };
-    }
-  });
-
-  ipcMain.handle(
-    'm3u:import-url',
-    async (event, rawUrl: unknown, customName?: unknown) => {
-      assertTrustedIpcSender(event);
-      if (isActiveProfileKids()) {
-        return { ok: false, error: 'kids-blocked' };
-      }
-      if (!incognitoActive && !activeProfileId) {
-        return { ok: false, error: 'no-profile' };
-      }
-      if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
-        return { ok: false, error: 'invalid-url' };
-      }
-      const checked = validateServiceUrl(rawUrl);
-      if (!checked.ok || !checked.url) {
-        return { ok: false, error: 'invalid-url' };
-      }
-      const fetched = await fetchViaActiveSession(checked.url, MAX_M3U_BYTES, 15_000);
-      if (!fetched.ok || !fetched.bytes) {
-        return { ok: false, error: fetched.error || 'fetch-failed' };
-      }
-      try {
-        const rawText = Buffer.from(fetched.bytes).toString('utf-8');
-        let fallbackName =
-          typeof customName === 'string' ? customName.trim().slice(0, 80) : '';
-        if (!fallbackName) {
-          try {
-            const u = new URL(fetched.url);
-            const seg = u.pathname.split('/').filter(Boolean).pop();
-            fallbackName =
-              (seg ? decodeURIComponent(seg).replace(/\.m3u8?$/i, '') : u.hostname).slice(
-                0,
-                80,
-              ) || u.hostname;
-          } catch {
-            fallbackName = 'Playlist';
-          }
-        }
-        const channels = parseM3uContent(rawText, fallbackName, fetched.url);
-        if (channels.length === 0) {
-          return { ok: false, error: 'empty' };
-        }
-        const state = getActiveM3uState();
-        const existingIdx = state.playlists.findIndex(
-          (p) => p.sourceType === 'url' && p.sourceUrl === checked.url,
-        );
-        if (existingIdx === -1 && state.playlists.length >= MAX_PLAYLISTS_PER_PROFILE) {
-          return { ok: false, error: 'max-playlists' };
-        }
-        const playlist: M3uPlaylist = {
-          id: existingIdx !== -1 ? state.playlists[existingIdx].id : crypto.randomUUID(),
-          name: fallbackName,
-          sourceType: 'url',
-          sourceUrl: checked.url,
-          updatedAt: Date.now(),
-          channels,
-        };
-        const playlists =
-          existingIdx !== -1
-            ? state.playlists.map((p, i) => (i === existingIdx ? playlist : p))
-            : [...state.playlists, playlist];
-        const next: M3uStatePayload = { playlists, favoriteUrls: state.favoriteUrls };
-        saveActiveM3uState(next);
-        return { ok: true, playlist, state: next };
-      } catch {
-        return { ok: false, error: 'import-failed' };
-      }
-    },
-  );
-
-  ipcMain.handle('m3u:refresh-playlist', async (event, playlistId: unknown) => {
-    assertTrustedIpcSender(event);
-    if (isActiveProfileKids()) {
-      return { ok: false, error: 'kids-blocked' };
-    }
-    if (typeof playlistId !== 'string') {
-      return { ok: false, error: 'invalid' };
-    }
-    const state = getActiveM3uState();
-    const target = state.playlists.find((p) => p.id === playlistId);
-    if (!target || target.sourceType !== 'url' || !target.sourceUrl) {
-      return { ok: false, error: 'not-refreshable' };
-    }
-    const fetched = await fetchViaActiveSession(target.sourceUrl, MAX_M3U_BYTES, 15_000);
-    if (!fetched.ok || !fetched.bytes) {
-      return { ok: false, error: fetched.error || 'fetch-failed' };
-    }
-    try {
-      const rawText = Buffer.from(fetched.bytes).toString('utf-8');
-      const channels = parseM3uContent(rawText, target.name, fetched.url);
-      if (channels.length === 0) {
-        return { ok: false, error: 'empty' };
-      }
-      const next: M3uStatePayload = {
-        playlists: state.playlists.map((p) =>
-          p.id === playlistId ? { ...p, channels, updatedAt: Date.now() } : p,
-        ),
-        favoriteUrls: state.favoriteUrls,
-      };
-      saveActiveM3uState(next);
-      return { ok: true, state: next };
-    } catch {
-      return { ok: false, error: 'import-failed' };
-    }
-  });
-
-  ipcMain.handle('m3u:remove-playlist', (event, playlistId: unknown) => {
-    assertTrustedIpcSender(event);
-    if (isActiveProfileKids()) {
-      return { ok: false, state: { playlists: [], favoriteUrls: [] } };
-    }
-    if (typeof playlistId !== 'string') {
-      return { ok: false, state: getActiveM3uState() };
-    }
-    const state = getActiveM3uState();
-    const next: M3uStatePayload = {
-      playlists: state.playlists.filter((p) => p.id !== playlistId),
-      favoriteUrls: state.favoriteUrls,
-    };
-    saveActiveM3uState(next);
-    return { ok: true, state: next };
-  });
-
-  ipcMain.handle(
-    'm3u:update-playlist',
-    async (event, playlistId: unknown, newName: unknown, newUrl?: unknown) => {
-      assertTrustedIpcSender(event);
-      if (isActiveProfileKids()) {
-        return { ok: false, error: 'kids-blocked' };
-      }
-      if (typeof playlistId !== 'string') {
-        return { ok: false, error: 'invalid' };
-      }
-      const state = getActiveM3uState();
-      const target = state.playlists.find((p) => p.id === playlistId);
-      if (!target) {
-        return { ok: false, error: 'not-found' };
-      }
-      const cleanName =
-        typeof newName === 'string'
-          ? newName.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)
-          : '';
-      if (!cleanName) {
-        return { ok: false, error: 'invalid-name' };
-      }
-
-      const trimmedUrl = typeof newUrl === 'string' ? newUrl.trim() : '';
-      if (target.sourceType === 'url' && trimmedUrl && trimmedUrl !== target.sourceUrl) {
-        const checked = validateServiceUrl(trimmedUrl);
-        if (!checked.ok || !checked.url) {
-          return { ok: false, error: 'invalid-url' };
-        }
-        const fetched = await fetchViaActiveSession(checked.url, MAX_M3U_BYTES, 15_000);
-        if (!fetched.ok || !fetched.bytes) {
-          return { ok: false, error: fetched.error || 'fetch-failed' };
-        }
-        try {
-          const rawText = Buffer.from(fetched.bytes).toString('utf-8');
-          const channels = parseM3uContent(rawText, cleanName, fetched.url);
-          if (channels.length === 0) {
-            return { ok: false, error: 'empty' };
-          }
-          const next: M3uStatePayload = {
-            playlists: state.playlists.map((p) =>
-              p.id === playlistId
-                ? {
-                    ...p,
-                    name: cleanName,
-                    sourceUrl: checked.url,
-                    channels,
-                    updatedAt: Date.now(),
-                  }
-                : p,
-            ),
-            favoriteUrls: state.favoriteUrls,
-          };
-          saveActiveM3uState(next);
-          return { ok: true, state: next };
-        } catch {
-          return { ok: false, error: 'import-failed' };
-        }
-      }
-
-      const next: M3uStatePayload = {
-        playlists: state.playlists.map((p) =>
-          p.id === playlistId ? { ...p, name: cleanName, updatedAt: Date.now() } : p,
-        ),
-        favoriteUrls: state.favoriteUrls,
-      };
-      saveActiveM3uState(next);
-      return { ok: true, state: next };
-    },
-  );
-
-  ipcMain.handle('m3u:toggle-favorite', (event, channelUrl: unknown) => {
-    assertTrustedIpcSender(event);
-    if (isActiveProfileKids()) {
-      return { ok: false, state: { playlists: [], favoriteUrls: [] } };
-    }
-    if (typeof channelUrl !== 'string') {
-      return { ok: false, state: getActiveM3uState() };
-    }
-    const checked = validateServiceUrl(channelUrl);
-    if (!checked.ok || !checked.url) {
-      return { ok: false, state: getActiveM3uState() };
-    }
-    const state = getActiveM3uState();
-    const exists = state.favoriteUrls.includes(checked.url);
-    const favoriteUrls = exists
-      ? state.favoriteUrls.filter((u) => u !== checked.url)
-      : [...state.favoriteUrls, checked.url];
-    const next: M3uStatePayload = { playlists: state.playlists, favoriteUrls };
-    saveActiveM3uState(next);
-    return { ok: true, state: next };
-  });
-
-  ipcMain.handle(
-    'm3u:fetch',
-    async (
-      event,
-      rawUrl: unknown,
-      responseType: unknown,
-    ): Promise<M3uFetchResponse> => {
-      assertTrustedIpcSender(event);
-      if (isActiveProfileKids()) {
-        return { ok: false, status: 403, url: '', error: 'kids-blocked' };
-      }
-      if (typeof rawUrl !== 'string') {
-        return { ok: false, status: 0, url: '', error: 'invalid-url' };
-      }
-      const isBinary = responseType === 'arraybuffer';
-      const fetched = await fetchViaActiveSession(rawUrl, 32 * 1024 * 1024, 15_000);
-      if (!fetched.ok || !fetched.bytes) {
-        return {
-          ok: false,
-          status: fetched.status,
-          url: fetched.url,
-          error: fetched.error || 'fetch-failed',
-        };
-      }
-      if (isBinary) {
-        return {
-          ok: true,
-          status: fetched.status,
-          url: fetched.url,
-          buffer: fetched.bytes,
-        };
-      }
-      return {
-        ok: true,
-        status: fetched.status,
-        url: fetched.url,
-        text: Buffer.from(fetched.bytes).toString('utf-8'),
-      };
-    },
-  );
-
-  ipcMain.handle('m3u:set-playing', (event, playing: unknown) => {
-    assertTrustedIpcSender(event);
-    m3uPlaying = Boolean(playing);
-    updatePowerSaveBlocker();
-  });
-
-  ipcMain.handle('m3u:set-active', (event, active: unknown) => {
-    assertTrustedIpcSender(event);
-    liveTvActive = Boolean(active);
-    if (
-      !liveTvActive &&
-      !localPlayerActive &&
-      (pipMode || returnToPipAfterFullscreen) &&
-      !webVisible
-    ) {
-      setPipMode(false);
-    }
-  });
-
-  ipcMain.handle('m3u:get-filter', (event) => {
-    assertTrustedIpcSender(event);
-    if (incognitoActive) {
-      return incognitoFilters.get('__genetta_m3u__') ?? { ...DEFAULT_IMAGE_FILTER };
-    }
-    if (!activeProfileId) return { ...DEFAULT_IMAGE_FILTER };
-    return store.getServiceFilter(activeProfileId, '__genetta_m3u__');
-  });
-
-  ipcMain.handle(
-    'm3u:set-filter',
-    (event, patch: unknown): ImageFilterProfile => {
-      assertTrustedIpcSender(event);
-      const raw = (patch && typeof patch === 'object' ? patch : {}) as Partial<ImageFilterProfile>;
-      if (incognitoActive) {
-        const clamped = clampImageFilter(raw);
-        incognitoFilters.set('__genetta_m3u__', clamped);
-        return clamped;
-      }
-      if (!activeProfileId) return clampImageFilter(raw);
-      return store.setServiceFilter(activeProfileId, '__genetta_m3u__', raw);
-    },
-  );
-
-  ipcMain.handle('local:pick-files', async (event) => {
-    assertTrustedIpcSender(event);
-    const mediaExts = Array.from(
-      new Set([
-        ...Array.from(VIDEO_EXTENSIONS).map((e) => e.slice(1)),
-        ...Array.from(AUDIO_EXTENSIONS).map((e) => e.slice(1)),
-      ]),
-    );
-    const opts: Electron.OpenDialogOptions = {
-      properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Media', extensions: mediaExts }],
-    };
-    const res = mainWindow
-      ? await dialog.showOpenDialog(mainWindow, opts)
-      : await dialog.showOpenDialog(opts);
-    if (res.canceled || res.filePaths.length === 0) {
-      return { ok: false, canceled: true };
-    }
-    return { ok: true, items: registerLocalMediaFiles(res.filePaths) };
-  });
-
-  ipcMain.handle('local:pick-folder', async (event) => {
-    assertTrustedIpcSender(event);
-    const opts: Electron.OpenDialogOptions = {
-      properties: ['openDirectory'],
-    };
-    const res = mainWindow
-      ? await dialog.showOpenDialog(mainWindow, opts)
-      : await dialog.showOpenDialog(opts);
-    if (res.canceled || res.filePaths.length === 0) {
-      return { ok: false, canceled: true };
-    }
-    return { ok: true, items: scanFolderForLocalMedia(res.filePaths[0]) };
-  });
-
-  ipcMain.handle('local:pick-subtitle', async (event) => {
-    assertTrustedIpcSender(event);
-    const opts: Electron.OpenDialogOptions = {
-      properties: ['openFile'],
-      filters: [
-        {
-          name: 'Subtitles',
-          extensions: Array.from(SUBTITLE_EXTENSIONS).map((e) => e.slice(1)),
+        id: tab.id,
+        fallbackTitle: tab.fallbackTitle,
+        getWebContents: () => getLiveWebContents(tab),
+        markPlayedMedia: () => {
+          tab.hasPlayedMedia = true;
         },
-      ],
-    };
-    const res = mainWindow
-      ? await dialog.showOpenDialog(mainWindow, opts)
-      : await dialog.showOpenDialog(opts);
-    if (res.canceled || res.filePaths.length === 0) {
-      return { ok: false, canceled: true };
-    }
-    const loaded = loadSubtitleFile(res.filePaths[0]);
-    if (!loaded) {
-      return { ok: false, error: 'invalid-subtitle' };
-    }
-    return { ok: true, name: loaded.name, vttText: loaded.vttText };
-  });
-
-  ipcMain.handle('local:set-playing', (event, playing: unknown) => {
-    assertTrustedIpcSender(event);
-    localPlayerPlaying = Boolean(playing);
-    updatePowerSaveBlocker();
-  });
-
-  ipcMain.handle('local:set-active', (event, active: unknown) => {
-    assertTrustedIpcSender(event);
-    localPlayerActive = Boolean(active);
-    if (
-      !localPlayerActive &&
-      !liveTvActive &&
-      (pipMode || returnToPipAfterFullscreen) &&
-      !webVisible
-    ) {
-      setPipMode(false);
-    }
-  });
-
-  ipcMain.handle('local:get-filter', (event) => {
-    assertTrustedIpcSender(event);
-    if (incognitoActive) {
-      return incognitoFilters.get('__genetta_local__') ?? { ...DEFAULT_IMAGE_FILTER };
-    }
-    if (!activeProfileId) return { ...DEFAULT_IMAGE_FILTER };
-    return store.getServiceFilter(activeProfileId, '__genetta_local__');
-  });
-
-  ipcMain.handle(
-    'local:set-filter',
-    (event, patch: unknown): ImageFilterProfile => {
-      assertTrustedIpcSender(event);
-      const raw = (patch && typeof patch === 'object' ? patch : {}) as Partial<ImageFilterProfile>;
-      if (incognitoActive) {
-        const clamped = clampImageFilter(raw);
-        incognitoFilters.set('__genetta_local__', clamped);
-        return clamped;
-      }
-      if (!activeProfileId) return clampImageFilter(raw);
-      return store.setServiceFilter(activeProfileId, '__genetta_local__', raw);
-    },
-  );
-
-  ipcMain.handle('local:probe-media', async (event, token: unknown) => {
-    assertTrustedIpcSender(event);
-    if (typeof token !== 'string' || !token) {
-      return {
-        ffprobeAvailable: false,
-        audioTracks: [],
-        subtitleTracks: [],
-        parsedQuery: { query: '', isEpisode: false },
+        loadUrl: (nextUrl) => {
+          tab.view.webContents.loadURL(nextUrl).catch(() => {});
+        },
       };
-    }
-    const filePath = resolveLocalMediaToken(token);
-    const parsedQuery = filePath
-      ? parseMediaFilename(path.basename(filePath))
-      : { query: '', isEpisode: false };
-    const probe = await probeLocalMediaTracks(token);
-    return { ...probe, parsedQuery };
-  });
-
-  ipcMain.handle(
-    'local:extract-subtitle',
-    async (event, token: unknown, streamIndex: unknown) => {
-      assertTrustedIpcSender(event);
-      if (typeof token !== 'string' || typeof streamIndex !== 'number') {
-        return { ok: false, error: 'invalid-stream' };
-      }
-      return extractEmbeddedSubtitle(token, streamIndex);
     },
-  );
-
-  ipcMain.handle('local:search-subtitles', async (event, payload: unknown) => {
-    assertTrustedIpcSender(event);
-    const apiKey = store.getSettings().openSubtitlesApiKey;
-    if (!apiKey) {
-      return { ok: false, error: 'missing-key' };
-    }
-    if (!payload || typeof payload !== 'object') {
-      return { ok: false, error: 'network-error' };
-    }
-    const req = payload as { token?: unknown; query?: unknown; language?: unknown };
-    const token = typeof req.token === 'string' ? req.token : '';
-    const filePath = token ? resolveLocalMediaToken(token) : null;
-    const parsed = filePath
-      ? parseMediaFilename(path.basename(filePath))
-      : { query: '', isEpisode: false };
-    const userQuery = typeof req.query === 'string' ? req.query.trim() : '';
-    const finalQuery = userQuery || parsed.query;
-    const sameParsedTitle =
-      !userQuery || userQuery.toLowerCase() === parsed.query.toLowerCase();
-    const hashInfo = filePath ? await computeOpenSubtitlesHash(filePath) : null;
-    const language = typeof req.language === 'string' ? req.language.trim() : '';
-
-    return searchOpenSubtitles({
-      apiKey,
-      query: finalQuery,
-      year: sameParsedTitle ? parsed.year : undefined,
-      season: sameParsedTitle ? parsed.season : undefined,
-      episode: sameParsedTitle ? parsed.episode : undefined,
-      moviehash: hashInfo?.moviehash,
-      language: language || undefined,
-      appVersion: app.getVersion(),
-    });
-  });
-
-  ipcMain.handle('local:download-subtitle', async (event, fileId: unknown) => {
-    assertTrustedIpcSender(event);
-    const apiKey = store.getSettings().openSubtitlesApiKey;
-    if (!apiKey) {
-      return { ok: false, error: 'missing-key' };
-    }
-    if (typeof fileId !== 'number') {
-      return { ok: false, error: 'invalid-subtitle' };
-    }
-    return downloadOpenSubtitle({
-      apiKey,
-      fileId,
-      appVersion: app.getVersion(),
-    });
-  });
-
-  ipcMain.handle('local:save-subtitle', (event, payload: unknown) => {
-    assertTrustedIpcSender(event);
-    if (!payload || typeof payload !== 'object') {
-      return { ok: false, error: 'not-found' };
-    }
-    const req = payload as { token?: unknown; rawText?: unknown; language?: unknown };
-    if (typeof req.token !== 'string' || typeof req.rawText !== 'string') {
-      return { ok: false, error: 'not-found' };
-    }
-    return saveSubtitleBesideToken(
-      req.token,
-      req.rawText,
-      typeof req.language === 'string' ? req.language : undefined,
-    );
-  });
-
-  ipcMain.handle(
-    'local:open-subtitle-web-search',
-    async (event, query: unknown, language?: unknown) => {
-      assertTrustedIpcSender(event);
-      const url = buildWebSubtitleSearchUrl(
-        typeof query === 'string' ? query : '',
-        typeof language === 'string' ? language : undefined,
-      );
-      try {
-        await shell.openExternal(url);
-        return true;
-      } catch {
-        return false;
-      }
+    activateMultiViewWorkspace: (layout, tabIds) => {
+      multiViewLayout = layout;
+      multiViewSlotTabIds = tabIds;
+      activeTabId = tabIds[0] ?? null;
+      webVisible = true;
+      webBarVisible = true;
+      mediaPanelOpen = false;
+      multiViewPanelOpen = false;
     },
-  );
+    scheduleSessionUrlsSnapshot,
+    emitAppState,
+    emitWebState,
+  });
+
+  registerMediaIpc({
+    assertTrustedIpcSender,
+    isIncognito: () => incognitoActive,
+    getActiveProfileId: () => activeProfileId,
+    getActiveDomain,
+    getActiveFilter,
+    getActiveWebContents: () => {
+      const activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
+      return getLiveWebContents(activeTab);
+    },
+    getTargetWebContentsForFilterAll: () => {
+      const targets =
+        multiViewLayout !== 'single' && lastMultiViewRects.length > 0
+          ? lastMultiViewRects
+              .map((r) => (r.tabId ? tabs.get(r.tabId) : undefined))
+              .filter((t) => Boolean(t))
+          : Array.from(tabs.values());
+      const out = [];
+      for (const tab of targets) {
+        if (!tab) continue;
+        const wc = getLiveWebContents(tab);
+        if (wc) out.push(wc);
+      }
+      return out;
+    },
+    getAllTabWebContents: () => {
+      const out = [];
+      for (const tab of tabs.values()) {
+        const wc = getLiveWebContents(tab);
+        if (wc) out.push(wc);
+      }
+      return out;
+    },
+    setIncognitoFilter: (domain, filter) => {
+      incognitoFilters.set(domain, filter);
+    },
+    setServiceFilter: (profileId, domain, patch) =>
+      store.setServiceFilter(profileId, domain, patch),
+    clampImageFilter,
+    enqueueFilterUpdate,
+    getVideoDecodeMode: () => store.getSettings().videoDecodeMode,
+    setSleepTimer,
+    getGamepadInfo: () => gamepad?.getDetectedInfo() ?? null,
+    setGamepadCapture: (enabled) => {
+      gamepad?.setCaptureMode(enabled);
+    },
+    dismissGoogleNotice: () => {
+      googleLoginBannerDismissed = true;
+    },
+    updateWebViewBounds,
+    emitWebState,
+  });
+
+  registerChannelsIpc({
+    assertTrustedIpcSender,
+    getMainWindow: () => mainWindow,
+    isIncognito: () => incognitoActive,
+    getActiveProfileId: () => activeProfileId,
+    getActiveContentSession: () => getActiveContentSession(),
+    getActiveChannelsState,
+    saveActiveChannelsState,
+    emitChannelsState,
+    emitWebState,
+    emitAppState,
+    updateWebViewBounds,
+    dismissYtTip: () => {
+      store.updateSettings({ ytTipDismissed: true });
+    },
+    getActiveYtChannel: () =>
+      (activeTabId ? tabs.get(activeTabId)?.activeYtChannel : null) ?? null,
+    getActiveYtVideo: () =>
+      (activeTabId ? tabs.get(activeTabId)?.activeYtVideo : null) ?? null,
+    sanitizeIncomingFeedVideo,
+    openYouTubeWatchUrl: (profileId, watchUrl) => {
+      const tab = activeTabId ? tabs.get(activeTabId) : undefined;
+      if (tab && !tab.view.webContents.isDestroyed()) {
+        webVisible = true;
+        webBarVisible = true;
+        tab.view.webContents.loadURL(watchUrl).catch(() => {});
+      } else {
+        const newTab = createTabForProfile(profileId, watchUrl, true, 'youtube');
+        activeTabId = newTab.id;
+        webVisible = true;
+        webBarVisible = true;
+        newTab.view.webContents.loadURL(watchUrl).catch(() => {});
+      }
+      updateWebViewBounds();
+      emitWebState();
+    },
+    qrCompanion,
+  });
+
+  registerM3uIpc({
+    assertTrustedIpcSender,
+    getMainWindow: () => mainWindow,
+    isIncognito: () => incognitoActive,
+    getActiveProfileId: () => activeProfileId,
+    isActiveProfileKids,
+    getActiveM3uState,
+    saveActiveM3uState,
+    fetchViaActiveSession,
+    getIncognitoFilter: (key) => incognitoFilters.get(key),
+    setIncognitoFilter: (key, filter) => {
+      incognitoFilters.set(key, filter);
+    },
+    getServiceFilter: (profileId, key) => store.getServiceFilter(profileId, key),
+    setServiceFilter: (profileId, key, patch) =>
+      store.setServiceFilter(profileId, key, patch),
+    clampImageFilter,
+    setM3uPlaying: (playing) => {
+      m3uPlaying = playing;
+    },
+    setLiveTvActive: (active) => {
+      liveTvActive = active;
+    },
+    isLiveTvActive: () => liveTvActive,
+    isLocalPlayerActive: () => localPlayerActive,
+    isPipOrReturning: () => pipMode || returnToPipAfterFullscreen,
+    isWebVisible: () => webVisible,
+    setPipMode,
+    updatePowerSaveBlocker,
+  });
+
+  registerLocalMediaIpc({
+    assertTrustedIpcSender,
+    getMainWindow: () => mainWindow,
+    isIncognito: () => incognitoActive,
+    getActiveProfileId: () => activeProfileId,
+    getIncognitoFilter: (key) => incognitoFilters.get(key),
+    setIncognitoFilter: (key, filter) => {
+      incognitoFilters.set(key, filter);
+    },
+    getServiceFilter: (profileId, key) => store.getServiceFilter(profileId, key),
+    setServiceFilter: (profileId, key, patch) =>
+      store.setServiceFilter(profileId, key, patch),
+    clampImageFilter,
+    getOpenSubtitlesApiKey: () => store.getSettings().openSubtitlesApiKey,
+    setLocalPlayerPlaying: (playing) => {
+      localPlayerPlaying = playing;
+    },
+    setLocalPlayerActive: (active) => {
+      localPlayerActive = active;
+    },
+    isLocalPlayerActive: () => localPlayerActive,
+    isLiveTvActive: () => liveTvActive,
+    isPipOrReturning: () => pipMode || returnToPipAfterFullscreen,
+    isWebVisible: () => webVisible,
+    setPipMode,
+    updatePowerSaveBlocker,
+  });
 }
 
 async function createMainWindow(): Promise<void> {
@@ -4657,7 +4381,7 @@ app.whenReady().then(async () => {
 
           startClip('filters');
           await applyPreset(DEFAULT_IMAGE_FILTER);
-          await applyPreset({ brightness: 0.98, contrast: 1.12, saturate: 1.08, sharpness: 0.25, gamma: 1.06, warmth: 0.16, fitMode: 'contain' });
+          await applyPreset({ brightness: 0.98, contrast: 1.12, saturate: 1.08, sharpness: 0.25, gamma: 1.06, warmth: 0.16, blackLift: 0.14, fitMode: 'contain' });
           await applyPreset({ brightness: 1.05, contrast: 1.1, saturate: 1.32, sharpness: 0.45, gamma: 1, warmth: 0, fitMode: 'contain' });
           await applyPreset({ brightness: 0.88, contrast: 0.96, saturate: 0.9, sharpness: 0, gamma: 1.05, warmth: 0.55, fitMode: 'contain' });
           await applyPreset({ brightness: 1.0, contrast: 1.08, saturate: 1.12, sharpness: 0.2, gamma: 1.02, warmth: 0.08, fitMode: 'zoom219' });
@@ -4702,7 +4426,7 @@ app.whenReady().then(async () => {
         await sleep(800);
         // Return home from local player
         await win.webContents.executeJavaScript(
-          `document.querySelector('.livetv-back-btn')?.click();`,
+          `document.querySelector('.livetv-topbar-left button')?.click();`,
         );
         await sleep(400);
 
@@ -4733,6 +4457,17 @@ app.whenReady().then(async () => {
           await sleep(900);
           await saveShot('livetv.png');
           await sleep(400);
+          await win.webContents.executeJavaScript(
+            `document.querySelector('.livetv-topbar-left button')?.click();`,
+          );
+          await sleep(450);
+          await win.webContents.executeJavaScript(`(() => {
+            const cards = document.querySelectorAll('.home-source-card');
+            if (cards[2]) cards[2].click();
+          })();`);
+          await sleep(900);
+          await saveShot('my-youtube.png');
+          await sleep(500);
         }
         await stopClip();
       }
@@ -4968,6 +4703,7 @@ app.on('will-quit', () => {
   gamepad = null;
   activeProfilePin = null;
   void vpnManager?.stop();
+  qrCompanion.stop();
   incognitoFilters.clear();
   void clearIncognitoSession(incognitoPartition);
   void cleanupKWinPipHelper();

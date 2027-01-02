@@ -9,7 +9,7 @@ import {
   type WebStatePayload,
 } from '../../shared/types.js';
 
-interface MediaPanelProps {
+type MediaPanelProps = {
   webState: WebStatePayload;
   gamepadConnected: boolean;
   t: (key: string, params?: Record<string, string | number>) => string;
@@ -37,7 +37,7 @@ function formatRemaining(endsAt: number, now: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export function MediaPanel({
+export default function MediaPanel({
   webState,
   gamepadConnected,
   t,
@@ -306,19 +306,19 @@ export function MediaPanel({
               Math.abs(filter.saturate - p.saturate) < 0.01 &&
               Math.abs(filter.sharpness - p.sharpness) < 0.01 &&
               Math.abs(filter.gamma - p.gamma) < 0.01 &&
-              Math.abs(filter.warmth - p.warmth) < 0.01;
-            const labelKey =
-              preset.id === 'standard'
-                ? 'media.presetStandard'
-                : preset.id === 'cinema'
-                  ? 'media.presetCinema'
-                  : preset.id === 'sports'
-                    ? 'media.presetSports'
-                    : preset.id === 'anime'
-                      ? 'media.presetAnime'
-                      : preset.id === 'night'
-                        ? 'media.presetNight'
-                        : 'media.presetDarkLift';
+              Math.abs(filter.warmth - p.warmth) < 0.01 &&
+              Math.abs(filter.blackLift - p.blackLift) < 0.01;
+            const presetLabelMap: Record<string, string> = {
+              standard: 'media.presetStandard',
+              cinema: 'media.presetCinema',
+              sports: 'media.presetSports',
+              anime: 'media.presetAnime',
+              night: 'media.presetNight',
+              darkLift: 'media.presetDarkLift',
+              vivid: 'media.presetVivid',
+              documentary: 'media.presetDocumentary',
+            };
+            const labelKey = presetLabelMap[preset.id] ?? 'media.presetDarkLift';
             return (
               <button
                 key={preset.id}
@@ -426,6 +426,23 @@ export function MediaPanel({
             step={0.05}
             value={filter.warmth}
             onChange={(e) => updateFilter('warmth', Number(e.target.value))}
+          />
+        </div>
+
+        <div className="slider-field">
+          <div className="slider-label">
+            <span>{t('media.blackLift')}</span>
+            <span className="field-hint">
+              {Math.round(filter.blackLift * 100)}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={0.35}
+            step={0.01}
+            value={filter.blackLift}
+            onChange={(e) => updateFilter('blackLift', Number(e.target.value))}
           />
         </div>
 

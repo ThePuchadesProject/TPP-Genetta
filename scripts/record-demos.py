@@ -32,39 +32,113 @@ def run(cmd: list[str], **kwargs) -> None:
     subprocess.run(cmd, check=True, **kwargs)
 
 
+def load_font(size: int, bold: bool = False):
+    from PIL import ImageFont
+    candidates = [
+        "/usr/share/fonts/gnu-free/FreeSansBold.ttf" if bold else "/usr/share/fonts/gnu-free/FreeSans.ttf",
+        "/usr/share/fonts/google-crosextra-caladea/Caladea-Bold.ttf" if bold else "/usr/share/fonts/google-crosextra-caladea/Caladea-Regular.ttf",
+    ]
+    for fp in candidates:
+        if Path(fp).is_file():
+            return ImageFont.truetype(fp, size)
+    return ImageFont.load_default()
+
+
+def make_text_overlay(
+    out_path: Path,
+    title: str,
+    subtitle: str,
+    subtitle_color: tuple[int, int, int, int],
+    box: bool = False,
+    badge: str | None = None,
+    x_center: int | None = None,
+) -> Path:
+    img = Image.new("RGBA", (1280, 720), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    f_title = load_font(44, bold=True)
+    f_sub = load_font(24, bold=False)
+
+    if badge:
+        f_badge = load_font(32, bold=True)
+        draw.rounded_rectangle((40, 36, 480, 108), radius=10, fill=(0, 0, 0, 170))
+        draw.text((64, 54), badge, font=f_badge, fill=(255, 255, 255, 255))
+
+    tb = draw.textbbox((0, 0), title, font=f_title)
+    tw, th = tb[2] - tb[0], tb[3] - tb[1]
+    sb = draw.textbbox((0, 0), subtitle, font=f_sub)
+    sw, sh = sb[2] - sb[0], sb[3] - sb[1]
+
+    cx = 640 if x_center is None else x_center
+    tx = int(cx - tw / 2)
+    ty = 318 - th // 2
+    sx = int(cx - sw / 2)
+    sy = 382 - sh // 2
+
+    if box:
+        bw = max(tw, sw) + 60
+        bx0 = int(cx - bw / 2)
+        draw.rounded_rectangle((bx0, ty - 24, bx0 + bw, sy + sh + 26), radius=14, fill=(0, 0, 0, 130))
+
+    draw.text((tx, ty), title, font=f_title, fill=(255, 255, 255, 255))
+    draw.text((sx, sy), subtitle, font=f_sub, fill=subtitle_color)
+    img.save(out_path, "PNG")
+    return out_path
+
+
 def generate_synthetic_media(media_dir: Path) -> dict[str, Path]:
     media_dir.mkdir(parents=True, exist_ok=True)
+
     # 1. Cinema 21:9 letterboxed video (vivid sunset gradient + moving bar)
+    cinema_ov = make_text_overlay(
+        media_dir / "cinema_ov.png",
+        "CINEMA 21:9 DEMO",
+        "OLED · Gamma · Warmth · Shadow lift · Zoom 21:9",
+        (242, 194, 207, 255),
+        box=True,
+    )
     cinema_mp4 = media_dir / "cinema-219.mp4"
     run([
         "ffmpeg", "-y", "-v", "error",
         "-f", "lavfi", "-i",
-        "testsrc2=size=1280x540:rate=24:duration=12,hue=H=0.35*t:s=1.3,"
-        "pad=1280:720:0:90:black,"
-        "drawtext=text='CINEMA 21\\:9 DEMO':fontcolor=white:fontsize=46:x=(w-text_w)/2:y=(h-text_h)/2-20:"
-        "box=1:boxcolor=black@0.45:boxborderw=18,"
-        "drawtext=text='OLED · Gamma · Warmth · Zoom 21\\:9':fontcolor=0xF2C2CF:fontsize=24:x=(w-text_w)/2:y=(h-text_h)/2+48",
+        "testsrc2=size=1280x540:rate=24:duration=12,hue=H=0.35*t:s=1.3,pad=1280:720:0:90:black",
+        "-i", str(cinema_ov),
         "-f", "lavfi", "-i", "sine=frequency=220:duration=12",
+        "-filter_complex", "[0:v][1:v]overlay=0:0[v]",
+        "-map", "[v]", "-map", "2:a",
         "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
         "-c:a", "aac", "-shortest", str(cinema_mp4),
     ])
 
     # 2. Live Sports feed (stadium emerald + scoreboard)
+    sports_ov = make_text_overlay(
+        media_dir / "sports_ov.png",
+        "SPORTS STREAM · 1080p",
+        "Multi-View · Solo Audio · Mix",
+        (124, 242, 197, 255),
+        badge="LIVE  GEN  2 - 1  DEV",
+    )
     sports_mp4 = media_dir / "sports-live.mp4"
     run([
         "ffmpeg", "-y", "-v", "error",
         "-f", "lavfi", "-i",
         "color=c=0x134E3A:s=1280x720:r=24:d=12,"
-        "drawbox=x='mod(t*220,1280)':y=200:w=18:h=320:color=white@0.22:t=fill,"
-        "drawbox=x=40:y=36:w=420:h=72:color=black@0.65:t=fill,"
-        "drawtext=text='LIVE  GEN  2 - 1  DEV':fontcolor=white:fontsize=34:x=64:y=56,"
-        "drawtext=text='SPORTS STREAM · 1080p':fontcolor=0x7CF2C5:fontsize=38:x=(w-text_w)/2:y=(h-text_h)/2",
+        "drawbox=x='mod(t*220,1280)':y=200:w=18:h=320:color=white@0.22:t=fill",
+        "-i", str(sports_ov),
         "-f", "lavfi", "-i", "sine=frequency=330:duration=12",
+        "-filter_complex", "[0:v][1:v]overlay=0:0[v]",
+        "-map", "[v]", "-map", "2:a",
         "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
         "-c:a", "aac", "-shortest", str(sports_mp4),
     ])
 
     # 3. Studio / Music feed (deep violet/pink theme)
+    studio_ov = make_text_overlay(
+        media_dir / "studio_ov.png",
+        "STUDIO & PODCAST FEED",
+        "Background Audio · Solo / Mix",
+        (216, 180, 254, 255),
+        x_center=760,
+    )
     studio_mp4 = media_dir / "studio-feed.mp4"
     run([
         "ffmpeg", "-y", "-v", "error",
@@ -72,10 +146,11 @@ def generate_synthetic_media(media_dir: Path) -> dict[str, Path]:
         "color=c=0x1C1430:s=1280x720:r=24:d=12,"
         "drawbox=x=120:y='360-120*abs(sin(t*3))':w=60:h='240*abs(sin(t*3))':color=0xE14C79@0.85:t=fill,"
         "drawbox=x=210:y='360-160*abs(sin(t*2.4+1))':w=60:h='320*abs(sin(t*2.4+1))':color=0x8B5CF6@0.85:t=fill,"
-        "drawbox=x=300:y='360-140*abs(sin(t*3.7+2))':w=60:h='280*abs(sin(t*3.7+2))':color=0x06B6D4@0.85:t=fill,"
-        "drawtext=text='STUDIO & PODCAST FEED':fontcolor=white:fontsize=40:x=430:y=(h-text_h)/2-14,"
-        "drawtext=text='Background Audio · Solo / Mix':fontcolor=0xD8B4FE:fontsize=24:x=430:y=(h-text_h)/2+42",
+        "drawbox=x=300:y='360-140*abs(sin(t*3.7+2))':w=60:h='280*abs(sin(t*3.7+2))':color=0x06B6D4@0.85:t=fill",
+        "-i", str(studio_ov),
         "-f", "lavfi", "-i", "sine=frequency=440:duration=12",
+        "-filter_complex", "[0:v][1:v]overlay=0:0[v]",
+        "-map", "[v]", "-map", "2:a",
         "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
         "-c:a", "aac", "-shortest", str(studio_mp4),
     ])
@@ -93,19 +168,24 @@ def generate_synthetic_media(media_dir: Path) -> dict[str, Path]:
         "2\n00:00:04,000 --> 00:00:12,000\nSwitch audio tracks and sync offset live\n",
         encoding="utf-8",
     )
+    local_ov = make_text_overlay(
+        media_dir / "local_ov.png",
+        "LOCAL MEDIA PLAYER",
+        "Multi-Audio (SPA / ENG / AC-3) · Auto Subtitles · Resume",
+        (168, 181, 209, 255),
+    )
     local_mkv = media_dir / "Genetta.Showcase.2026.1080p.mkv"
     run([
         "ffmpeg", "-y", "-v", "error",
         "-f", "lavfi", "-i",
-        "color=c=0x141B29:s=1280x720:r=24:d=12,"
-        "drawbox=x=0:y=0:w=1280:h=8:color=0xE14C79:t=fill,"
-        "drawtext=text='LOCAL MEDIA PLAYER':fontcolor=white:fontsize=48:x=(w-text_w)/2:y=(h-text_h)/2-40,"
-        "drawtext=text='Multi-Audio (SPA / ENG) · Embedded SRT · GPU Filters':fontcolor=0xA8B5D1:fontsize=24:x=(w-text_w)/2:y=(h-text_h)/2+26",
+        "color=c=0x141B29:s=1280x720:r=24:d=12,drawbox=x=0:y=0:w=1280:h=8:color=0xE14C79:t=fill",
+        "-i", str(local_ov),
         "-f", "lavfi", "-i", "sine=frequency=260:duration=12",
         "-f", "lavfi", "-i", "sine=frequency=390:duration=12",
         "-i", str(srt_es),
         "-i", str(srt_en),
-        "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s", "-map", "4:s",
+        "-filter_complex", "[0:v][1:v]overlay=0:0[v]",
+        "-map", "[v]", "-map", "2:a", "-map", "3:a", "-map", "4:s", "-map", "5:s",
         "-c:v", "libvpx", "-b:v", "700k",
         "-c:a", "libopus",
         "-c:s", "srt",
@@ -119,14 +199,21 @@ def generate_synthetic_media(media_dir: Path) -> dict[str, Path]:
     # 5. Local HLS stream + M3U playlist
     hls_dir = media_dir / "hls"
     hls_dir.mkdir(exist_ok=True)
+    live_ov = make_text_overlay(
+        media_dir / "live_ov.png",
+        "LIVE TV · M3U / HLS DEMO",
+        "Docked panel · Zero dimming backdrop",
+        (245, 158, 11, 255),
+    )
     live_m3u8 = hls_dir / "live.m3u8"
     run([
         "ffmpeg", "-y", "-v", "error",
         "-f", "lavfi", "-i",
-        "color=c=0x111927:s=1280x720:r=24:d=10,"
-        "drawtext=text='LIVE TV · M3U / HLS DEMO':fontcolor=white:fontsize=46:x=(w-text_w)/2:y=(h-text_h)/2-24,"
-        "drawtext=text='Docked panel · Zero dimming backdrop':fontcolor=0xF59E0B:fontsize=24:x=(w-text_w)/2:y=(h-text_h)/2+38",
+        "color=c=0x111927:s=1280x720:r=24:d=10",
+        "-i", str(live_ov),
         "-f", "lavfi", "-i", "sine=frequency=300:duration=10",
+        "-filter_complex", "[0:v][1:v]overlay=0:0[v]",
+        "-map", "[v]", "-map", "2:a",
         "-c:v", "libx264", "-preset", "ultrafast", "-g", "48", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-f", "hls", "-hls_time", "2", "-hls_list_size", "0",
         "-hls_segment_filename", str(hls_dir / "seg_%03d.ts"),
@@ -213,6 +300,41 @@ def seed_demo_profile(profile_dir: Path) -> None:
     }
     (profile_dir / "genetta-store.json").write_text(
         json.dumps(store_data, indent=2), encoding="utf-8"
+    )
+    import time
+    now_ms = int(time.time() * 1000)
+    channels_data = {
+        "channels": [
+            {
+                "channelId": "UCGenettaDemoChannel0001",
+                "title": "Genetta Tech",
+                "group": "Tech",
+                "groupIds": ["demo-group-tech"],
+                "addedAt": now_ms - 86_400_000,
+                "watchCount": 1,
+            },
+            {
+                "channelId": "UCGenettaDemoChannel0002",
+                "title": "Deck Gaming",
+                "group": "Gaming",
+                "groupIds": ["demo-group-gaming"],
+                "addedAt": now_ms - 43_200_000,
+                "watchCount": 0,
+            },
+        ],
+        "groups": [
+            {"id": "demo-group-tech", "name": "Tech"},
+            {"id": "demo-group-gaming", "name": "Gaming"},
+        ],
+        "videos": [],
+        "watchLater": [],
+        "history": [],
+        "searchHistory": ["Steam Deck OLED", "Linux gaming"],
+        "hideShorts": True,
+        "lastRefreshedAt": now_ms,
+    }
+    (profile_dir / "channels-demo-profile.json").write_text(
+        json.dumps(channels_data, indent=2), encoding="utf-8"
     )
 
 
@@ -331,6 +453,7 @@ def main() -> int:
         )
 
         env = os.environ.copy()
+        env.pop("ELECTRON_RUN_AS_NODE", None)
         env["GENETTA_RECORD_SUITE"] = str(frames_dir)
         env["GENETTA_DEMO_URL"] = base_url
         env["GENETTA_DEMO_MKV"] = str(assets["local_mkv"])

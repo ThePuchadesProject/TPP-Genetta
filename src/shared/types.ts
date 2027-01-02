@@ -126,13 +126,14 @@ export const MAX_TABS_OPTIONS: readonly MaxTabsOption[] = [4, 6, 8, 12];
 
 export type VideoFitMode = 'contain' | 'cover' | 'zoom219' | 'fill';
 
-export interface ImageFilterProfile {
+export type ImageFilterProfile = {
   brightness: number;
   contrast: number;
   saturate: number;
   sharpness: number;
   gamma: number;
   warmth: number;
+  blackLift: number;
   fitMode: VideoFitMode;
 }
 
@@ -143,36 +144,45 @@ export const DEFAULT_IMAGE_FILTER: ImageFilterProfile = {
   sharpness: 0,
   gamma: 1,
   warmth: 0,
+  blackLift: 0,
   fitMode: 'contain',
 };
 
 export const IMAGE_FILTER_PRESETS: ReadonlyArray<{
-  id: 'standard' | 'cinema' | 'sports' | 'anime' | 'night' | 'darkLift';
+  id: 'standard' | 'cinema' | 'sports' | 'anime' | 'night' | 'darkLift' | 'vivid' | 'documentary';
   filter: ImageFilterProfile;
 }> = [
   {
     id: 'standard',
-    filter: { brightness: 1, contrast: 1, saturate: 1, sharpness: 0, gamma: 1, warmth: 0, fitMode: 'contain' },
+    filter: { brightness: 1, contrast: 1, saturate: 1, sharpness: 0, gamma: 1, warmth: 0, blackLift: 0, fitMode: 'contain' },
   },
   {
     id: 'cinema',
-    filter: { brightness: 0.98, contrast: 1.1, saturate: 1.05, sharpness: 0.15, gamma: 1.04, warmth: 0.12, fitMode: 'contain' },
+    filter: { brightness: 0.98, contrast: 1.1, saturate: 1.05, sharpness: 0.15, gamma: 1.04, warmth: 0.12, blackLift: 0.04, fitMode: 'contain' },
   },
   {
     id: 'sports',
-    filter: { brightness: 1.04, contrast: 1.08, saturate: 1.22, sharpness: 0.35, gamma: 1, warmth: 0, fitMode: 'contain' },
+    filter: { brightness: 1.04, contrast: 1.08, saturate: 1.22, sharpness: 0.35, gamma: 1, warmth: 0, blackLift: 0, fitMode: 'contain' },
   },
   {
     id: 'anime',
-    filter: { brightness: 1.02, contrast: 1.12, saturate: 1.28, sharpness: 0.25, gamma: 1, warmth: 0, fitMode: 'contain' },
+    filter: { brightness: 1.02, contrast: 1.12, saturate: 1.28, sharpness: 0.25, gamma: 1, warmth: 0, blackLift: 0, fitMode: 'contain' },
   },
   {
     id: 'night',
-    filter: { brightness: 0.88, contrast: 0.96, saturate: 0.92, sharpness: 0, gamma: 1.05, warmth: 0.45, fitMode: 'contain' },
+    filter: { brightness: 0.88, contrast: 0.96, saturate: 0.92, sharpness: 0, gamma: 1.05, warmth: 0.45, blackLift: 0.06, fitMode: 'contain' },
   },
   {
     id: 'darkLift',
-    filter: { brightness: 1.02, contrast: 1.04, saturate: 1, sharpness: 0.1, gamma: 1.25, warmth: 0, fitMode: 'contain' },
+    filter: { brightness: 1.02, contrast: 1.04, saturate: 1, sharpness: 0.1, gamma: 1.2, warmth: 0, blackLift: 0.14, fitMode: 'contain' },
+  },
+  {
+    id: 'vivid',
+    filter: { brightness: 1.05, contrast: 1.14, saturate: 1.38, sharpness: 0.3, gamma: 0.98, warmth: 0.04, blackLift: 0, fitMode: 'contain' },
+  },
+  {
+    id: 'documentary',
+    filter: { brightness: 1, contrast: 1.06, saturate: 0.94, sharpness: 0.28, gamma: 1.02, warmth: 0.08, blackLift: 0.03, fitMode: 'contain' },
   },
 ];
 
@@ -199,7 +209,7 @@ export type LogicalButton =
 
 export type ControllerStyle = 'steamdeck' | 'xbox' | 'playstation' | 'nintendo';
 
-export interface GamepadBindings {
+export type GamepadBindings = {
   ui: {
     confirm: LogicalButton;
     back: LogicalButton;
@@ -237,7 +247,7 @@ export const DEFAULT_GAMEPAD_BINDINGS: GamepadBindings = {
   },
 };
 
-export interface KeyboardShortcuts {
+export type KeyboardShortcuts = {
   fullscreen: string;
   togglePanel: string;
   togglePip: string;
@@ -259,18 +269,18 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcuts = {
   settings: 'Control+,',
 };
 
-export interface GamepadSettings {
+export type GamepadSettings = {
   bindings: GamepadBindings;
   cursorSpeed: number;
 }
 
-export interface DetectedGamepadInfo {
+export type DetectedGamepadInfo = {
   connected: boolean;
   style: ControllerStyle;
   name: string | null;
 }
 
-export interface VideoStatsPayload {
+export type VideoStatsPayload = {
   hasVideo: boolean;
   hasMedia: boolean;
   paused: boolean;
@@ -311,7 +321,7 @@ export type UpdateStatus =
   | 'installing'
   | 'error';
 
-export interface UpdateStatePayload {
+export type UpdateStatePayload = {
   status: UpdateStatus;
   currentVersion: string;
   latestVersion?: string;
@@ -323,7 +333,7 @@ export interface UpdateStatePayload {
   canAutoInstall: boolean;
 }
 
-export interface ServiceShortcut {
+export type ServiceShortcut = {
   id: string;
   name: string;
   url: string;
@@ -334,7 +344,7 @@ export interface ServiceShortcut {
   iconDataUrl?: string;
 }
 
-export interface CatalogEntry {
+export type CatalogEntry = {
   id: string;
   name: string;
   url: string;
@@ -345,7 +355,7 @@ export interface CatalogEntry {
   needsUserUrl?: boolean;
 }
 
-export interface ContinueWatchingItem {
+export type ContinueWatchingItem = {
   url: string;
   title: string;
   domain: string;
@@ -354,7 +364,7 @@ export interface ContinueWatchingItem {
   updatedAt: number;
 }
 
-export interface MultiViewPreset {
+export type MultiViewPreset = {
   id: string;
   name: string;
   layout: MultiViewLayout;
@@ -366,7 +376,7 @@ export interface MultiViewPreset {
   overlaySize?: MultiViewOverlaySize;
 }
 
-export interface ProfileSummary {
+export type ProfileSummary = {
   id: string;
   name: string;
   isKids: boolean;
@@ -383,7 +393,7 @@ export interface ProfileSummary {
   multiViewPresets: MultiViewPreset[];
 }
 
-export interface AppSettings {
+export type AppSettings = {
   locale: LocaleCode;
   onboardingCompleted: boolean;
   homeTourCompleted: boolean;
@@ -393,6 +403,7 @@ export interface AppSettings {
   accentPreset: AccentPreset;
   homeLayout: HomeLayoutMode;
   showClock: boolean;
+  ytTipDismissed?: boolean;
   autoLoginProfileId: string | null;
   animationsEnabled: boolean;
   preventSleepDuringPlayback: boolean;
@@ -417,7 +428,7 @@ export type VpnStatus =
   | 'connected'
   | 'killswitch-error';
 
-export interface ProfileVpnInfo {
+export type ProfileVpnInfo = {
   configured: boolean;
   enabled: boolean;
   status: VpnStatus;
@@ -428,7 +439,7 @@ export interface ProfileVpnInfo {
   pinProtected: boolean;
 }
 
-export interface ProfileStorageInfo {
+export type ProfileStorageInfo = {
   shortcutsCount: number;
   filtersCount: number;
   continueWatchingCount: number;
@@ -437,13 +448,13 @@ export interface ProfileStorageInfo {
   partitionBytes: number;
 }
 
-export interface WidevineStatusInfo {
+export type WidevineStatusInfo = {
   state: string;
   version?: string;
   message?: string;
 }
 
-export interface AppStatePayload {
+export type AppStatePayload = {
   settings: AppSettings;
   profiles: ProfileSummary[];
   activeProfileId: string | null;
@@ -463,14 +474,14 @@ export interface AppStatePayload {
   vpn: ProfileVpnInfo;
 }
 
-export interface TabMediaProgress {
+export type TabMediaProgress = {
   currentTime: number;
   duration: number;
   paused: boolean;
   isLive: boolean;
 }
 
-export interface WebTabInfo {
+export type WebTabInfo = {
   id: string;
   shortcutId?: string;
   title: string;
@@ -511,7 +522,7 @@ export type MultiViewLayout =
   | 'pip-overlay'
   | 'pip-overlay-2';
 
-export interface MultiViewSlotRect {
+export type MultiViewSlotRect = {
   slotIndex: number;
   tabId: string | null;
   x: number;
@@ -521,7 +532,7 @@ export interface MultiViewSlotRect {
   isOverlay?: boolean;
 }
 
-export interface MultiViewState {
+export type MultiViewState = {
   layout: MultiViewLayout;
   panelOpen: boolean;
   backgroundColor: string;
@@ -531,7 +542,7 @@ export interface MultiViewState {
   slots: MultiViewSlotRect[];
 }
 
-export interface WebStatePayload {
+export type WebStatePayload = {
   visible: boolean;
   tabs: WebTabInfo[];
   activeTabId: string | null;
@@ -551,9 +562,95 @@ export interface WebStatePayload {
   multiView: MultiViewState;
   blockedRequestsCount: number;
   shieldEnabled: boolean;
+  googleLoginBlocked: boolean;
+  activeYtChannel: ActiveYouTubeChannelInfo | null;
+  activeYtVideo: ActiveYouTubeVideoInfo | null;
+  showYtTipBanner: boolean;
 }
 
-export interface CreateProfileInput {
+export const DEFAULT_CHANNEL_GROUP_IDS = [
+  'gaming',
+  'tech',
+  'sports',
+  'music',
+  'cinema',
+  'science',
+  'news',
+  'comedy',
+] as const;
+
+export type DefaultChannelGroupId = (typeof DEFAULT_CHANNEL_GROUP_IDS)[number];
+
+export type ActiveYouTubeVideoInfo = {
+  videoId: string;
+  channelId: string;
+  channelTitle: string;
+  title: string;
+  isWatchLater: boolean;
+}
+
+export type QrCompanionSessionInfo = {
+  url: string;
+  qrSvg: string;
+  expiresAt: number;
+}
+
+export type YtGroup = {
+  id: string;
+  name: string;
+};
+
+export type YtChannel = {
+  channelId: string;
+  title: string;
+  group: string;
+  groupIds: string[];
+  avatarUrl?: string;
+  addedAt: number;
+  watchCount: number;
+  lastWatchedAt?: number;
+};
+
+export type YtFeedVideo = {
+  videoId: string;
+  channelId: string;
+  channelTitle: string;
+  title: string;
+  publishedAt: number;
+  thumbnailUrl: string;
+  watchUrl: string;
+  views?: number;
+};
+
+export type YtHistoryEntry = {
+  videoId: string;
+  channelId: string;
+  channelTitle: string;
+  channelAvatarUrl?: string;
+  title: string;
+  thumbnailUrl: string;
+  watchUrl: string;
+  watchedAt: number;
+};
+
+export type YtChannelsStatePayload = {
+  channels: YtChannel[];
+  groups: YtGroup[];
+  videos: YtFeedVideo[];
+  watchLater: YtFeedVideo[];
+  history: YtHistoryEntry[];
+  searchHistory: string[];
+  hideShorts: boolean;
+  lastRefreshedAt: number | null;
+};
+
+export type ActiveYouTubeChannelInfo = {
+  channelId: string;
+  title: string;
+  isFollowed: boolean;
+}
+
+export type CreateProfileInput = {
   name: string;
   locale: LocaleCode;
   isKids: boolean;
@@ -564,7 +661,7 @@ export interface CreateProfileInput {
   shortcuts: ServiceShortcut[];
 }
 
-export interface UpdateProfileInput {
+export type UpdateProfileInput = {
   name?: string;
   locale?: LocaleCode;
   avatarColor?: string;
@@ -577,19 +674,19 @@ export interface UpdateProfileInput {
   newPin?: string | null;
 }
 
-export interface UrlValidationResult {
+export type UrlValidationResult = {
   ok: boolean;
   url?: string;
   isHttps?: boolean;
   error?: 'invalid' | 'protocol';
 }
 
-export interface BlockedKidsPayload {
+export type BlockedKidsPayload = {
   url: string;
   domain: string;
 }
 
-export interface M3uChannel {
+export type M3uChannel = {
   id: string;
   name: string;
   url: string;
@@ -597,7 +694,7 @@ export interface M3uChannel {
   tvgId?: string;
 }
 
-export interface M3uPlaylist {
+export type M3uPlaylist = {
   id: string;
   name: string;
   sourceType: 'file' | 'url';
@@ -606,12 +703,12 @@ export interface M3uPlaylist {
   channels: M3uChannel[];
 }
 
-export interface M3uStatePayload {
+export type M3uStatePayload = {
   playlists: M3uPlaylist[];
   favoriteUrls: string[];
 }
 
-export interface M3uFetchResponse {
+export type M3uFetchResponse = {
   ok: boolean;
   status: number;
   url: string;
@@ -620,7 +717,7 @@ export interface M3uFetchResponse {
   error?: string;
 }
 
-export interface LocalMediaItem {
+export type LocalMediaItem = {
   id: string;
   name: string;
   ext: string;
@@ -631,7 +728,7 @@ export interface LocalMediaItem {
   autoSubtitleVtt?: string;
 }
 
-export interface LocalEmbeddedAudioTrack {
+export type LocalEmbeddedAudioTrack = {
   streamIndex: number;
   audioOrder: number;
   codec: string;
@@ -642,7 +739,7 @@ export interface LocalEmbeddedAudioTrack {
   chromiumSupported: boolean;
 }
 
-export interface LocalEmbeddedSubtitleTrack {
+export type LocalEmbeddedSubtitleTrack = {
   streamIndex: number;
   subOrder: number;
   codec: string;
@@ -653,13 +750,13 @@ export interface LocalEmbeddedSubtitleTrack {
   extractable: boolean;
 }
 
-export interface LocalMediaProbeResult {
+export type LocalMediaProbeResult = {
   ffprobeAvailable: boolean;
   audioTracks: LocalEmbeddedAudioTrack[];
   subtitleTracks: LocalEmbeddedSubtitleTrack[];
 }
 
-export interface ParsedMediaQuery {
+export type ParsedMediaQuery = {
   query: string;
   year?: number;
   season?: number;
@@ -667,7 +764,7 @@ export interface ParsedMediaQuery {
   isEpisode: boolean;
 }
 
-export interface OnlineSubtitleResult {
+export type OnlineSubtitleResult = {
   fileId: number;
   fileName: string;
   release: string;

@@ -7,13 +7,13 @@ import type {
   VideoStatsPayload,
 } from '../shared/types.js';
 
-interface FilterQueueState {
+type FilterQueueState = {
   running: boolean;
   pending: ImageFilterProfile | null;
   cssKey: string | null;
 }
 
-interface FpsSample {
+type FpsSample = {
   time: number;
   frames: number;
 }
@@ -54,6 +54,7 @@ async function applyFilterNow(
     filter.sharpness < 0.005 &&
     Math.abs(filter.gamma - 1) < 0.005 &&
     Math.abs(filter.warmth) < 0.005 &&
+    filter.blackLift < 0.005 &&
     filter.fitMode === 'contain';
 
   if (isDefault) {
@@ -69,13 +70,17 @@ async function applyFilterNow(
   const useSharp = filter.sharpness > 0.005;
   const useGamma = Math.abs(filter.gamma - 1) >= 0.005;
   const useWarmth = Math.abs(filter.warmth) >= 0.005;
-  const useSvg = useSharp || useGamma || useWarmth;
+  const useBlackLift = filter.blackLift > 0.005;
+  const useSvg = useSharp || useGamma || useWarmth || useBlackLift;
 
   let activeFilterId: string | null = null;
   if (useSvg) {
     activeFilterId = `__genetta_fx_${++svgFilterSeq}`;
     const gammaExp = useGamma
       ? Number((1 / Math.max(0.6, Math.min(1.4, filter.gamma))).toFixed(4))
+      : null;
+    const liftVal = useBlackLift
+      ? Number(Math.max(0, Math.min(0.35, filter.blackLift)).toFixed(4))
       : null;
     const warmthVals = useWarmth
       ? (() => {
@@ -140,6 +145,21 @@ async function applyFilterNow(
         flt.appendChild(ct);
       }
 
+      const bLift = ${liftVal === null ? 'null' : String(liftVal)};
+      if (bLift !== null) {
+        const slope = String(Number((1 - bLift).toFixed(4)));
+        const intercept = String(bLift);
+        const ctLift = document.createElementNS(NS, 'feComponentTransfer');
+        for (const ch of ['feFuncR', 'feFuncG', 'feFuncB']) {
+          const fn = document.createElementNS(NS, ch);
+          fn.setAttribute('type', 'linear');
+          fn.setAttribute('slope', slope);
+          fn.setAttribute('intercept', intercept);
+          ctLift.appendChild(fn);
+        }
+        flt.appendChild(ctLift);
+      }
+
       const wMat = ${warmthVals === null ? 'null' : JSON.stringify(warmthVals)};
       if (wMat !== null) {
         const cm = document.createElementNS(NS, 'feColorMatrix');
@@ -186,12 +206,16 @@ async function applyFilterNow(
   }
 
   const cssRules: string[] = [];
+  const extraRules: string[] = [];
   if (filterParts.length > 0) {
     cssRules.push(`filter: ${filterParts.join(' ')} !important;`);
   }
   if (filter.fitMode === 'cover') {
     cssRules.push(
       'object-fit: cover !important; width: 100% !important; height: 100% !important; left: 0 !important; top: 0 !important;',
+    );
+    extraRules.push(
+      '.html5-video-container { width: 100% !important; height: 100% !important; }',
     );
   } else if (filter.fitMode === 'zoom219') {
     cssRules.push(
@@ -201,11 +225,15 @@ async function applyFilterNow(
     cssRules.push(
       'object-fit: fill !important; width: 100% !important; height: 100% !important; left: 0 !important; top: 0 !important;',
     );
+    extraRules.push(
+      '.html5-video-container { width: 100% !important; height: 100% !important; }',
+    );
   }
 
-  if (cssRules.length > 0 && !wc.isDestroyed()) {
+  if ((cssRules.length > 0 || extraRules.length > 0) && !wc.isDestroyed()) {
     try {
-      state.cssKey = await wc.insertCSS(`video { ${cssRules.join(' ')} }`);
+      const css = [`video { ${cssRules.join(' ')} }`, ...extraRules].join(' ');
+      state.cssKey = await wc.insertCSS(css);
     } catch {
       // Ignore transient navigation failures
     }

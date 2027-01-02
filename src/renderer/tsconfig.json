@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.renderer.json",
+  "compilerOptions": {
+    "paths": {
+      "@/assets/*": ["../../assets/*"],
+      "@/*": ["./*"]
+    }
+  },
+  "include": [
+    "./**/*",
+    "../shared/**/*"
+  ]
+}

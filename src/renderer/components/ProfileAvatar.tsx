@@ -1,6 +1,7 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ProfileAvatarIcon } from '../../shared/types.js';
 
-interface ProfileAvatarProps {
+type ProfileAvatarProps = {
   name: string;
   color: string;
   icon: ProfileAvatarIcon;
@@ -8,8 +9,59 @@ interface ProfileAvatarProps {
   size?: 'sm' | 'md' | 'lg';
 }
 
+function ProfileInitialSvg({ initial }: { initial: string }) {
+  const textRef = useRef<SVGTextElement | null>(null);
+  const [offset, setOffset] = useState({ dx: 0, dy: 0 });
+
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    try {
+      const box = el.getBBox();
+      if (box.width > 0 && box.height > 0) {
+        const dx = 16 - (box.x + box.width / 2);
+        const dy = 16 - (box.y + box.height / 2);
+        setOffset({ dx, dy });
+      }
+    } catch {
+      // Ignore if SVG is detached or unmeasurable
+    }
+  }, [initial]);
+
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      width="100%"
+      height="100%"
+      className="profile-avatar-initial-svg"
+      aria-hidden="true"
+    >
+      <text
+        ref={textRef}
+        x="16"
+        y="16"
+        textAnchor="middle"
+        dominantBaseline="central"
+        transform={`translate(${offset.dx}, ${offset.dy})`}
+        fill="currentColor"
+        fontFamily="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+        fontSize="17"
+        fontWeight="700"
+      >
+        {initial}
+      </text>
+    </svg>
+  );
+}
+
+const AVATAR_ICON_SIZES: Record<'sm' | 'md' | 'lg', number> = {
+  sm: 15,
+  md: 22,
+  lg: 34,
+};
+
 function renderAvatarGlyph(icon: ProfileAvatarIcon, name: string, size: 'sm' | 'md' | 'lg') {
-  const px = size === 'sm' ? 15 : size === 'md' ? 22 : 34;
+  const px = AVATAR_ICON_SIZES[size];
   switch (icon) {
     case 'tv':
       return (
@@ -73,12 +125,12 @@ function renderAvatarGlyph(icon: ProfileAvatarIcon, name: string, size: 'sm' | '
     case 'initials':
     default: {
       const initial = name.trim().slice(0, 1).toUpperCase() || '?';
-      return <span className="profile-avatar-initial">{initial}</span>;
+      return <ProfileInitialSvg initial={initial} />;
     }
   }
 }
 
-export function ProfileAvatar({
+export default function ProfileAvatar({
   name,
   color,
   icon,

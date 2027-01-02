@@ -23,7 +23,7 @@ export type GamepadWebButton =
   | 'dpad-left'
   | 'dpad-right';
 
-export interface LinuxGamepadCallbacks {
+export type LinuxGamepadCallbacks = {
   isWebActive: () => boolean;
   onUiAction: (action: GamepadUiAction) => void;
   onWebMove: (dx: number, dy: number) => void;
@@ -32,7 +32,7 @@ export interface LinuxGamepadCallbacks {
   onLogicalButton: (button: LogicalButton, info: DetectedGamepadInfo) => void;
 }
 
-interface ControllerProfile {
+type ControllerProfile = {
   name: 'xbox' | 'playstation' | 'nintendo';
   buttonToLogical: Record<number, LogicalButton>;
   axes: {
@@ -45,7 +45,7 @@ interface ControllerProfile {
   };
 }
 
-interface DeviceSlot {
+type DeviceSlot = {
   index: number;
   deviceName: string;
   style: ControllerStyle;

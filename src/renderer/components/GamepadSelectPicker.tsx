@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
-interface PickerOption {
+type PickerOption = {
   value: string;
   label: string;
   fullTitle?: string;
 }
 
-interface PickerState {
+type PickerState = {
   selectEl: HTMLSelectElement;
   title: string;
   selectedValue: string;
@@ -14,7 +14,7 @@ interface PickerState {
   dockedRight: boolean;
 }
 
-interface GamepadSelectPickerProps {
+type GamepadSelectPickerProps = {
   t: (key: string, params?: Record<string, string | number>) => string;
 }
 
@@ -38,7 +38,7 @@ function normalizeFilterText(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
-export function GamepadSelectPicker({ t }: GamepadSelectPickerProps) {
+export default function GamepadSelectPicker({ t }: GamepadSelectPickerProps) {
   const [picker, setPicker] = useState<PickerState | null>(null);
   const [query, setQuery] = useState('');
   const pickerOpenRef = useRef(false);

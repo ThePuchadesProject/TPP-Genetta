@@ -1,4 +1,4 @@
-import { execFile } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -51,9 +51,181 @@ export const SUBTITLE_EXTENSIONS = new Set(['.srt', '.vtt']);
 
 const MAX_SUBTITLE_BYTES = 4 * 1024 * 1024;
 const MAX_FOLDER_ITEMS = 500;
+const MAX_LOCAL_PROGRESS_ENTRIES = 200;
+const SAFE_PROFILE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+
+type LocalProgressEntry = {
+  positionSec: number;
+  durationSec: number;
+  updatedAt: number;
+};
+
+type LocalProgressMap = Record<string, LocalProgressEntry>;
 
 const tokenToFile = new Map<string, string>();
 const fileToToken = new Map<string, string>();
+
+function getLocalProgressFilePath(userDataDir: string, profileId: string): string | null {
+  if (!SAFE_PROFILE_ID_RE.test(profileId)) return null;
+  return path.join(userDataDir, `local-progress-${profileId}.json`);
+}
+
+function getLocalFileProgressKey(filePath: string): string {
+  return crypto.createHash('sha256').update(filePath).digest('hex').slice(0, 32);
+}
+
+function readLocalProgressMap(filePath: string): LocalProgressMap {
+  try {
+    if (!fs.existsSync(filePath)) return {};
+    const raw = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as unknown;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out: LocalProgressMap = {};
+    for (const [k, val] of Object.entries(raw as Record<string, unknown>)) {
+      if (!/^[a-f0-9]{32}$/.test(k) || !val || typeof val !== 'object') continue;
+      const entry = val as Record<string, unknown>;
+      const positionSec = Number(entry.positionSec);
+      const durationSec = Number(entry.durationSec);
+      const updatedAt = Number(entry.updatedAt);
+      if (
+        !Number.isFinite(positionSec) ||
+        positionSec < 0 ||
+        !Number.isFinite(durationSec) ||
+        durationSec < 0
+      ) {
+        continue;
+      }
+      out[k] = {
+        positionSec,
+        durationSec,
+        updatedAt: Number.isFinite(updatedAt) ? updatedAt : 0,
+      };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function findSidecarSubtitleForToken(
+  token: string,
+  preferredLang?: string,
+): { name: string; vttText: string } | null {
+  const mediaPath = resolveLocalMediaToken(token);
+  if (!mediaPath) return null;
+  const dir = path.dirname(mediaPath);
+  const base = path.basename(mediaPath, path.extname(mediaPath));
+  const baseLower = base.toLowerCase();
+  const langCode = (preferredLang ?? '')
+    .trim()
+    .toLowerCase()
+    .split(/[-_]/)[0];
+
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+
+  const candidates: Array<{ name: string; fullPath: string; score: number }> = [];
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const ext = path.extname(entry.name).toLowerCase();
+    if (!SUBTITLE_EXTENSIONS.has(ext)) continue;
+    const nameLower = entry.name.toLowerCase();
+    if (!nameLower.startsWith(`${baseLower}.`)) continue;
+    const middle = nameLower.slice(baseLower.length + 1, nameLower.length - ext.length);
+    let score = 10;
+    if (middle === '') {
+      // Exact match: movie.vtt / movie.srt
+      score = ext === '.vtt' ? 100 : 95;
+    } else if (
+      langCode &&
+      (middle === langCode ||
+        middle.startsWith(`${langCode}.`) ||
+        middle.startsWith(`${langCode}-`) ||
+        middle.startsWith(`${langCode}_`))
+    ) {
+      score = ext === '.vtt' ? 85 : 80;
+    } else if (ext === '.vtt') {
+      score = 15;
+    }
+    candidates.push({
+      name: entry.name,
+      fullPath: path.join(dir, entry.name),
+      score,
+    });
+  }
+
+  candidates.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  for (const cand of candidates) {
+    const loaded = loadSubtitleFile(cand.fullPath);
+    if (loaded) return loaded;
+  }
+  return null;
+}
+
+export function loadLocalPlaybackPosition(
+  userDataDir: string,
+  profileId: string,
+  token: string,
+): number | null {
+  const mediaPath = resolveLocalMediaToken(token);
+  const progressFile = getLocalProgressFilePath(userDataDir, profileId);
+  if (!mediaPath || !progressFile) return null;
+  const map = readLocalProgressMap(progressFile);
+  const entry = map[getLocalFileProgressKey(mediaPath)];
+  if (!entry) return null;
+  if (entry.positionSec < 10) return null;
+  if (entry.durationSec > 0 && entry.positionSec >= entry.durationSec * 0.95) {
+    return null;
+  }
+  return entry.positionSec;
+}
+
+export function saveLocalPlaybackPosition(
+  userDataDir: string,
+  profileId: string,
+  token: string,
+  positionSec: number,
+  durationSec: number,
+): void {
+  const mediaPath = resolveLocalMediaToken(token);
+  const progressFile = getLocalProgressFilePath(userDataDir, profileId);
+  if (!mediaPath || !progressFile) return;
+  if (!Number.isFinite(positionSec) || positionSec < 0) return;
+  const safeDuration = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0;
+  const map = readLocalProgressMap(progressFile);
+  const key = getLocalFileProgressKey(mediaPath);
+
+  if (positionSec < 10 || (safeDuration > 0 && positionSec >= safeDuration * 0.95)) {
+    if (!map[key]) return;
+    delete map[key];
+  } else {
+    map[key] = {
+      positionSec,
+      durationSec: safeDuration,
+      updatedAt: Date.now(),
+    };
+  }
+
+  const trimmedEntries = Object.entries(map)
+    .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
+    .slice(0, MAX_LOCAL_PROGRESS_ENTRIES);
+  const nextMap: LocalProgressMap = {};
+  for (const [k, v] of trimmedEntries) {
+    nextMap[k] = v;
+  }
+
+  try {
+    fs.mkdirSync(path.dirname(progressFile), { recursive: true });
+    const tmpFile = `${progressFile}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(nextMap, null, 2), 'utf-8');
+    fs.renameSync(tmpFile, progressFile);
+  } catch {
+    // Ignore non-fatal progress persistence errors
+  }
+}
 
 export function getMimeForExt(ext: string): string {
   switch (ext.toLowerCase()) {
@@ -197,7 +369,7 @@ export function clearLocalMediaTokens(): void {
   extractedSubtitleCache.clear();
 }
 
-interface FfprobeStream {
+type FfprobeStream = {
   index?: number;
   codec_type?: string;
   codec_name?: string;
@@ -363,11 +535,148 @@ export function saveSubtitleBesideToken(
   }
 }
 
+function handleTranscodedAudioRequest(url: URL): Response {
+  const parts = url.pathname.replace(/^\/+/, '').split('/');
+  if (parts.length !== 2) {
+    return new Response('Bad Request', { status: 400 });
+  }
+
+  const token = parts[0];
+  const streamIndexRaw = parts[1];
+  if (!/^\d+$/.test(streamIndexRaw)) {
+    return new Response('Bad Request', { status: 400 });
+  }
+
+  const streamIndex = Number(streamIndexRaw);
+  if (!Number.isInteger(streamIndex) || streamIndex < 0 || streamIndex > 256) {
+    return new Response('Bad Request', { status: 400 });
+  }
+
+  const startParam = url.searchParams.get('t') ?? '0';
+  const startSeconds = Number(startParam);
+  if (!Number.isFinite(startSeconds) || startSeconds < 0) {
+    return new Response('Bad Request', { status: 400 });
+  }
+
+  const filePath = resolveLocalMediaToken(token);
+  if (!filePath) {
+    return new Response('Not Found', { status: 404 });
+  }
+
+  const ffmpegArgs = [
+    '-nostdin',
+    '-v',
+    'error',
+    '-ss',
+    startSeconds.toFixed(2),
+    '-i',
+    filePath,
+    '-vn',
+    '-map',
+    `0:${streamIndex}`,
+    '-ac',
+    '2',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '192k',
+    '-f',
+    'adts',
+    'pipe:1',
+  ];
+
+  // Stream transcoded AAC ADTS so Chromium can play AC-3, E-AC-3, and DTS tracks.
+  const ffmpegProcess = spawn('ffmpeg', ffmpegArgs, {
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+
+  let streamClosed = false;
+  const stopFfmpeg = () => {
+    if (ffmpegProcess.exitCode === null && !ffmpegProcess.killed) {
+      ffmpegProcess.kill('SIGTERM');
+    }
+  };
+
+  const audioStream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      ffmpegProcess.stdout.on('data', (chunk: Buffer) => {
+        if (streamClosed) return;
+        try {
+          controller.enqueue(new Uint8Array(chunk));
+        } catch {
+          streamClosed = true;
+          stopFfmpeg();
+        }
+      });
+
+      ffmpegProcess.stdout.on('end', () => {
+        if (streamClosed) return;
+        streamClosed = true;
+        try {
+          controller.close();
+        } catch {
+          // Stream was already cancelled or closed by the renderer.
+        }
+      });
+
+      ffmpegProcess.on('error', () => {
+        if (streamClosed) return;
+        streamClosed = true;
+        try {
+          controller.error(new Error('ffmpeg-spawn-failed'));
+        } catch {
+          // Ignore if already closed.
+        }
+      });
+
+      ffmpegProcess.on('close', () => {
+        if (streamClosed) return;
+        streamClosed = true;
+        try {
+          controller.close();
+        } catch {
+          // Ignore if already closed.
+        }
+      });
+    },
+    cancel() {
+      streamClosed = true;
+      stopFfmpeg();
+    },
+  });
+
+  return new Response(audioStream, {
+    status: 200,
+    headers: {
+      'Content-Type': 'audio/aac',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*',
+    },
+  });
+}
+
 export function handleLocalMediaRequest(request: Request): Response {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+        'Access-Control-Allow-Headers': 'Range',
+      },
+    });
+  }
+
   let token = '';
   try {
     const u = new URL(request.url);
-    if (u.protocol !== 'genetta-media:' || u.hostname !== 'file') {
+    if (u.protocol !== 'genetta-media:') {
+      return new Response('Forbidden', { status: 403 });
+    }
+    if (u.hostname === 'audio') {
+      return handleTranscodedAudioRequest(u);
+    }
+    if (u.hostname !== 'file') {
       return new Response('Forbidden', { status: 403 });
     }
     token = u.pathname.replace(/^\/+/, '');
@@ -412,6 +721,7 @@ export function handleLocalMediaRequest(request: Request): Response {
     }
     const chunkSize = end - start + 1;
     const nodeStream = fs.createReadStream(filePath, { start, end });
+    // Node's Readable.toWeb type differs from DOM ReadableStream<Uint8Array> in strict TS.
     const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream<Uint8Array>;
     return new Response(webStream, {
       status: 206,
@@ -420,11 +730,13 @@ export function handleLocalMediaRequest(request: Request): Response {
         'Accept-Ranges': 'bytes',
         'Content-Length': String(chunkSize),
         'Content-Type': contentType,
+        'Access-Control-Allow-Origin': '*',
       },
     });
   }
 
   const nodeStream = fs.createReadStream(filePath);
+  // Node's Readable.toWeb type differs from DOM ReadableStream<Uint8Array> in strict TS.
   const webStream = Readable.toWeb(nodeStream) as unknown as ReadableStream<Uint8Array>;
   return new Response(webStream, {
     status: 200,
@@ -432,6 +744,7 @@ export function handleLocalMediaRequest(request: Request): Response {
       'Accept-Ranges': 'bytes',
       'Content-Length': String(totalSize),
       'Content-Type': contentType,
+      'Access-Control-Allow-Origin': '*',
     },
   });
 }

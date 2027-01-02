@@ -1,13 +1,13 @@
 import type { ThemeMode } from '../../shared/types.js';
 
-interface ThemeToggleProps {
+type ThemeToggleProps = {
   theme: ThemeMode;
   label: string;
   disabled?: boolean;
   onToggle: () => void;
 }
 
-export function ThemeToggle({ theme, label, disabled, onToggle }: ThemeToggleProps) {
+export default function ThemeToggle({ theme, label, disabled, onToggle }: ThemeToggleProps) {
   return (
     <button
       type="button"

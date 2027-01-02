@@ -12,7 +12,7 @@ export type TourTarget =
   | 'mock-pip'
   | 'mock-controls';
 
-interface HomeTourProps {
+type HomeTourProps = {
   t: (key: string, params?: Record<string, string | number>) => string;
   isGamingMode: boolean;
   isKids?: boolean;
@@ -20,7 +20,7 @@ interface HomeTourProps {
   onFinish: () => void;
 }
 
-interface TourStep {
+type TourStep = {
   target: TourTarget;
   titleKey: string;
   bodyKey: string;
@@ -55,7 +55,13 @@ function ControlsReferenceGrid({
   );
 }
 
-export function HomeTour({
+function getStepDotClass(index: number, current: number): string {
+  if (index === current) return 'step-dot active';
+  if (index < current) return 'step-dot done';
+  return 'step-dot';
+}
+
+export default function HomeTour({
   t,
   isGamingMode,
   isKids = false,
@@ -175,10 +181,7 @@ export function HomeTour({
           <div className="row-inline" style={{ gap: '10px', alignItems: 'center' }}>
             <div className="step-dots" aria-label={`${safeIndex + 1} / ${steps.length}`}>
               {steps.map((s, idx) => (
-                <span
-                  key={s.target}
-                  className={`step-dot ${idx === safeIndex ? 'active' : idx < safeIndex ? 'done' : ''}`}
-                />
+                <span key={s.target} className={getStepDotClass(idx, safeIndex)} />
               ))}
             </div>
             <span className="field-hint">

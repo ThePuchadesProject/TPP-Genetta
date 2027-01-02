@@ -23,7 +23,7 @@ const FORBIDDEN_INTERFACE_KEYS = new Set([
   'fwmark',
 ]);
 
-export interface ParsedWireGuardConf {
+export type ParsedWireGuardConf = {
   sanitizedConf: string;
   endpoint: string;
   address: string;

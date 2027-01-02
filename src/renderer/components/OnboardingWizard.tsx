@@ -17,10 +17,10 @@ import {
   type ThemeMode,
 } from '../../shared/types.js';
 import { createTranslator } from '../i18n';
-import { ThemeToggle } from './ThemeToggle';
-import { ProfileAvatar } from './ProfileAvatar';
+import ThemeToggle from './ThemeToggle';
+import ProfileAvatar from './ProfileAvatar';
 
-interface OnboardingWizardProps {
+type OnboardingWizardProps = {
   initialLocale: LocaleCode;
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -45,7 +45,7 @@ function normalizeSearch(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
-export function OnboardingWizard({
+export default function OnboardingWizard({
   initialLocale,
   theme,
   onToggleTheme,

@@ -12,5 +12,6 @@ logs/
 coverage/
 .DS_Store
 
-# Contexto local para asistentes IA (no se publica)
-CONTEXTO-IA.md
+# Notas y guía de estilo locales (no se publican)
+CONTEXTO.md
+ESTILO-CODIGO.md

@@ -12,25 +12,7 @@
 
   <p>
     <a href="../../README.md">English (UK)</a> ·
-    <a href="./README.en-US.md">English (US)</a> ·
-    <strong>Español</strong> ·
-    <a href="./README.ca-valencia.md">Valencià</a> ·
-    <a href="./README.ca.md">Català</a> ·
-    <a href="./README.eu.md">Euskara</a> ·
-    <a href="./README.gl.md">Galego</a> ·
-    <a href="./README.fr.md">Français</a> ·
-    <a href="./README.de.md">Deutsch</a> ·
-    <a href="./README.it.md">Italiano</a> ·
-    <a href="./README.pt.md">Português (PT)</a> ·
-    <a href="./README.pt-BR.md">Português (BR)</a> ·
-    <a href="./README.nl.md">Nederlands</a> ·
-    <a href="./README.pl.md">Polski</a> ·
-    <a href="./README.ja.md">日本語</a> ·
-    <a href="./README.ko.md">한국어</a> ·
-    <a href="./README.zh-CN.md">简体中文</a> ·
-    <a href="./README.ar.md">العربية</a> ·
-    <a href="./README.ru.md">Русский</a> ·
-    <a href="./README.tr.md">Türkçe</a>
+    <strong>Español</strong>
   </p>
 </div>
 
@@ -53,18 +35,21 @@ Ve hasta 4 emisiones reales con DRM simultáneamente en **16 distribuciones** (`
 </div>
 
 ### 3. Panel multimedia acoplado, filtros GPU y Zoom 21:9
-Filtros de imagen por GPU en tiempo real guardados por web con **6 presets** (*Estándar*, *Cine OLED*, *Deportes*, *Anime / Vívido*, *Noche*, *Levantar sombras*), Brillo, Contraste, Saturación, Nitidez, Gamma, Calidez, **Zoom 21:9**, Refuerzo de audio (hasta `200%`), compresión de Audio Noche y temporizador de apagado.
+Filtros de imagen por GPU en tiempo real guardados por web con **8 presets** (*Estándar*, *Cine OLED*, *Deportes*, *Anime*, *Noche*, *Levantar sombras*, *Vívido*, *Documental*), Brillo, Contraste, Saturación, Nitidez, Gamma, Calidez, **Levantar sombras (OLED)**, **Zoom 21:9**, Refuerzo de audio (hasta `200%`), **Realce de voces / diálogos**, compresión de Audio Noche y temporizador de apagado.
 
 <div align="center">
   <img src="../../assets/demos/demo-filters.webp" alt="Demostración de filtros de imagen GPU y Zoom 21:9" width="840" />
 </div>
 
 ### 4. Reproductor local y TV en directo (M3U / HLS)
-Reproduce tus propios vídeos y audios locales (`MP4`, `MKV`, `WebM`, `MOV`, `MP3`, `FLAC`, `OGG`, `Opus`, `WAV`, `M4A`) con **cambio de pista de audio**, **extracción de subtítulos MKV incrustados**, ajuste de sincronía y **búsqueda opcional en OpenSubtitles**. Importa tus propias listas legales `.m3u`/`.m3u8` de TV en directo con paneles laterales acoplados y sin oscurecer el vídeo.
+Reproduce tus propios vídeos y audios locales (`MP4`, `MKV`, `WebM`, `MOV`, `MP3`, `FLAC`, `OGG`, `Opus`, `WAV`, `M4A`) con **cambio de pista de audio (incluida transcodificación en vivo AC-3/E-AC-3/DTS con FFmpeg)**, **subtítulos automáticos `.srt`/`.vtt` en la misma carpeta**, **reanudación automática por perfil**, **extracción de subtítulos MKV incrustados**, ajuste de sincronía y **búsqueda opcional en OpenSubtitles**. Importa tus propias listas legales `.m3u`/`.m3u8` de TV en directo con paneles laterales acoplados y sin oscurecer el vídeo.
 
 <div align="center">
   <img src="../../assets/demos/demo-players.webp" alt="Demostración del reproductor local multipista y TV en directo M3U" width="840" />
 </div>
+
+### 5. Mi YouTube y barra superior compacta con iconos fijos
+Sigue canales de YouTube mediante feeds RSS locales **sin iniciar sesión en Google y sin API key**: grupos personalizados con iconos reales de canal, **historial automático de vídeos y búsquedas**, filtro **Solo no vistos**, intercepción de los botones nativos **Suscribirse / Guardar** con sincronización visual en la propia página y **QR Companion** desde el móvil. En Web, TV en directo y Reproductor local, la barra superior usa **iconos fijos de `20×20`** con una píldora animada que muestra la opción activa para ratón y mando (sin mover los iconos bajo el cursor).
 
 ---
 
@@ -82,6 +67,10 @@ Reproduce tus propios vídeos y audios locales (`MP4`, `MKV`, `WebM`, `MOV`, `MP
 | :---: | :---: |
 | ![Demostración de multipantalla superpuesta](../../assets/screenshots/multiview.png) | ![Reproductor local con subtítulos incrustados](../../assets/screenshots/local-player.png) |
 
+| Mi YouTube (RSS, Grupos e Historial) | Filtros GPU y Zoom 21:9 |
+| :---: | :---: |
+| ![Pantalla de Mi YouTube](../../assets/screenshots/my-youtube.png) | ![Filtros de imagen GPU y Zoom 21:9](../../assets/screenshots/filters.png) |
+
 ---
 
 ## ¿Qué es TPP Genetta?
@@ -95,8 +84,9 @@ En lugar de malabares con decenas de pestañas del navegador o mantener accesos 
 - **Pensado para mando y sofá** — Funciona de serie con mandos de Steam Deck, Xbox, PlayStation y Nintendo Switch, con navegación espacial 2D, cursor virtual, vistas previas SVG de botones en vivo y atajos de teclado/mando personalizables.
 - **Perfiles realmente aislados** — Sesiones, cookies, idioma y avatares independientes (color/icono o foto), PIN opcional cifrado con `scrypt`, modo infantil con lista blanca estricta de dominios y reordenación arrastrando y soltando.
 - **Multipantalla y pestañas configurables** — Ve 2–4 emisiones en directo a la vez (16 distribuciones + PiP superpuesto + escenas guardadas) y elige tu límite de pestañas abiertas (`4`, `6`, `8` o `12`).
-- **Controles multimedia reales y filtros GPU** — 6 presets pensados para OLED, Gamma, Calidez, Nitidez, Zoom 21:9, Refuerzo de audio (`200%`), Audio Noche, PiP de escritorio (con asistente `kwin_wayland` para SteamOS) y asesor en vivo de FPS/resolución.
-- **Reproductor local y TV en directo** — Selector de pista de audio, extracción de subtítulos `.mkv` incrustados (`SRT`/`ASS`/`WebVTT`), clave API o búsqueda web opcional en OpenSubtitles, OSD estilo YouTube con cursor que se oculta solo y paneles laterales acoplados.
+- **Controles multimedia reales y filtros GPU** — 8 presets pensados para OLED, Levantar sombras (OLED), Gamma, Calidez, Nitidez, Zoom 21:9, Refuerzo de audio (`200%`), Realce de voces/diálogos, Audio Noche, PiP de escritorio (con asistente `kwin_wayland` para SteamOS) y asesor en vivo de FPS/resolución.
+- **Reproductor local y TV en directo** — Selector de pista de audio (con transcodificación en vivo AC-3/E-AC-3/DTS vía FFmpeg), subtítulos `.srt`/`.vtt` automáticos en carpeta, reanudación por perfil, extracción de subtítulos `.mkv` incrustados (`SRT`/`ASS`/`WebVTT`), clave API o búsqueda web opcional en OpenSubtitles, OSD estilo YouTube con cursor que se oculta solo y paneles laterales acoplados.
+- **Mi YouTube (sin iniciar sesión en Google)** — Sigue canales mediante feeds RSS locales con grupos personalizados, iconos reales de canal, historial automático de vídeos y búsquedas, filtro Solo no vistos, intercepción de Suscribirse/Guardar con sincronización visual y QR Companion desde el móvil.
 - **Privacidad y VPN opcional** — **Escudo offline** opcional contra anuncios, rastreadores y ventanas emergentes (con lista segura estricta para Widevine/streaming), **modo Incógnito en RAM** (verificado con DRM de Netflix) y **VPN WireGuard** opcional por perfil (configuración cifrada en reposo con `AES-256-GCM`, `wireproxy v1.1.3` incluido, DNS SOCKS5 remoto y kill switch real).
 - **Integración con Steam en un clic** — Añade TPP Genetta como juego que no es de Steam con carátulas mate personalizadas directamente desde Ajustes.
 

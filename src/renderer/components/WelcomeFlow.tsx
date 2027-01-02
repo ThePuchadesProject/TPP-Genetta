@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LOCALE_OPTIONS, isRtlLocale } from '../../shared/catalog.js';
 import type { LocaleCode, TextSize, ThemeMode } from '../../shared/types.js';
 import { createTranslator } from '../i18n';
-import { ThemeToggle } from './ThemeToggle';
-import genettaLogo from '../../../assets/brand/genetta-2048.png';
-import logotpp from '../../../assets/brand/logotpp.png';
-import demoHomeVideo from '../../../assets/brand/demo-home.webm';
-import demoMultiViewVideo from '../../../assets/brand/demo-multiview.webm';
-import demoFiltersVideo from '../../../assets/brand/demo-filters.webm';
-import demoPlayersVideo from '../../../assets/brand/demo-players.webm';
+import ThemeToggle from './ThemeToggle';
+import genettaLogo from '@/assets/brand/genetta-2048.png';
+import logotpp from '@/assets/brand/logotpp.png';
+import demoHomeVideo from '@/assets/brand/demo-home.webm';
+import demoMultiViewVideo from '@/assets/brand/demo-multiview.webm';
+import demoFiltersVideo from '@/assets/brand/demo-filters.webm';
+import demoPlayersVideo from '@/assets/brand/demo-players.webm';
 
 type ClipId = 'home' | 'multiview' | 'filters' | 'players';
 
@@ -46,16 +46,28 @@ const TEXT_SIZE_OPTIONS: Array<{ value: TextSize; key: string }> = [
   { value: 'xlarge', key: 'settings.sizeXLarge' },
 ];
 
-interface WelcomeFlowProps {
+type WelcomeFlowProps = {
   initialLocale: LocaleCode;
   initialTextSize: TextSize;
   theme: ThemeMode;
   isReplay?: boolean;
   onToggleTheme: () => void;
   onComplete: (locale: LocaleCode, textSize: TextSize) => Promise<void>;
+};
+
+const NEXT_THEME_LABEL_KEYS: Record<ThemeMode, string> = {
+  dark: 'settings.themeOled',
+  oled: 'settings.themeLight',
+  light: 'settings.themeDark',
+};
+
+function getStepDotClass(index: number, current: number): string {
+  if (index === current) return 'step-dot active';
+  if (index < current) return 'step-dot done';
+  return 'step-dot';
 }
 
-export function WelcomeFlow({
+export default function WelcomeFlow({
   initialLocale,
   initialTextSize,
   theme,
@@ -63,8 +75,8 @@ export function WelcomeFlow({
   onToggleTheme,
   onComplete,
 }: WelcomeFlowProps) {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [activeClip, setActiveClip] = useState<ClipId>('home');
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [activeClipIndex, setActiveClipIndex] = useState<number>(0);
   const [selectedLocale, setSelectedLocale] = useState<LocaleCode>(initialLocale);
   const [selectedTextSize, setSelectedTextSize] = useState<TextSize>(initialTextSize);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -75,9 +87,10 @@ export function WelcomeFlow({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const primaryBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  const visibleSteps = isReplay ? ([1, 3] as const) : ([1, 2, 3] as const);
+  const visibleSteps = isReplay ? ([1, 2, 3] as const) : ([1, 2, 3, 4] as const);
   const currentStepPos = (visibleSteps as readonly number[]).indexOf(step);
-  const currentClip = DEMO_CLIPS.find((c) => c.id === activeClip) ?? DEMO_CLIPS[0];
+  const currentClip = DEMO_CLIPS[activeClipIndex] ?? DEMO_CLIPS[0];
+  const isLastClip = activeClipIndex >= DEMO_CLIPS.length - 1;
 
   const t = useMemo(() => createTranslator(selectedLocale), [selectedLocale]);
 
@@ -99,24 +112,45 @@ export function WelcomeFlow({
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!el || step !== 1) return;
+    if (!el || step !== 2) return;
     if (videoPlaying) {
       el.play().catch(() => {});
     } else {
       el.pause();
     }
-  }, [step, videoPlaying, activeClip]);
+  }, [step, videoPlaying, activeClipIndex]);
+
+  const handleStep2Back = () => {
+    if (activeClipIndex > 0) {
+      setActiveClipIndex((idx) => idx - 1);
+      return;
+    }
+    setStep(1);
+  };
+
+  const handleStep2Next = () => {
+    if (!isLastClip) {
+      setActiveClipIndex((idx) => idx + 1);
+      return;
+    }
+    setStep(3);
+  };
+
+  const handleStep3Primary = () => {
+    if (isReplay) {
+      void onComplete(selectedLocale, selectedTextSize);
+      return;
+    }
+    setStep(4);
+  };
 
   return (
     <div className="centered-screen">
-      <div className={step === 1 ? 'intro-column' : 'page-column'}>
+      <div className="intro-column">
         <div className="intro-topbar">
           <div className="step-dots" aria-label={`${currentStepPos + 1} / ${visibleSteps.length}`}>
             {visibleSteps.map((n, idx) => (
-              <span
-                key={n}
-                className={`step-dot ${idx === currentStepPos ? 'active' : idx < currentStepPos ? 'done' : ''}`}
-              />
+              <span key={n} className={getStepDotClass(idx, currentStepPos)} />
             ))}
           </div>
 
@@ -151,7 +185,7 @@ export function WelcomeFlow({
             )}
             <ThemeToggle
               theme={theme}
-              label={`${t('settings.theme')}: ${t(theme === 'dark' ? 'settings.themeOled' : theme === 'oled' ? 'settings.themeLight' : 'settings.themeDark')}`}
+              label={`${t('settings.theme')}: ${t(NEXT_THEME_LABEL_KEYS[theme])}`}
               onToggle={onToggleTheme}
             />
           </div>
@@ -159,56 +193,16 @@ export function WelcomeFlow({
 
         {step === 1 && (
           <>
-            <div className="intro-grid">
-              <div className="intro-media-col">
-                <div className="intro-clip-tabs" role="tablist" aria-label={t('welcome.step1Title')}>
-                  {DEMO_CLIPS.map((clip) => (
-                    <button
-                      key={clip.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeClip === clip.id}
-                      className={`intro-clip-tab ${activeClip === clip.id ? 'active' : ''}`}
-                      onClick={() => setActiveClip(clip.id)}
-                    >
-                      {t(clip.labelKey)}
-                    </button>
-                  ))}
+            <div className="intro-text-hero">
+              <div className="intro-brand intro-brand-centered">
+                <img src={genettaLogo} alt="TPP Genetta" className="intro-logo" />
+                <div>
+                  <h1 className="hero-title">{t('welcome.step1Title')}</h1>
+                  <p className="muted-text">{t('welcome.tagline')}</p>
                 </div>
-
-                <div className="intro-video-wrap">
-                  <video
-                    key={currentClip.id}
-                    ref={videoRef}
-                    className="intro-video"
-                    src={currentClip.src}
-                    muted
-                    loop
-                    playsInline
-                    autoPlay={videoPlaying}
-                  />
-                  <button
-                    type="button"
-                    className="intro-video-toggle"
-                    aria-label={videoPlaying ? t('welcome.videoPause') : t('welcome.videoPlay')}
-                    onClick={() => setVideoPlaying((p) => !p)}
-                  >
-                    {videoPlaying ? t('welcome.videoPause') : t('welcome.videoPlay')}
-                  </button>
-                </div>
-
-                <p className="intro-clip-caption">{t(currentClip.descKey)}</p>
               </div>
 
-              <div className="intro-copy">
-                <div className="intro-brand">
-                  <img src={genettaLogo} alt="TPP Genetta" className="intro-logo" />
-                  <div>
-                    <h1 className="hero-title">{t('welcome.step1Title')}</h1>
-                    <p className="muted-text">{t('welcome.tagline')}</p>
-                  </div>
-                </div>
-
+              <div className="intro-text-cards">
                 <div className="tutorial-item">
                   <h3>{t('about.whatIsTitle')}</h3>
                   <p>{t('about.whatIsBody')}</p>
@@ -233,7 +227,10 @@ export function WelcomeFlow({
                 ref={primaryBtnRef}
                 type="button"
                 className="primary"
-                onClick={() => setStep(isReplay ? 3 : 2)}
+                onClick={() => {
+                  setActiveClipIndex(0);
+                  setStep(2);
+                }}
               >
                 {t('common.next')} →
               </button>
@@ -242,6 +239,109 @@ export function WelcomeFlow({
         )}
 
         {step === 2 && (
+          <>
+            <div className="intro-showcase">
+              <div className="intro-clip-tabs" role="tablist" aria-label={t('welcome.step1Title')}>
+                {DEMO_CLIPS.map((clip, idx) => (
+                  <button
+                    key={clip.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeClipIndex === idx}
+                    className={`intro-clip-tab ${activeClipIndex === idx ? 'active' : ''}`}
+                    onClick={() => setActiveClipIndex(idx)}
+                  >
+                    {t(clip.labelKey)}
+                  </button>
+                ))}
+              </div>
+
+              <div className="intro-video-wrap">
+                <video
+                  key={currentClip.id}
+                  ref={videoRef}
+                  className="intro-video"
+                  src={currentClip.src}
+                  muted
+                  loop
+                  playsInline
+                  autoPlay={videoPlaying}
+                />
+                <button
+                  type="button"
+                  className="intro-video-toggle"
+                  aria-label={videoPlaying ? t('welcome.videoPause') : t('welcome.videoPlay')}
+                  onClick={() => setVideoPlaying((p) => !p)}
+                >
+                  {videoPlaying ? t('welcome.videoPause') : t('welcome.videoPlay')}
+                </button>
+              </div>
+
+              <p className="intro-clip-caption">{t(currentClip.descKey)}</p>
+            </div>
+
+            <div className="actions-row" style={{ justifyContent: 'space-between' }}>
+              <button type="button" onClick={handleStep2Back}>
+                ← {t('common.back')}
+              </button>
+              <button
+                ref={primaryBtnRef}
+                type="button"
+                className="primary"
+                onClick={handleStep2Next}
+              >
+                {t('common.next')} →
+              </button>
+            </div>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <h1 className="hero-title">{t('welcome.step3Title')}</h1>
+
+            <div className="tutorial-list intro-tutorial-grid">
+              <div className="tutorial-item">
+                <h3>{t('welcome.tut1Title')}</h3>
+                <p>{t('welcome.tut1Body')}</p>
+              </div>
+              <div className="tutorial-item">
+                <h3>{t('welcome.tut2Title')}</h3>
+                <p>{t('welcome.tut2Body')}</p>
+              </div>
+              <div className="tutorial-item">
+                <h3>{t('welcome.tut3Title')}</h3>
+                <p>{t('welcome.tut3Body')}</p>
+              </div>
+              <div className="tutorial-item">
+                <h3>{t('welcome.tut4Title')}</h3>
+                <p>{t('welcome.tut4Body')}</p>
+              </div>
+            </div>
+
+            <div className="actions-row" style={{ justifyContent: 'space-between' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveClipIndex(DEMO_CLIPS.length - 1);
+                  setStep(2);
+                }}
+              >
+                ← {t('common.back')}
+              </button>
+              <button
+                ref={primaryBtnRef}
+                type="button"
+                className="primary"
+                onClick={handleStep3Primary}
+              >
+                {isReplay ? t('welcome.finishReplay') : t('common.next')} →
+              </button>
+            </div>
+          </>
+        )}
+
+        {step === 4 && !isReplay && (
           <>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <h1 className="hero-title">{t('welcome.step2Title')}</h1>
@@ -269,7 +369,7 @@ export function WelcomeFlow({
             </label>
 
             <div className="actions-row" style={{ justifyContent: 'space-between' }}>
-              <button type="button" onClick={() => setStep(1)}>
+              <button type="button" onClick={() => setStep(3)}>
                 ← {t('common.back')}
               </button>
               <button
@@ -277,50 +377,11 @@ export function WelcomeFlow({
                 type="button"
                 className="primary"
                 disabled={!acceptedTerms}
-                onClick={() => setStep(3)}
-              >
-                {t('common.next')} →
-              </button>
-            </div>
-          </>
-        )}
-
-        {step === 3 && (
-          <>
-            <h1 className="hero-title">{t('welcome.step3Title')}</h1>
-
-            <div className="tutorial-list">
-              <div className="tutorial-item">
-                <h3>{t('welcome.tut1Title')}</h3>
-                <p>{t('welcome.tut1Body')}</p>
-              </div>
-              <div className="tutorial-item">
-                <h3>{t('welcome.tut2Title')}</h3>
-                <p>{t('welcome.tut2Body')}</p>
-              </div>
-              <div className="tutorial-item">
-                <h3>{t('welcome.tut3Title')}</h3>
-                <p>{t('welcome.tut3Body')}</p>
-              </div>
-              <div className="tutorial-item">
-                <h3>{t('welcome.tut4Title')}</h3>
-                <p>{t('welcome.tut4Body')}</p>
-              </div>
-            </div>
-
-            <div className="actions-row" style={{ justifyContent: 'space-between' }}>
-              <button type="button" onClick={() => setStep(isReplay ? 1 : 2)}>
-                ← {t('common.back')}
-              </button>
-              <button
-                ref={primaryBtnRef}
-                type="button"
-                className="primary"
                 onClick={() => {
                   void onComplete(selectedLocale, selectedTextSize);
                 }}
               >
-                {isReplay ? t('welcome.finishReplay') : t('welcome.startProfile')} →
+                {t('welcome.startProfile')} →
               </button>
             </div>
           </>

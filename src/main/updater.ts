@@ -11,13 +11,13 @@ const ASSET_NAME = 'TPP-Genetta-x86_64.AppImage';
 const SUMS_NAME = 'SHA256SUMS.txt';
 const COOLDOWN_MS = 60_000;
 
-interface GitHubAsset {
+type GitHubAsset = {
   name?: string;
   browser_download_url?: string;
   size?: number;
 }
 
-interface GitHubRelease {
+type GitHubRelease = {
   tag_name?: string;
   name?: string;
   body?: string;

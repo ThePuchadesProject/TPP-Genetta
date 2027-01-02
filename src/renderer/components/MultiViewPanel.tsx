@@ -6,7 +6,7 @@ import type {
   WebStatePayload,
 } from '../../shared/types.js';
 
-interface MultiViewPanelProps {
+type MultiViewPanelProps = {
   webState: WebStatePayload;
   gamepadConnected: boolean;
   t: (key: string, params?: Record<string, string | number>) => string;
@@ -274,7 +274,7 @@ function LayoutIcon({ layout }: { layout: MultiViewLayout }) {
   }
 }
 
-export function MultiViewPanel({
+export default function MultiViewPanel({
   webState,
   gamepadConnected,
   t,

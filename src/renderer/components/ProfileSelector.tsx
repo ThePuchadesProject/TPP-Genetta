@@ -4,12 +4,12 @@ import type {
   ThemeMode,
   UpdateProfileInput,
 } from '../../shared/types.js';
-import { ThemeToggle } from './ThemeToggle';
-import { ProfileAvatar } from './ProfileAvatar';
-import { ProfileEditModal } from './ProfileEditModal';
-import genettaLogo from '../../../assets/brand/genetta-2048.png';
+import ThemeToggle from './ThemeToggle';
+import ProfileAvatar from './ProfileAvatar';
+import ProfileEditModal from './ProfileEditModal';
+import genettaLogo from '@/assets/brand/genetta-2048.png';
 
-interface ProfileSelectorProps {
+type ProfileSelectorProps = {
   profiles: ProfileSummary[];
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -27,7 +27,7 @@ interface ProfileSelectorProps {
   onQuitApp: () => void;
 }
 
-export function ProfileSelector({
+export default function ProfileSelector({
   profiles,
   theme,
   onToggleTheme,

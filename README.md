@@ -12,25 +12,7 @@
 
   <p>
     <strong>English (UK)</strong> ·
-    <a href="./docs/readme/README.en-US.md">English (US)</a> ·
-    <a href="./docs/readme/README.es.md">Español</a> ·
-    <a href="./docs/readme/README.ca-valencia.md">Valencià</a> ·
-    <a href="./docs/readme/README.ca.md">Català</a> ·
-    <a href="./docs/readme/README.eu.md">Euskara</a> ·
-    <a href="./docs/readme/README.gl.md">Galego</a> ·
-    <a href="./docs/readme/README.fr.md">Français</a> ·
-    <a href="./docs/readme/README.de.md">Deutsch</a> ·
-    <a href="./docs/readme/README.it.md">Italiano</a> ·
-    <a href="./docs/readme/README.pt.md">Português (PT)</a> ·
-    <a href="./docs/readme/README.pt-BR.md">Português (BR)</a> ·
-    <a href="./docs/readme/README.nl.md">Nederlands</a> ·
-    <a href="./docs/readme/README.pl.md">Polski</a> ·
-    <a href="./docs/readme/README.ja.md">日本語</a> ·
-    <a href="./docs/readme/README.ko.md">한국어</a> ·
-    <a href="./docs/readme/README.zh-CN.md">简体中文</a> ·
-    <a href="./docs/readme/README.ar.md">العربية</a> ·
-    <a href="./docs/readme/README.ru.md">Русский</a> ·
-    <a href="./docs/readme/README.tr.md">Türkçe</a>
+    <a href="./docs/readme/README.es.md">Español</a>
   </p>
 </div>
 
@@ -53,18 +35,21 @@ Watch up to 4 real DRM-capable streams simultaneously across **16 layouts** (`50
 </div>
 
 ### 3. Docked Media Panel, GPU Filters & Zoom 21:9
-Real-time GPU image filters saved per site with **6 presets** (*Standard*, *Cinema OLED*, *Sports*, *Anime / Vivid*, *Night*, *Shadow lift*), Brightness, Contrast, Saturation, Sharpness, Gamma, Warmth, **Zoom 21:9**, Audio Boost (up to `200%`), Night Audio compression, and sleep timer.
+Real-time GPU image filters saved per site with **8 presets** (*Standard*, *Cinema OLED*, *Sports*, *Anime*, *Night*, *Shadow lift*, *Vivid*, *Documentary*), Brightness, Contrast, Saturation, Sharpness, Gamma, Warmth, **Shadow lift (OLED)**, **Zoom 21:9**, Audio Boost (up to `200%`), **Voice / dialogue boost**, Night Audio compression, and sleep timer.
 
 <div align="center">
   <img src="./assets/demos/demo-filters.webp" alt="GPU image filters and Zoom 21:9 demo" width="840" />
 </div>
 
 ### 4. Local Media Player & Live TV (M3U / HLS)
-Play your own local videos & audio (`MP4`, `MKV`, `WebM`, `MOV`, `MP3`, `FLAC`, `OGG`, `Opus`, `WAV`, `M4A`) with **multi-audio track switching**, **embedded MKV subtitle extraction**, sync offset, and optional **OpenSubtitles search**. Import your own legal `.m3u`/`.m3u8` Live TV playlists with docked side panels and zero dimming backdrop.
+Play your own local videos & audio (`MP4`, `MKV`, `WebM`, `MOV`, `MP3`, `FLAC`, `OGG`, `Opus`, `WAV`, `M4A`) with **multi-audio track switching (including live AC-3/E-AC-3/DTS FFmpeg transcoding)**, **automatic sidecar `.srt`/`.vtt` subtitles**, **per-profile playback resume**, **embedded MKV subtitle extraction**, sync offset, and optional **OpenSubtitles search**. Import your own legal `.m3u`/`.m3u8` Live TV playlists with docked side panels and zero dimming backdrop.
 
 <div align="center">
   <img src="./assets/demos/demo-players.webp" alt="Local multi-track player and Live TV M3U demo" width="840" />
 </div>
+
+### 5. My YouTube & Compact Fixed-Icon Top Bar
+Follow YouTube channels via local RSS feeds with **no Google login and no API key**: custom groups with real channel icons, automatic **watch & search history**, **unwatched-only filter**, native **Subscribe / Save** button interception with live visual sync, and **QR Companion** from your phone. Across Web, Live TV, and Local Player, the top bar uses **fixed-position `20×20` icons** with a smooth animated active-option label pill for both mouse and gamepad (never shifting icons under your cursor).
 
 ---
 
@@ -82,6 +67,10 @@ Play your own local videos & audio (`MP4`, `MKV`, `WebM`, `MOV`, `MP3`, `FLAC`, 
 | :---: | :---: |
 | ![Multi-View overlay demo](./assets/screenshots/multiview.png) | ![Local player with embedded subtitles](./assets/screenshots/local-player.png) |
 
+| My YouTube (RSS, Groups & History) | GPU Filters & Zoom 21:9 |
+| :---: | :---: |
+| ![My YouTube screen](./assets/screenshots/my-youtube.png) | ![GPU image filters and Zoom 21:9](./assets/screenshots/filters.png) |
+
 ---
 
 ## What is TPP Genetta?
@@ -95,8 +84,9 @@ Instead of juggling dozens of browser tabs or maintaining separate Chrome shortc
 - **Built for controllers & sofas** — Works with Steam Deck, Xbox, PlayStation, and Nintendo Switch controllers out of the box, with 2D spatial navigation, a virtual cursor, live SVG button previews, and customisable keyboard/gamepad bindings.
 - **Truly isolated profiles** — Separate logins, cookies, language, avatars (custom colour/icon or photo), optional `scrypt`-hashed PIN, kids mode with strict domain allowlist, and drag-and-drop reorder.
 - **Multi-View & configurable tabs** — Watch 2–4 live streams at once (16 layouts + PiP overlay + saved scenes) and pick your open-tab limit (`4`, `6`, `8`, or `12`).
-- **Real media controls & GPU filters** — 6 OLED-ready presets, Gamma, Warmth, Sharpness, Zoom 21:9, Audio Boost (`200%`), Night Audio, desktop PiP (with `kwin_wayland` helper for SteamOS), and live FPS/resolution advisor.
-- **Local Media Player & Live TV** — Multi-audio track selector, embedded `.mkv` subtitle extraction (`SRT`/`ASS`/`WebVTT`), optional OpenSubtitles API key / web search, YouTube-style OSD with auto-hiding cursor, and docked side panels.
+- **Real media controls & GPU filters** — 8 OLED-ready presets, Shadow lift (OLED), Gamma, Warmth, Sharpness, Zoom 21:9, Audio Boost (`200%`), Voice/dialogue boost, Night Audio, desktop PiP (with `kwin_wayland` helper for SteamOS), and live FPS/resolution advisor.
+- **Local Media Player & Live TV** — Multi-audio track selector (with live AC-3/E-AC-3/DTS FFmpeg transcoding), automatic sidecar `.srt`/`.vtt` subtitles, per-profile playback resume, embedded `.mkv` subtitle extraction (`SRT`/`ASS`/`WebVTT`), optional OpenSubtitles API key / web search, YouTube-style OSD with auto-hiding cursor, and docked side panels.
+- **My YouTube (no Google login)** — Follow channels via local RSS feeds with custom groups, real channel icons, automatic watch & search history, unwatched-only filter, native Subscribe/Save interception with visual sync, and QR Companion from your phone.
 - **Privacy & optional VPN** — Optional offline **Ad / Tracker / Popup Shield** (with strict Widevine/streaming safelist), RAM-only **Incognito mode** (verified working with Netflix DRM), and optional per-profile **WireGuard VPN** (config encrypted at rest with `AES-256-GCM`, bundled `wireproxy v1.1.3`, remote SOCKS5 DNS, real kill switch).
 - **One-click Steam integration** — Add TPP Genetta as a non-Steam game with custom matte artwork directly from Settings.
 

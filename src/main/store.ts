@@ -43,7 +43,7 @@ import {
   verifyPin,
 } from './security.js';
 
-export interface EncryptedVpnRecord {
+export type EncryptedVpnRecord = {
   salt: string;
   iv: string;
   tag: string;
@@ -53,7 +53,7 @@ export interface EncryptedVpnRecord {
   pinProtected: boolean;
 }
 
-interface StoredProfile {
+type StoredProfile = {
   id: string;
   name: string;
   isKids: boolean;
@@ -92,6 +92,7 @@ export function clampImageFilter(raw: Partial<ImageFilterProfile>): ImageFilterP
     sharpness: Number(clamp(raw.sharpness ?? 0, 0, 1, 0).toFixed(2)),
     gamma: Number(clamp(raw.gamma ?? 1, 0.6, 1.4, 1).toFixed(2)),
     warmth: Number(clamp(raw.warmth ?? 0, -1, 1, 0).toFixed(2)),
+    blackLift: Number(clamp(raw.blackLift ?? 0, 0, 0.35, 0).toFixed(2)),
     fitMode: fit,
   };
 }
@@ -104,17 +105,18 @@ function isDefaultFilter(f: ImageFilterProfile): boolean {
     f.sharpness < 0.005 &&
     Math.abs(f.gamma - 1) < 0.005 &&
     Math.abs(f.warmth) < 0.005 &&
+    f.blackLift < 0.005 &&
     f.fitMode === 'contain'
   );
 }
 
-interface WindowBoundsRecord {
+type WindowBoundsRecord = {
   width: number;
   height: number;
   maximized: boolean;
 }
 
-interface StoreFile {
+type StoreFile = {
   version: 1;
   settings: AppSettings;
   profiles: StoredProfile[];
@@ -241,6 +243,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   accentPreset: 'raspberry',
   homeLayout: 'list',
   showClock: true,
+  ytTipDismissed: false,
   autoLoginProfileId: null,
   animationsEnabled: true,
   preventSleepDuringPlayback: false,
@@ -647,6 +650,10 @@ export class GenettaStore {
           typeof parsed.settings?.showClock === 'boolean'
             ? parsed.settings.showClock
             : DEFAULT_SETTINGS.showClock,
+        ytTipDismissed:
+          typeof parsed.settings?.ytTipDismissed === 'boolean'
+            ? parsed.settings.ytTipDismissed
+            : false,
         autoLoginProfileId: validAutoId,
         animationsEnabled:
           typeof parsed.settings?.animationsEnabled === 'boolean'
@@ -775,6 +782,9 @@ export class GenettaStore {
     }
     if (typeof patch.showClock === 'boolean') {
       this.data.settings.showClock = patch.showClock;
+    }
+    if (typeof patch.ytTipDismissed === 'boolean') {
+      this.data.settings.ytTipDismissed = patch.ytTipDismissed;
     }
     if (patch.autoLoginProfileId !== undefined) {
       if (patch.autoLoginProfileId === null) {

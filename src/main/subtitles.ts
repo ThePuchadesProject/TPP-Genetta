@@ -190,7 +190,7 @@ export function buildWebSubtitleSearchUrl(query: string, language?: string): str
   return `https://www.opensubtitles.org/en/search2/sublanguageid-${subLangId}/moviename-${encoded}`;
 }
 
-interface OpenSubtitlesSearchItem {
+type OpenSubtitlesSearchItem = {
   attributes?: {
     language?: string;
     release?: string;

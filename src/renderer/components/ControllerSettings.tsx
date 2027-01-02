@@ -10,7 +10,7 @@ import {
   type LogicalButton,
 } from '../../shared/types.js';
 
-interface ControllerSettingsProps {
+type ControllerSettingsProps = {
   gamepad: GamepadSettings;
   shortcuts: KeyboardShortcuts;
   t: (key: string, params?: Record<string, string | number>) => string;
@@ -254,7 +254,7 @@ function ControllerSvg({
   );
 }
 
-export function ControllerSettings({
+export default function ControllerSettings({
   gamepad,
   shortcuts,
   t,
